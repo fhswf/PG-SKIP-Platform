@@ -1,0 +1,22 @@
+services:
+  skip-backend:
+    container_name: skip-backend
+    build:
+      context: ./skip-backend
+    ports:
+      - '3000:8000'
+    volumes:
+      - ./skip-backend:/app
+      - ./charts:/charts
+
+  skip-frontend:
+    container_name: skip-frontend
+    build:
+      context: ./skip-frontend
+    ports:
+      - '5173:5173'
+    volumes:
+      - ./skip-frontend:/app
+      - /app/node_modules
+    environment:
+      - API_URL=http://skip-backend:8000

@@ -1,0 +1,29 @@
+# ──────────────────────────────────────────────
+# Jupyter Helm chart — default values
+# ──────────────────────────────────────────────
+
+jupyter:
+  image: jupyter/scipy-notebook
+  token: ""            # empty = no auth
+
+  service:
+    port: 8888
+
+  storage:
+    size: 10Gi
+    storageClass: standard
+
+  resources:
+    requests:
+      memory: 512Mi
+      cpu: "0.5"
+    limits:
+      memory: 4Gi
+      cpu: "2"
+
+  ingress:
+    enabled: true
+    host: jupyter.example.com
+    className: nginx
+    tls: false
+    annotations: {}

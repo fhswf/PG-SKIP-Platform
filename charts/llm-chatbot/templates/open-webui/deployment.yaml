@@ -1,0 +1,131 @@
+{{- $ns := include "llm-chatbot.namespace" . }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: open-webui-pvc
+  namespace: {{ $ns }}
+  labels:
+    {{- include "llm-chatbot.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.openWebui.storage.storageClass }}
+  resources:
+    requests:
+      storage: {{ .Values.openWebui.storage.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: open-webui
+  namespace: {{ $ns }}
+  labels:
+    {{- include "llm-chatbot.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "llm-chatbot.selectorLabels" (dict "component" "open-webui" "root" .) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "llm-chatbot.selectorLabels" (dict "component" "open-webui" "root" .) | nindent 8 }}
+    spec:
+      initContainers:
+        - name: wait-for-ollama
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z ollama {{ .Values.ollama.service.port }}; do
+                echo "waiting for ollama..."
+                sleep 3
+              done
+      containers:
+        - name: open-webui
+          image: "{{ .Values.openWebui.image.repository }}:{{ .Values.openWebui.image.tag }}"
+          imagePullPolicy: {{ .Values.openWebui.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.openWebui.service.port }}
+          env:
+            - name: OLLAMA_BASE_URL
+              value: "http://ollama:{{ .Values.ollama.service.port }}"
+            - name: ENABLE_RAG_WEB_SEARCH
+              value: "false"
+            - name: ENABLE_RAG_LOCAL_WEB_FETCH
+              value: "false"
+            {{- with .Values.openWebui.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 45
+            periodSeconds: 20
+          volumeMounts:
+            - name: data
+              mountPath: /app/backend/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: open-webui-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: open-webui
+  namespace: {{ $ns }}
+  labels:
+    {{- include "llm-chatbot.labels" . | nindent 4 }}
+spec:
+  selector:
+    app: open-webui
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+{{- if .Values.openWebui.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: open-webui
+  namespace: {{ $ns }}
+  labels:
+    {{- include "llm-chatbot.labels" . | nindent 4 }}
+  {{- with .Values.openWebui.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.openWebui.ingress.className }}
+  ingressClassName: {{ .Values.openWebui.ingress.className }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.openWebui.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: open-webui
+                port:
+                  number: 80
+  {{- if .Values.openWebui.ingress.tls }}
+  tls:
+    - hosts:
+        - {{ .Values.openWebui.ingress.host }}
+      secretName: {{ .Release.Name }}-tls
+  {{- end }}
+{{- end }}

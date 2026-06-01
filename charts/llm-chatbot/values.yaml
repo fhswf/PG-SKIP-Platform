@@ -1,0 +1,60 @@
+# ──────────────────────────────────────────────
+# LLM Chatbot Helm chart — default values
+# ──────────────────────────────────────────────
+
+# ── Ollama ────────────────────────────────────
+ollama:
+  image:
+    repository: ollama/ollama
+    tag: latest
+    pullPolicy: IfNotPresent
+
+  # Model pulled on first start via initContainer.
+  # Any model name from https://ollama.com/library works.
+  model: llama3.2
+
+  service:
+    port: 11434
+
+  storage:
+    size: 30Gi
+    storageClass: standard
+
+  resources:
+    requests:
+      memory: 4Gi
+      cpu: "1"
+    limits:
+      memory: 8Gi
+      cpu: "4"
+      # Uncomment for GPU nodes:
+      # nvidia.com/gpu: "1"
+
+# ── Open WebUI ────────────────────────────────
+openWebui:
+  image:
+    repository: ghcr.io/open-webui/open-webui
+    tag: main
+    pullPolicy: Always
+
+  service:
+    port: 8080
+
+  storage:
+    size: 2Gi
+    storageClass: standard
+
+  # Extra env vars passed straight through to the container.
+  # Use to set WEBUI_NAME, DEFAULT_MODELS, ENABLE_SIGNUP, etc.
+  env:
+    - name: WEBUI_AUTH
+      value: "false"
+    - name: WEBUI_NAME
+      value: "Skip GmbH Chatbot"
+
+  ingress:
+    enabled: true
+    host: chat.example.com
+    className: nginx
+    tls: false
+    annotations: {}

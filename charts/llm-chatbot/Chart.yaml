@@ -1,0 +1,17 @@
+apiVersion: v2
+name: llm-chatbot
+description: >
+  Minimal LLM chat stack: Ollama model server + Open WebUI.
+  No vector DB, no ingestor — just a chat interface backed by a local model.
+type: application
+version: 0.1.0
+appVersion: "1.0"
+
+keywords:
+  - llm
+  - chatbot
+  - ollama
+  - open-webui
+
+maintainers:
+  - name: AppForge

@@ -1,0 +1,33 @@
+LLM Chatbot deployed: {{ .Release.Name | quote }}
+
+
+Namespace : {{ .Release.Namespace }}
+Model     : {{ .Values.ollama.model }}
+Revision  : {{ .Release.Revision }}
+
+---- Services --------
+
+  Open WebUI  →  http://open-webui.{{ .Release.Namespace }}.svc.cluster.local
+  Ollama API  →  http://ollama.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.ollama.service.port }}
+
+{{- if .Values.openWebui.ingress.enabled }}
+
+  External    →  http{{ if .Values.openWebui.ingress.tls }}s{{ end }}://{{ .Values.openWebui.ingress.host }}/apps/{{ .Release.Namespace }}/{{ .Release.Name }}
+{{- end }}
+
+---- Debug --------
+
+  kubectl get pods -n {{ .Release.Namespace }}
+  kubectl logs -f deploy/open-webui -n {{ .Release.Namespace }}
+  kubectl logs -f deploy/ollama     -n {{ .Release.Namespace }}
+
+  # List loaded models
+  kubectl exec deploy/ollama -n {{ .Release.Namespace }} -- ollama list
+
+---- Swap model --------
+
+  helm upgrade {{ .Release.Name }} ./llm-chatbot \
+    --namespace {{ .Release.Namespace }} \
+    --reuse-values \
+    --set ollama.model=mistral
+  kubectl rollout restart deployment/ollama -n {{ .Release.Namespace }}

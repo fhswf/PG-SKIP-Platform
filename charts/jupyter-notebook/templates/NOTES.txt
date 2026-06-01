@@ -1,0 +1,29 @@
+╔══════════════════════════════════════════════════════╗
+║   JupyterLab deployed: {{ .Release.Name | quote }}
+╚══════════════════════════════════════════════════════╝
+
+Namespace : {{ .Release.Namespace }}
+Image     : {{ .Values.jupyter.image }}
+Revision  : {{ .Release.Revision }}
+
+─── Access ──────────────────────────────────────────────
+{{- if .Values.jupyter.ingress.enabled }}
+  Browser  →  http{{ if .Values.jupyter.ingress.tls }}s{{ end }}://{{ .Values.jupyter.ingress.host }}/apps/{{ .Release.Namespace }}/{{ .Release.Name }}
+{{- else }}
+  kubectl port-forward -n {{ .Release.Namespace }} svc/jupyter 8888:80
+  Browser  →  http://localhost:8888
+{{- end }}
+
+  Token    :  {{ .Values.jupyter.token }}
+
+─── Debug ───────────────────────────────────────────────
+
+  kubectl get pods   -n {{ .Release.Namespace }}
+  kubectl logs -f deploy/jupyter -n {{ .Release.Namespace }}
+
+─── Upgrade ─────────────────────────────────────────────
+
+  helm upgrade {{ .Release.Name }} ./jupyter \
+    --namespace {{ .Release.Namespace }} \
+    --reuse-values \
+    --set jupyter.image=jupyter/datascience-notebook

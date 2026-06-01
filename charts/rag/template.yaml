@@ -1,0 +1,28 @@
+id: rag-system
+name: RAG System
+description: Minimal chat interface backed by Ollama. No vector DB.
+services:
+  - ollama
+  - open-webui
+ingress_host_key: openWebui.ingress.host
+routing: host
+
+fields:
+  - key: ollama.model
+    label: LLM model
+    type: select
+    default: llama3.2
+    options: [llama3.2, mistral, phi3, gemma2, qwen2.5]
+
+  - key: ollama.storage.size
+    label: Model storage
+    type: select
+    default: 30Gi
+    options: [10Gi, 30Gi, 50Gi, 100Gi]
+
+  - key: ollama.resources.limits.memory
+    label: Memory limit
+    type: select
+    default: 8Gi
+    options: [4Gi, 8Gi, 16Gi, 32Gi]
+
