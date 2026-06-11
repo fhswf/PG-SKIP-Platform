@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: skip-api-config
+data:
+  SKIP_ENV: local
+  LOG_LEVEL: debug

@@ -1,22 +1,29 @@
 services:
-  skip-backend:
-    container_name: skip-backend
+  skip-api:
+    container_name: skip-api
     build:
-      context: ./skip-backend
+      context: .
+      dockerfile: ./apps/skip-api/Dockerfile
     ports:
-      - '3000:8000'
+      - '8000:8000'
     volumes:
-      - ./skip-backend:/app
-      - ./charts:/charts
+      - .:/app
+      - /app/.venv
+    command: 'uv run --frozen --package skip-api uvicorn main:app --app-dir apps/skip-api --host 0.0.0.0 --port 8000 --reload'
 
-  skip-frontend:
-    container_name: skip-frontend
+  skip-web:
+    container_name: skip-web
     build:
-      context: ./skip-frontend
+      context: ./apps/skip-web
     ports:
       - '5173:5173'
     volumes:
-      - ./skip-frontend:/app
+      - ./apps/skip-web:/app
+      - ./plugins/templates:/app/plugins/templates
       - /app/node_modules
     environment:
-      - API_URL=http://skip-backend:8000
+      - API_URL=http://skip-api:8000
+      - VITE_API_URL=http://localhost:8000
+    command: npm run dev -- --host 0.0.0.0
+    depends_on:
+      - skip-api

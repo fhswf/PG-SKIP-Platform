@@ -1,0 +1,49 @@
+apiVersion: skaffold/v4beta13
+kind: Config
+metadata:
+  name: skip-platform
+
+build:
+  artifacts:
+    - image: skip-api
+      context: .
+      docker:
+        dockerfile: apps/skip-api/Dockerfile
+  local:
+    push: true
+
+manifests:
+  kustomize:
+    paths:
+      - k8s/overlays/local
+
+deploy:
+  kubectl: {}
+
+portForward:
+  - resourceType: service
+    resourceName: skip-api
+    namespace: skip-local
+    port: 8000
+    localPort: 8000
+
+profiles:
+  - name: local
+    activation:
+      - kubeContext: k3d-skip-local
+    build:
+      local:
+        push: true
+    manifests:
+      kustomize:
+        paths:
+          - k8s/overlays/local
+
+  - name: prod
+    build:
+      local:
+        push: true
+    manifests:
+      kustomize:
+        paths:
+          - k8s/overlays/prod
