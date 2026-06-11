@@ -1,3 +1,5 @@
+from typing import Generic, Protocol
+
 from pydantic import BaseModel
 from skip_sdk import ApplicationSpec, Template
 
@@ -13,7 +15,7 @@ class JupyterNotebookTemplate(Template[JupyterNotebookConfig]):
 
     @classmethod
     def version(cls) -> str:
-        return "0.1.0"
+        return "0.2.0"
 
     @classmethod
     def description(cls) -> str:

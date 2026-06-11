@@ -108,3 +108,16 @@ Das Frontend läuft auf http://localhost:5173
 | Variable | Standardwert | Beschreibung |
 |----------|--------------|--------------|
 | `API_URL` | `http://skip-backend:8000` | URL des Backend-Services (wird in Docker automatisch gesetzt) |
+
+
+# Plugin Erstellen
+
+Im Verzeichnis `./plugins/templates` ein neues package mit `uv` erstellen:
+
+```bash
+uv init --lib <template-name>
+```
+
+Danach in das Verzeichnis des neuen Templates wechseln und mit `uv add skip-sdk` das SDK als Abhängigkeit installieren.
+
+Anschließend nochmal `uv sync --all-packages` ausführen.
