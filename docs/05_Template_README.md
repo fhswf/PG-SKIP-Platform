@@ -1,1 +1,0 @@
---8<-- "skip-template-sdk/README.md"

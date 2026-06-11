@@ -54,7 +54,8 @@ nav:
   - Projektübersicht: 02_Projekt_README.md
   - Backend: 03_BackEnd_README.md
   - Frontend: 04_FrontEnd_README.md
-  - TemplateSDK: 05_Template_README.md
+  - TemplateSDK: 05_TemplateSDK_README.md
+  - Templates: 06_Templates_README.md
   
   - Beispiele:
       - Hinweiskästen/Warnungen/etc.: examples/admonitions.md

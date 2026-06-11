@@ -1,1 +1,1 @@
---8<-- "skip-backend/README.md"
+--8<-- "apps/skip-api/README.md"
