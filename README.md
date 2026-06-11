@@ -1,6 +1,4 @@
 # PG-SKIP-Platform
-=======
-# Skip Core
 
 Skip Core ist eine Webanwendung zur Verwaltung und Bereitstellung von Kubernetes-Templates. Das System ermöglicht das einfache Deployen von vordefinierten Templates mit konfigurierbaren Parametern.
 
