@@ -1,0 +1,53 @@
+from typing import Any
+
+from pydantic import BaseModel
+from skip_sdk.application_spec import ApplicationSpec
+
+from .definition import TemplateDefinition
+from .provider import TemplateProvider
+from .repository import TemplateRepository
+
+
+class TemplateService:
+    def __init__(
+        self,
+        provider: TemplateProvider,
+        repository: TemplateRepository,
+    ) -> None:
+        self.provider = provider
+        self.repository = repository
+
+    def load_templates(self) -> None:
+        for template in self.provider.discover():
+            self.repository.add(template)
+
+    def list_templates(self) -> list[TemplateDefinition]:
+        return self.repository.list()
+
+    def get_template(self, template_id: str) -> TemplateDefinition:
+        return self.repository.get(template_id)
+
+    def get_config_model(self, template_id: str) -> type[BaseModel]:
+        template = self.repository.get(template_id)
+        return template.config_model
+
+    def validate_config(
+        self,
+        template_id: str,
+        raw_config: dict[str, Any],
+    ) -> BaseModel:
+        template = self.repository.get(template_id)
+        return template.config_model.model_validate(raw_config)
+
+    def build(
+        self,
+        template_id: str,
+        raw_config: dict[str, Any],
+    ) -> ApplicationSpec:
+        template = self.repository.get(template_id)
+
+        config = template.config_model.model_validate(raw_config)
+
+        instance = template.template_cls()
+
+        return instance.build(config)

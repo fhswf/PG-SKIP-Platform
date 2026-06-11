@@ -1,0 +1,10 @@
+namespace: skip-local
+
+resources:
+  - ../../base
+  - configmap.yaml
+
+images:
+  - name: skip-api
+    newName: skip-api
+    newTag: dev
