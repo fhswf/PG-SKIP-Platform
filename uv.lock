@@ -4,6 +4,7 @@ requires-python = "==3.13.*"
 
 [manifest]
 members = [
+    "example-template",
     "jupyter-template",
     "skip-api",
     "skip-sdk",
@@ -127,6 +128,17 @@ wheels = [
 ]
 
 [[package]]
+name = "example-template"
+version = "0.1.0"
+source = { editable = "plugins/templates/example-template" }
+dependencies = [
+    { name = "skip-sdk" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "skip-sdk", editable = "packages/skip-sdk" }]
+
+[[package]]
 name = "fastapi"
 version = "0.136.3"
 source = { registry = "https://pypi.org/simple" }
@@ -205,7 +217,7 @@ wheels = [
 [[package]]
 name = "jupyter-template"
 version = "0.1.0"
-source = { virtual = "plugins/templates/jupyter-template" }
+source = { editable = "plugins/templates/jupyter-template" }
 dependencies = [
     { name = "skip-sdk" },
 ]
