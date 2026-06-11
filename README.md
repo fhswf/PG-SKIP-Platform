@@ -119,3 +119,5 @@ uv init --lib <template-name>
 ```
 
 Danach in das Verzeichnis des neuen Templates wechseln und mit `uv add skip-sdk` das SDK als Abhängigkeit installieren.
+
+Anschließend nochmal `uv sync --all-packages` ausführen.
