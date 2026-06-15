@@ -11,6 +11,8 @@ class TemplateRepository(Protocol):
 
     def list(self) -> list[TemplateDefinition]: ...
 
+    def clear(self) -> None: ...
+
 
 class InMemoryTemplateRepository:
     def __init__(self) -> None:
@@ -34,3 +36,6 @@ class InMemoryTemplateRepository:
 
     def list(self) -> list[TemplateDefinition]:
         return list(self._templates.values())
+
+    def clear(self) -> None:
+        self._templates.clear()

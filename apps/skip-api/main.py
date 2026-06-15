@@ -106,6 +106,22 @@ def list_templates(template_service: TemplateService = Depends(get_template_serv
         for t in template_service.list_templates()
     ]
 
+@app.get("/api/templates/{template_id}", response_model=TemplateResponse, tags=["Templates"])
+def get_template(template_id: str, template_service: TemplateService = Depends(get_template_service)):
+    template = template_service.get_template(template_id)
+    if not template:
+        raise HTTPException(404, f"Template '{template_id}' not found")
+    return TemplateResponse(
+        id=template.id,
+        name=template.name,
+        version=template.version,
+        description=template.description
+    )
+
+@app.post("/api/templates/reload", tags=["Templates"])
+def reload_templates(template_service: TemplateService = Depends(get_template_service)):
+    template_service.reload_templates()
+    return {"message": "Templates reloaded successfully."}
 
 # @app.get("/api/templates", response_model=list[Template], tags=["templates"])
 # def list_templates():

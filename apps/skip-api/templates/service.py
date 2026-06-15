@@ -20,6 +20,10 @@ class TemplateService:
     def load_templates(self) -> None:
         for template in self.provider.discover():
             self.repository.add(template)
+            
+    def reload_templates(self) -> None:
+        self.repository.clear()
+        self.load_templates()
 
     def list_templates(self) -> list[TemplateDefinition]:
         return self.repository.list()
