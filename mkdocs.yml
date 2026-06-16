@@ -56,6 +56,16 @@ nav:
   - Frontend: 04_FrontEnd_README.md
   - TemplateSDK: 05_TemplateSDK_README.md
   - Templates: 06_Templates_README.md
+  - KI-Doku:
+      - Einführung: Overview/00_Einfuehrung.md
+      - Architektur: Overview/01_Architektur.md
+      - Komponenten: Overview/02_Komponenten.md
+      - Backend API: Overview/03_Backend_API.md
+      - Frontend Web: Overview/04_Frontend_Web.md
+      - SDK & Templates: Overview/05_SDK_Templates.md
+      - Deployment: Overview/06_Deployment.md
+      - Entwicklung: Overview/07_Entwicklung.md
+      - Glossar: Overview/08_Glossar.md
   
   - Beispiele:
       - Hinweiskästen/Warnungen/etc.: examples/admonitions.md
