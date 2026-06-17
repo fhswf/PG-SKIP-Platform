@@ -22,3 +22,4 @@ class JupyterNotebook(Component):
     packages: Optional[list[str]] = None
     cpu: str = "1"
     memory: str = "2Gi"
+    template_name: str = "jupyter.yaml.j2" #Dateiformat für die Templatevorlage mit Jinja2 Platzhaltern

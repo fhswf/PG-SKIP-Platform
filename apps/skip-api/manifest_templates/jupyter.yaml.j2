@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ component.name }}
+  labels:
+    app: {{ component.name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ component.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ component.name }}
+    spec:
+      containers:
+        - name: jupyter
+          image: jupyter/base-notebook:latest
+          ports:
+            - containerPort: {{ component.port }}
+          resources:
+            requests:
+              cpu: "{{ component.cpu }}"
+              memory: "{{ component.memory }}"
+            limits:
+              cpu: "{{ component.cpu }}"
+              memory: "{{ component.memory }}"
+          {% if component.packages %}
+          env:
+            - name: PIP_PACKAGES
+              value: "{{ component.packages | join(' ') }}"
+          {% endif %}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ component.name }}
+spec:
+  selector:
+    app: {{ component.name }}
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: {{ component.port }}
