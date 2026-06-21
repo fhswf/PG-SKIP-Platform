@@ -1,0 +1,76 @@
+version: 1
+kind: jupyterhub-notebook-template-catalog
+metadata:
+  name: jupyterhub-kmu-notebook-templates
+  description: Notebook-Vorlagen für typische KMU-Anwendungsfälle.
+templates:
+  - id: blank-notebook
+    bundle: blank-only
+    title: Leeres Notebook
+    business_area: Alle Bereiche
+    path: blank/blank.ipynb
+    level: beginner
+    tags: [blank, python]
+  - id: excel-eda
+    bundle: data-analysis
+    title: Excel- und CSV-Datenanalyse
+    business_area: Controlling, Einkauf, Vertrieb
+    path: data-analysis/excel_eda.ipynb
+    level: beginner
+    tags: [excel, csv, pandas, eda]
+  - id: kpi-reporting-dashboard
+    bundle: reporting-controlling
+    title: KPI-Reporting und Management-Auswertung
+    business_area: Controlling, Geschäftsführung
+    path: reporting/kpi_reporting_dashboard.ipynb
+    level: beginner
+    tags: [kpi, reporting, controlling]
+  - id: sales-demand-forecast
+    bundle: data-analysis
+    title: Absatz- und Nachfrageprognose
+    business_area: Vertrieb, Produktion, Disposition
+    path: forecasting/demand_forecast.ipynb
+    level: intermediate
+    tags: [forecasting, sales, planning]
+  - id: ml-regression
+    bundle: machine-learning
+    title: Machine Learning: Regression
+    business_area: Vertrieb, Einkauf, Kalkulation
+    path: machine-learning/regression.ipynb
+    level: intermediate
+    tags: [machine-learning, regression, scikit-learn]
+  - id: ml-classification-quality
+    bundle: machine-learning
+    title: Machine Learning: Klassifikation für QM/Service
+    business_area: QM, Produktion, Service
+    path: machine-learning/classification_quality.ipynb
+    level: intermediate
+    tags: [machine-learning, classification, quality]
+  - id: sql-erp-analysis
+    bundle: data-analysis
+    title: SQL-/ERP-Datenanalyse
+    business_area: ERP, Warenwirtschaft, Einkauf
+    path: sql/erp_database_analysis.ipynb
+    level: intermediate
+    tags: [sql, erp, database]
+  - id: inventory-optimization
+    bundle: operations-optimization
+    title: Bestands- und Nachbestelloptimierung
+    business_area: Einkauf, Lager, Disposition
+    path: optimization/inventory_reorder.ipynb
+    level: intermediate
+    tags: [inventory, purchasing, optimization]
+  - id: vision-inspection
+    bundle: vision-ai
+    title: Vision AI: Bildprüfung vorbereiten
+    business_area: Produktion, QM
+    path: vision/image_inspection_placeholder.ipynb
+    level: advanced
+    tags: [vision, images, quality]
+  - id: training-intro-python
+    bundle: training
+    title: Schulungsnotebook Python und Datenanalyse
+    business_area: Schulung, Enablement
+    path: training/python_data_training.ipynb
+    level: beginner
+    tags: [training, python, pandas]

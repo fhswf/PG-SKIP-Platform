@@ -1,0 +1,22 @@
+[project]
+name = "jupyterhub-template"
+version = "0.2.0"
+description = "Enhanced KMU-oriented JupyterHub template for the SKIP platform"
+readme = "README.md"
+authors = []
+requires-python = ">=3.12"
+dependencies = ["skip-sdk", "pydantic>=2"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.entry-points."skip.templates"]
+jupyterhub-template = "jupyterhub_template:JupyterHubTemplate"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jupyterhub_template"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"notebook_templates" = "jupyterhub_template/notebook_templates"
+"docs" = "jupyterhub_template/docs"

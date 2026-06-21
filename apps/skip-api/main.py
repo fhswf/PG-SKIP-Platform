@@ -78,11 +78,26 @@ from pydantic import BaseModel
 from templates.service import TemplateService
 
 
+class ConfigFieldResponse(BaseModel):
+    key: str
+    label: str
+    type: str
+    default: str | None = None
+    options: list[str] = []
+    hint: str = ""
+    required: bool = True
+
+
 class TemplateResponse(BaseModel):
     id: str
     name: str
     version: str
     description: str
+
+
+class TemplateDetailResponse(TemplateResponse):
+    fields: list[ConfigFieldResponse] = []
+
 
 app = FastAPI(
     title="SKIP API",
@@ -105,6 +120,66 @@ def list_templates(template_service: TemplateService = Depends(get_template_serv
         TemplateResponse(id=t.id, name=t.name, version=t.version, description=t.description)
         for t in template_service.list_templates()
     ]
+
+
+@app.get("/api/templates/{template_id}", response_model=TemplateDetailResponse, tags=["Templates"])
+def get_template(template_id: str, template_service: TemplateService = Depends(get_template_service)):
+    template = template_service.get_template(template_id)
+    fields = _extract_config_fields(template)
+    return TemplateDetailResponse(
+        id=template.id,
+        name=template.name,
+        version=template.version,
+        description=template.description,
+        fields=fields,
+    )
+
+
+def _extract_config_fields(template) -> list[ConfigFieldResponse]:
+    """Extract Pydantic fields from template.config_model and convert to ConfigFieldResponse."""
+    try:
+        config_model = template.config_model
+        fields: list[ConfigFieldResponse] = []
+        
+        # Get field information from Pydantic model
+        for field_name, field_info in config_model.model_fields.items():
+            # Get the Field annotation and default value
+            default_value = field_info.default if field_info.default is not None else ""
+            hint = field_info.description or ""
+            required = field_info.is_required()
+            
+            # Determine field type
+            field_type = "text"
+            options: list[str] = []
+            
+            # Check if it's a Literal type (has constraints)
+            if hasattr(field_info.annotation, "__args__"):
+                # It's a Literal - use as select options
+                field_type = "select"
+                options = list(field_info.annotation.__args__)
+            elif field_info.annotation in (int, float):
+                field_type = "number"
+            elif field_info.annotation == bool:
+                field_type = "select"
+                options = ["true", "false"]
+            
+            # Create a label from field_name (snake_case to Title Case)
+            label = field_name.replace("_", " ").title()
+            
+            fields.append(ConfigFieldResponse(
+                key=field_name,
+                label=label,
+                type=field_type,
+                default=str(default_value) if default_value else None,
+                options=options,
+                hint=hint,
+                required=required,
+            ))
+        
+        return fields
+    except Exception:
+        # If extraction fails, return empty list
+        return []
 
 
 # @app.get("/api/templates", response_model=list[Template], tags=["templates"])

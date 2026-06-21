@@ -1,11 +1,12 @@
 version = 1
-revision = 2
+revision = 3
 requires-python = "==3.13.*"
 
 [manifest]
 members = [
     "example-template",
     "jupyter-template",
+    "jupyterhub-template",
     "skip-api",
     "skip-sdk",
 ]
@@ -224,6 +225,21 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "skip-sdk", editable = "packages/skip-sdk" }]
+
+[[package]]
+name = "jupyterhub-template"
+version = "0.2.0"
+source = { editable = "plugins/templates/jupyterhub-template" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "skip-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2" },
+    { name = "skip-sdk", editable = "packages/skip-sdk" },
+]
 
 [[package]]
 name = "markdown"
@@ -610,7 +626,7 @@ wheels = [
 [[package]]
 name = "skip-api"
 version = "0.1.0"
-source = { virtual = "apps/skip-api" }
+source = { editable = "apps/skip-api" }
 dependencies = [
     { name = "fastapi" },
     { name = "pydantic" },
