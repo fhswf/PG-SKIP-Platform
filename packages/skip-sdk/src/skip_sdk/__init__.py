@@ -1,4 +1,5 @@
-from .application_spec import ApplicationSpec
+from .application_spec import ApplicationSpec, ApplicationConfiguration
 from .template import Template
 
-__all__ = ["Template", "ApplicationSpec", "Component"]
+__all__ = ["Template", "ApplicationSpec", "Component", "ApplicationConfiguration"]
+

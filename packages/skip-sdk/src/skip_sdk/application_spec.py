@@ -1,6 +1,7 @@
 from dataclasses import field
+from typing import Any
 
-from pydantic.dataclasses import dataclass
+from pydantic.dataclasses import dataclass, BaseModel
 
 from skip_sdk.components import Component
 
@@ -27,3 +28,7 @@ class ApplicationSpec:
 
     components: list[Component] = field(default_factory=list)
     capabilities: list[CapabilityRequest] = field(default_factory=list)
+
+class ApplicationConfiguration(BaseModel):
+    app_name: str
+    config: dict[str, Any]

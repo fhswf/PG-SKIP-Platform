@@ -72,10 +72,11 @@
 #     if not dep:
 #         raise HTTPException(404, f"Deployment '{dep_id}' not found")
 #     return dep
-from bootstrap import get_template_service
+from bootstrap import get_template_service, get_application_service
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
-from templates.service import TemplateService
+from skip_sdk import ApplicationConfiguration
+from templates.service import TemplateService, ApplicationService
 
 
 class TemplateResponse(BaseModel):
@@ -106,6 +107,66 @@ def list_templates(template_service: TemplateService = Depends(get_template_serv
         for t in template_service.list_templates()
     ]
 
+@app.get("/api/templates/{template_id}", response_model=TemplateResponse, tags=["Templates"])
+def get_template(template_id: str, template_service: TemplateService = Depends(get_template_service)):
+    template = template_service.get_template(template_id)
+    if not template:
+        raise HTTPException(404, f"Template '{template_id}' not found")
+    return TemplateResponse(
+        id=template.id,
+        name=template.name,
+        version=template.version,
+        description=template.description
+    )
+
+@app.post("/api/templates/reload", tags=["Templates"])
+def reload_templates(template_service: TemplateService = Depends(get_template_service)):
+    template_service.reload_templates()
+    return {"message": "Templates reloaded successfully."}
+
+@app.post("/api/application/create/{template_id}", tags=["Application"])
+def create_application(template_id: str, 
+                       request: ApplicationConfiguration,
+                       application_service: ApplicationService = Depends(get_application_service), 
+                       template_service: TemplateService = Depends(get_template_service)):
+    # Implementation for create the ApplicationDefinition basend on the template_id and the config provided by the user
+    template = template_service.get_template(template_id)
+    if not template:
+        raise HTTPException(404, f"Template '{template_id}' not found")
+    try:
+        config = template_service.validate_config(template_id, request.config)
+    except:
+        raise HTTPException(400, f"Invalid configuration")
+    spec = template_service.build(template_id, request.config)
+    application = application_service.create_application(
+        template_id=template_id,
+        application_name=request.app_name,
+        config=config,
+        spec=spec
+        )
+    return {"message": f"Application '{application.app_name}' created successfully."}
+
+@app.get("/api/application/{app_name}", tags=["Application"])
+def get_application(app_name: str, application_service: ApplicationService = Depends(get_application_service)):
+    # Implementation for getting an application
+    application = application_service.get_application(app_name)
+    return application
+
+@app.get("/api/application", tags=["Application"])
+def list_applications(application_service: ApplicationService = Depends(get_application_service)):
+    # Implementation for listing all applications
+    return application_service.list_applications()
+
+@app.delete("/api/application/{app_name}", tags=["Application"])
+def delete_application(app_name: str, application_service: ApplicationService = Depends(get_application_service)):
+    # Implementation for deleting an application
+    application_service.delete_application(app_name)
+    return {"message": f"Application '{app_name}' deleted successfully."}
+
+@app.post("/api/application/deploy/{app_name}", tags=["Application"])
+def render_and_deploy_application(app_name: str, template_service: TemplateService = Depends(get_template_service)):
+    # Implementation for deploying an application
+    pass
 
 # @app.get("/api/templates", response_model=list[Template], tags=["templates"])
 # def list_templates():
