@@ -1,18 +1,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ component.name }}
+  name: {{ application.app_name }}
   labels:
-    app: {{ component.name }}
+    app: {{ application.app_name }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: {{ component.name }}
+      app: {{ application.app_name }}
   template:
     metadata:
       labels:
-        app: {{ component.name }}
+        app: {{ application.app_name }}
     spec:
       containers:
         - name: jupyter
@@ -35,10 +35,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ component.name }}
+  name: {{ application.app_name }}
 spec:
   selector:
-    app: {{ component.name }}
+    app: {{ application.app_name }}
   ports:
     - protocol: TCP
       port: 80
