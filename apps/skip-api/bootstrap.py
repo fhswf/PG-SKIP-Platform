@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from templates.provider import DirectoryTemplateProvider, EntryPointTemplateProvider
+from templates.renderer import Jinja2ManifestRenderer
 from templates.repository import InMemoryTemplateRepository
 from templates.service import TemplateService, ApplicationService
 from templates.storage import InMemoryApplicationStorage
@@ -20,3 +21,7 @@ def get_application_service() -> ApplicationService:
         application_storage=InMemoryApplicationStorage(),
     )
     return service
+
+def get_manifest_renderer() -> Jinja2ManifestRenderer:
+    templates_dir = Path(__file__).parent / "manifest_templates"
+    return Jinja2ManifestRenderer(templates_dir=templates_dir)

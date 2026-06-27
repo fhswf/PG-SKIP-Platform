@@ -72,10 +72,11 @@
 #     if not dep:
 #         raise HTTPException(404, f"Deployment '{dep_id}' not found")
 #     return dep
-from bootstrap import get_template_service, get_application_service
+from bootstrap import get_template_service, get_application_service, get_manifest_renderer
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 from skip_sdk import ApplicationConfiguration
+from templates.renderer import Jinja2ManifestRenderer
 from templates.service import TemplateService, ApplicationService
 
 
@@ -164,9 +165,10 @@ def delete_application(app_name: str, application_service: ApplicationService = 
     return {"message": f"Application '{app_name}' deleted successfully."}
 
 @app.post("/api/application/deploy/{app_name}", tags=["Application"])
-def render_and_deploy_application(app_name: str, template_service: TemplateService = Depends(get_template_service)):
-    # Implementation for deploying an application
-    pass
+def render_and_deploy_application(app_name: str,application_service: ApplicationService = Depends(get_application_service),renderer: Jinja2ManifestRenderer = Depends(get_manifest_renderer)):
+    application = application_service.get_application(app_name)
+    manifest = renderer.render(application)
+    return {"app_name": app_name, "manifest": manifest}
 
 # @app.get("/api/templates", response_model=list[Template], tags=["templates"])
 # def list_templates():
