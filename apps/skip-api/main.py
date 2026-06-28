@@ -72,12 +72,13 @@
 #     if not dep:
 #         raise HTTPException(404, f"Deployment '{dep_id}' not found")
 #     return dep
-from bootstrap import get_template_service, get_application_service, get_manifest_renderer
+from bootstrap import get_template_service, get_application_service, get_deployment_service
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from skip_sdk import ApplicationConfiguration
-from templates.renderer import Jinja2ManifestRenderer
-from templates.service import TemplateService, ApplicationService
+from templates.service import TemplateService, ApplicationService, DeploymentService
+from templates.definition import ApplicationDefinition, ApplicationState
+from templates.storage import ApplicationNotFoundError
 
 
 class TemplateResponse(BaseModel):
@@ -136,8 +137,8 @@ def create_application(template_id: str,
         raise HTTPException(404, f"Template '{template_id}' not found")
     try:
         config = template_service.validate_config(template_id, request.config)
-    except:
-        raise HTTPException(400, f"Invalid configuration")
+    except ValidationError as exc:
+        raise HTTPException(400, detail=exc.errors())
     spec = template_service.build(template_id, request.config)
     application = application_service.create_application(
         template_id=template_id,
@@ -146,6 +147,17 @@ def create_application(template_id: str,
         spec=spec
         )
     return {"message": f"Application '{application.app_name}' created successfully."}
+# Getestet: 
+# jupyter_template
+#{
+#  "app_name": "my-jupyter-app",
+#  "config": {
+#    "app_name": "my-jupyter-app",
+#    "cpu_cores": "1",
+#    "memory_limit": "2Gi",
+#    "extra_packages": ["numpy", "pandas", "matplotlib"]
+#  }
+#}
 
 @app.get("/api/application/{app_name}", tags=["Application"])
 def get_application(app_name: str, application_service: ApplicationService = Depends(get_application_service)):
@@ -165,10 +177,33 @@ def delete_application(app_name: str, application_service: ApplicationService = 
     return {"message": f"Application '{app_name}' deleted successfully."}
 
 @app.post("/api/application/deploy/{app_name}", tags=["Application"])
-def render_and_deploy_application(app_name: str,application_service: ApplicationService = Depends(get_application_service),renderer: Jinja2ManifestRenderer = Depends(get_manifest_renderer)):
-    application = application_service.get_application(app_name)
-    manifest = renderer.render(application)
-    return {"app_name": app_name, "manifest": manifest}
+async def render_and_deploy_application(
+    app_name: str,
+    deployment_service: DeploymentService = Depends(get_deployment_service),
+):
+    try:
+        deployment = await deployment_service.deploy_application(app_name)
+    except ApplicationNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+    return {
+        "message": f"Deployment for '{app_name}' started successfully.",
+        "deployment": deployment,
+    }
+
+@app.get("/api/deployment", tags=["Deployment"])
+def list_deployments(deployment_service: DeploymentService = Depends(get_deployment_service)):
+    return deployment_service.list_deployments()
+
+@app.get("/api/deployment/{app_name}", tags=["Deployment"])
+def get_deployment(app_name: str, deployment_service: DeploymentService = Depends(get_deployment_service)):
+    try:
+        deployment = deployment_service.get_deployment(app_name)
+    except ApplicationNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+    return deployment
 
 # @app.get("/api/templates", response_model=list[Template], tags=["templates"])
 # def list_templates():

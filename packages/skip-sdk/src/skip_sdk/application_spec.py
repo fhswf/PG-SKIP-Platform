@@ -1,7 +1,8 @@
 from dataclasses import field
 from typing import Any
 
-from pydantic.dataclasses import dataclass, BaseModel
+from pydantic import BaseModel
+from pydantic.dataclasses import dataclass
 
 from skip_sdk.components import Component
 

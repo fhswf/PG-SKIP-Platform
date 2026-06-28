@@ -3,9 +3,9 @@ from typing import Generic, TypeVar
 
 from pydantic import BaseModel
 
-from skip_sdk.application_spec import ApplicationSpec
+from skip_sdk.application_spec import ApplicationSpec, ApplicationConfiguration
 
-ConfigT = TypeVar("ConfigT", bound=BaseModel)
+ConfigT = TypeVar("ConfigT", bound=ApplicationConfiguration)
 
 
 class Template(ABC, Generic[ConfigT]):

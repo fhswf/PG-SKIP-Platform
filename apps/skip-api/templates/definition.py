@@ -17,6 +17,12 @@ class ApplicationState(str, Enum):
     FAILED = "fehlgeschlagen"
     ERROR = "fehlerhaft"
 
+class DeploymentState(str, Enum):
+    QUEUED = "wartend"
+    RUNNING = "laufend"
+    SUCCEEDED = "bereitgestellt"
+    FAILED = "fehlgeschlagen"
+
 @dataclass(frozen=True)
 class TemplateDefinition:
     id: str
@@ -38,7 +44,7 @@ class TemplateDefinition:
     def config_model(self) -> type[BaseModel]:
         return self.template_cls.config_model()
 
-@dataclass(frozen=True)
+@dataclass
 class ApplicationDefinition:
     app_name: str
     template_id: str
@@ -48,22 +54,44 @@ class ApplicationDefinition:
         default_factory=lambda: datetime.now(timezone.utc)
     )
     state: ApplicationState = ApplicationState.CREATED
+    manifest: str = ""
 
     @property
     def name(self) -> str:
         return self.app_name
     @property
-    def template_id(self) -> str:
+    def app_template_id(self) -> str:
         return self.template_id
     @property
-    def spec(self) -> ApplicationSpec:
+    def app_spec(self) -> ApplicationSpec:
         return self.spec
     @property
-    def config(self) -> dict[str, Any]:
+    def app_config(self) -> dict[str, Any]:
         return self.config
     @property
-    def created_at(self) -> datetime:
+    def app_created_at(self) -> datetime:
         return self.created_at
     @property
-    def deployment_state(self) -> ApplicationState:
+    def app_deployment_state(self) -> ApplicationState:
         return self.state
+    @property
+    def app_manifest(self) -> str:
+        return self.manifest
+
+@dataclass
+class DeploymentDefinition:
+    app_name: str
+    manifest: str
+    state: DeploymentState = DeploymentState.QUEUED
+    created_at: datetime = field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    exit_code: int | None = None
+    output: str = ""
+    error: str = ""
+
+    @property
+    def name(self) -> str:
+        return self.app_name

@@ -613,6 +613,7 @@ version = "0.1.0"
 source = { editable = "apps/skip-api" }
 dependencies = [
     { name = "fastapi" },
+    { name = "jinja2" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "skip-sdk" },
@@ -622,6 +623,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.136.1" },
+    { name = "jinja2", specifier = ">=3.1.0" },
     { name = "pydantic", specifier = ">=2.13.4" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "skip-sdk", editable = "packages/skip-sdk" },

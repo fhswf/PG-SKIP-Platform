@@ -1,12 +1,10 @@
-from typing import Generic, Protocol
-
 from pydantic import BaseModel
 from skip_sdk import Template, ApplicationSpec
 from skip_sdk.components import JupyterNotebook
 
-# 1. Wir nutzen den exakten Namen, den das CLI generiert (PascalCase)
+# 1. Wir nutzen ein reines Config-Model ohne das API-Wrapper-Feld `config`.
 class JupyterNotebookConfig(BaseModel):
-    notebook_name: str
+    app_name: str
     cpu_cores: str = "1"
     memory_limit: str = "2Gi"
     extra_packages: list[str] = []
@@ -33,7 +31,7 @@ class JupyterNotebookTemplate(Template[JupyterNotebookConfig]):
 
     def build(self, config: JupyterNotebookConfig) -> ApplicationSpec:
         notebook_komponente = JupyterNotebook(
-            name=config.notebook_name,
+            name=config.app_name,
             cpu=config.cpu_cores,
             memory=config.memory_limit,
             packages=config.extra_packages

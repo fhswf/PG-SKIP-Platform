@@ -3,23 +3,23 @@ from datetime import datetime, timezone
 from typing import Any, Protocol
 
 from skip_sdk.application_spec import ApplicationSpec
-from .definition import ApplicationDefinition, ApplicationState
+from .definition import ApplicationDefinition, ApplicationState, DeploymentDefinition, DeploymentState
 
 
-class ApplicationStorageError(Exception):
+class ApplicationRepositoryError(Exception):
     pass
 
 
-class ApplicationNotFoundError(ApplicationStorageError):
+class ApplicationNotFoundError(ApplicationRepositoryError):
     pass
 
 
-class DuplicateApplicationError(ApplicationStorageError):
+class DuplicateApplicationError(ApplicationRepositoryError):
     pass
 
 
 
-class ApplicationStorage(Protocol):
+class ApplicationRepository(Protocol):
     def add(self, application: ApplicationDefinition) -> None: ...
 
     def get(self, application_name: str) -> ApplicationDefinition: ...
@@ -30,8 +30,22 @@ class ApplicationStorage(Protocol):
     
     def clear(self) -> None: ...
 
+    def update(self, application_name: str, updated_application: ApplicationDefinition) -> None: ...
 
-class InMemoryApplicationStorage(ApplicationStorage):
+
+class DeploymentRepository(Protocol):
+    def add(self, deployment: DeploymentDefinition) -> None: ...
+
+    def get(self, app_name: str) -> DeploymentDefinition: ...
+
+    def list(self) -> list[DeploymentDefinition]: ...
+
+    def update(self, app_name: str, updated_deployment: DeploymentDefinition) -> None: ...
+
+    def clear(self) -> None: ...
+
+
+class InMemoryApplicationRepository(ApplicationRepository):
     def __init__(self) -> None:
         self._applications: dict[str, ApplicationDefinition] = {}
 
@@ -62,6 +76,42 @@ class InMemoryApplicationStorage(ApplicationStorage):
             raise ApplicationNotFoundError(
                 f"Unknown application: {application_name!r}"
             ) from None
+        
+    def update(self, application_name: str, updated_application: ApplicationDefinition) -> None:
+        if application_name not in self._applications:
+            raise ApplicationNotFoundError(
+                f"Unknown application: {application_name!r}"
+            )
+        self._applications[application_name] = updated_application
     
     def clear(self) -> None:
         self._applications.clear()
+
+
+class InMemoryDeploymentRepository(DeploymentRepository):
+    def __init__(self) -> None:
+        self._deployments: dict[str, DeploymentDefinition] = {}
+
+    def add(self, deployment: DeploymentDefinition) -> None:
+        self._deployments[deployment.app_name] = deployment
+
+    def get(self, app_name: str) -> DeploymentDefinition:
+        try:
+            return self._deployments[app_name]
+        except KeyError:
+            raise ApplicationNotFoundError(
+                f"Unknown deployment: {app_name!r}"
+            ) from None
+
+    def list(self) -> list[DeploymentDefinition]:
+        return list(self._deployments.values())
+
+    def update(self, app_name: str, updated_deployment: DeploymentDefinition) -> None:
+        if app_name not in self._deployments:
+            raise ApplicationNotFoundError(
+                f"Unknown deployment: {app_name!r}"
+            )
+        self._deployments[app_name] = updated_deployment
+
+    def clear(self) -> None:
+        self._deployments.clear()
