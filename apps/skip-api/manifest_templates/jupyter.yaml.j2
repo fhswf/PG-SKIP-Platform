@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ application.app_name }}
+  namespace: skip-local
   labels:
     app: {{ application.app_name }}
 spec:
@@ -17,6 +18,15 @@ spec:
       containers:
         - name: jupyter
           image: jupyter/base-notebook:latest
+          command:
+            - jupyter
+            - lab
+            - --ServerApp.token=''
+            - --ServerApp.password=''
+            - --ServerApp.allow_remote_access=true
+            - --ServerApp.ip=0.0.0.0
+            - --ServerApp.port={{ component.port }}
+            - --LabApp.app_url=/
           ports:
             - containerPort: {{ component.port }}
           resources:
@@ -36,10 +46,30 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ application.app_name }}
+  namespace: skip-local
 spec:
+  type: ClusterIP
   selector:
     app: {{ application.app_name }}
   ports:
     - protocol: TCP
       port: 80
       targetPort: {{ component.port }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ application.app_name }}
+  namespace: skip-local
+spec:
+  rules:
+  - host: {{ application.app_name }}.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: {{ application.app_name }}
+            port:
+              number: 80

@@ -82,6 +82,7 @@ class ApplicationDefinition:
 class DeploymentDefinition:
     app_name: str
     manifest: str
+    url: str = ""
     state: DeploymentState = DeploymentState.QUEUED
     created_at: datetime = field(
         default_factory=lambda: datetime.now(timezone.utc)

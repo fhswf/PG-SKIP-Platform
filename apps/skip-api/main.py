@@ -205,6 +205,19 @@ def get_deployment(app_name: str, deployment_service: DeploymentService = Depend
         raise HTTPException(404, str(exc))
     return deployment
 
+@app.post("/api/deployment/delete/{app_name}", tags=["Deployment"])
+async def delete_deployment(
+    app_name: str,
+    deployment_service: DeploymentService = Depends(get_deployment_service),
+):
+    try:
+        await deployment_service.delete_deployment(app_name)
+    except ApplicationNotFoundError as exc:
+        raise HTTPException(404, str(exc))
+
+    return {
+        "message": f"Deployment for '{app_name}' deleted successfully.",
+    }
 # @app.get("/api/templates", response_model=list[Template], tags=["templates"])
 # def list_templates():
 #     """List all templates discovered in the charts directory."""

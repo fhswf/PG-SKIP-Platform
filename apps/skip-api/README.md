@@ -82,6 +82,34 @@ API starten:
 
 Die API ist dann unter `http://localhost:8000` erreichbar.
 
+Anschließend muss das Cluster gestartet werden:
+	bash scripts/run-local.sh
+
+Befehle um das Cluster zu monitoren:
+	Deployment löschen: kubectl delete deployment -n skip-local <app-name z.B. my-jupyter-app>
+	Alle Pods anzeigen: kubectl get pods -A
+	Logs eines Pods: kubectl logs -n skip-lokal <pod-name z.B. my-jupyter-app-2q431234>
+	Cluster stoppen: k3d cluster delete skip-local
+
+Applikation erstellen:
+	Post /api/application/create/{template_id}:
+		template_id: jupyter_template
+		body: 
+			{
+  				"app_name": "my-jupyter-app",
+  				"config": {
+    				"app_name": "my-jupyter-app",
+    				"cpu_cores": "1",
+    				"memory_limit": "2Gi",
+    				"extra_packages": ["numpy", "pandas", "matplotlib"]
+  				}
+			}
+Applikation deployen:
+	Post /api/application/deploy/{app_name}
+		app_name: my-jupyter-app
+		
+Deployte App aufrufen:
+	Netzwerkweiterleitung in "etc/hosts" eintragen: echo "127.0.0.1 my-jupyter-app.local" | sudo tee -a /etc/hosts
 ## Containerbetrieb
 
 Der Container wird über das Dockerfile im Verzeichnis `apps/skip-api` gebaut. Dabei wird uv aus dem offiziellen Astral-Image übernommen und anschließend die API mit Uvicorn gestartet.

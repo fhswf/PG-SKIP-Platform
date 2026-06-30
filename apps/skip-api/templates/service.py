@@ -126,11 +126,33 @@ class DeploymentService:
         application.state = ApplicationState.RENDERED
         self.application_service.update_application(app_name, application)
 
-        deployment = DeploymentDefinition(app_name=app_name, manifest=manifest)
+        deployment = DeploymentDefinition(
+            app_name=app_name,
+            manifest=manifest,
+            url=f"http://{app_name}.local:8080/",
+        )
         self.deployment_repository.add(deployment)
 
         asyncio.create_task(self._run_deployment(app_name))
         return deployment
+
+    async def delete_deployment(self, app_name: str) -> None:
+        deployment = self.deployment_repository.get(app_name)
+        application = self.application_service.get_application(app_name)
+
+        try:
+            return_code, output = await self._delete_manifest(deployment.manifest)
+            if return_code != 0:
+                raise RuntimeError(f"kubectl delete failed: {output}")
+
+            application.state = ApplicationState.STOPPED
+            self.application_service.update_application(app_name, application)
+            self.deployment_repository.delete(app_name)
+        except Exception as exc:
+            deployment.state = DeploymentState.FAILED
+            deployment.error = str(exc)
+            self.deployment_repository.update(app_name, deployment)
+            raise
 
     async def _run_deployment(self, app_name: str) -> None:
         deployment = self.deployment_repository.get(app_name)
@@ -168,6 +190,20 @@ class DeploymentService:
         process = await asyncio.create_subprocess_exec(
             "kubectl",
             "apply",
+            "-f",
+            "-",
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        stdout, _ = await process.communicate(manifest.encode("utf-8"))
+        output = stdout.decode("utf-8", errors="replace").strip()
+        return process.returncode, output
+    
+    async def _delete_manifest(self, manifest: str) -> tuple[int, str]:
+        process = await asyncio.create_subprocess_exec(
+            "kubectl",
+            "delete",
             "-f",
             "-",
             stdin=asyncio.subprocess.PIPE,

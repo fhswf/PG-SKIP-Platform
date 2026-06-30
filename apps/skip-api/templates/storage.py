@@ -42,6 +42,8 @@ class DeploymentRepository(Protocol):
 
     def update(self, app_name: str, updated_deployment: DeploymentDefinition) -> None: ...
 
+    def delete(self, app_name: str) -> None: ...
+
     def clear(self) -> None: ...
 
 
@@ -113,5 +115,12 @@ class InMemoryDeploymentRepository(DeploymentRepository):
             )
         self._deployments[app_name] = updated_deployment
 
+    def delete(self, app_name: str) -> None:
+        try:
+            del self._deployments[app_name]
+        except KeyError:
+            raise ApplicationNotFoundError(
+                f"Unknown deployment: {app_name!r}"
+            ) from None
     def clear(self) -> None:
         self._deployments.clear()

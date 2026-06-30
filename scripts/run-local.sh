@@ -5,7 +5,7 @@ CLUSTER_NAME="${CLUSTER_NAME:-skip-local}"
 REGISTRY_NAME="${REGISTRY_NAME:-skip-registry}"
 REGISTRY_PORT="${REGISTRY_PORT:-5001}"
 NAMESPACE="${NAMESPACE:-skip-local}"
-INGRESS_HOST_PORT="${INGRESS_HOST_PORT:-8000}"
+INGRESS_HOST_PORT="${INGRESS_HOST_PORT:-8080}"
 REGISTRY_CONFIG_FILE="${REGISTRY_CONFIG_FILE:-k3d/registries.yaml}"
 
 KUBE_CONTEXT="k3d-${CLUSTER_NAME}"
@@ -38,7 +38,7 @@ Environment variables:
   REGISTRY_NAME         default: skip-registry
   REGISTRY_PORT         default: 5001
   NAMESPACE             default: skip-local
-  INGRESS_HOST_PORT     default: 8000
+  INGRESS_HOST_PORT     default: 8080
   REGISTRY_CONFIG_FILE  default: k3d/registries.yaml
 
 Examples:
