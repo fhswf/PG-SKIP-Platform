@@ -4,3 +4,5 @@
 __pycache__/
 .pytest_cache/
 skaffold
+.env.secret
+k8s/overlays/local/.env
