@@ -1,0 +1,25 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: skip-platform
+
+servers: 1
+agents: 1
+
+kubeAPI:
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+
+#mirrors:
+#  "localhost:5001":
+#    endpoint:
+#      - "http://k3d-skip-registry:5000"
+
+options:
+  k3d:
+    wait: true
+    timeout: "120s"
+
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
