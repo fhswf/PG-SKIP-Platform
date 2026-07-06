@@ -1,11 +1,13 @@
 [project]
-name = "jupyter-template"
+name = "skip-components"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-authors = []
-requires-python = "==3.13.*"
-dependencies = ["skip-sdk"]
+authors = [
+    { name = "ThielemannSe", email = "basti.thielemann@icloud.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
 
 [build-system]
 requires = ["hatchling"]
