@@ -1,0 +1,22 @@
+# Local development and VCS state must not enter the skip-api build context.
+.git
+.gitignore
+.venv
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+
+# Frontend dependencies and generated output are unrelated to the API image.
+apps/skip-web/node_modules
+apps/skip-web/.svelte-kit
+apps/skip-web/build
+apps/skip-web/dist
+
+# Documentation and local environment files.
+site
+**/.DS_Store
+**/.env
+**/.env.*
+!**/.env.example

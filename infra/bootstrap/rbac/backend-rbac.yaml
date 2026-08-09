@@ -1,0 +1,68 @@
+# Das Backend ist der EINZIGE Akteur, der Instanzen erstellt/loescht.
+# Endnutzer haben keinerlei Kubernetes-Rechte.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-backend
+  namespace: platform-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: platform-backend
+rules:
+  # Katalog lesen
+  - apiGroups: [platform.skip.de]
+    resources: [apptemplates]
+    verbs: [get, list, watch]
+  # CRD-Schemata lesen (daraus generiert die UI die Formulare)
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    verbs: [get, list]
+  # Instanzen aller von KRO generierten Template-CRDs verwalten
+  - apiGroups: [kro.run]
+    resources: ["*"]
+    verbs: [get, list, watch, create, patch, delete]
+  # Token-Secrets fuer Instanzen anlegen/aufraeumen
+  # HINWEIS Produktion: statt ClusterRole besser eine Role pro Tenant-Namespace
+  # binden, damit das Backend Secrets nur dort anfassen kann, wo Instanzen leben.
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create, get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: platform-backend
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: platform-backend
+subjects:
+  - kind: ServiceAccount
+    name: platform-backend
+    namespace: platform-system
+---
+# Beispiel-Tenant-Namespace inkl. Kapazitaets-Backstop
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-data
+  labels:
+    platform.skip.de/tenant: "true"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant-quota
+  namespace: team-data
+spec:
+  hard:
+    requests.cpu: "8"
+    requests.memory: 16Gi
+    persistentvolumeclaims: "20"

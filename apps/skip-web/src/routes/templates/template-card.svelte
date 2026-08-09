@@ -4,10 +4,15 @@
 	import * as Card from '$lib/components/ui/card/index.js';
 
 	type Template = {
-		id: string;
+		icon?: string;
 		name: string;
-		description: string;
-		services: string[];
+		displayName: string;
+		summary: string;
+		version: string;
+		author: string;
+		category: string;
+		tags: string[];
+		maturity: string;
 	};
 
 	let {
@@ -22,20 +27,22 @@
 </script>
 
 <Card.Root
-	class="w-full cursor-pointer transition-all {selected
+	class="w-full aspect-square cursor-pointer transition-all {selected
 		? 'ring-primary ring-2'
 		: 'hover:border-primary/50'}"
 	onclick={onSelect}
 >
 	<Card.Header>
-		<Card.Title>{template.name}</Card.Title>
-		<Card.Description>{template.description}</Card.Description>
+		<Card.Title>{template.displayName}</Card.Title>
+		<Card.Description>{template.summary}</Card.Description>
 	</Card.Header>
 
 	<Card.Content>
 		<div class="flex flex-wrap gap-2">
-			{#each template.services as service (service)}
-				<Badge variant="secondary">{service}</Badge>
+			<Badge variant="outline">v{template.version}</Badge>
+			<Badge variant="outline">{template.maturity}</Badge>
+			{#each template.tags as tag (tag)}
+				<Badge variant="secondary">{tag}</Badge>
 			{/each}
 		</div>
 	</Card.Content>

@@ -10,11 +10,9 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const statusVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-		deployed: 'default',
-		deploying: 'secondary',
-		failed: 'destructive',
-		uninstalling: 'secondary',
-		uninstalled: 'outline'
+		Running: 'default',
+		Deploying: 'secondary',
+		Failed: 'destructive'
 	};
 </script>
 
@@ -23,7 +21,7 @@
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">Deployments</h1>
 			<p class="text-muted-foreground mt-1 text-sm">
-				All releases managed by AppForge
+				Your KRO-managed applications
 			</p>
 		</div>
 		<Button href="/">+ New deployment</Button>
@@ -47,46 +45,27 @@
 			<Table.Root>
 				<Table.Header>
 					<Table.Row>
-						<Table.Head>ID</Table.Head>
 						<Table.Head>Template</Table.Head>
-						<Table.Head>Release</Table.Head>
+						<Table.Head>Name</Table.Head>
 						<Table.Head>Namespace</Table.Head>
-						<Table.Head>URL</Table.Head>
 						<Table.Head>Status</Table.Head>
-						<Table.Head>Created</Table.Head>
+						<Table.Head>Message</Table.Head>
 						<Table.Head></Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#each data.deployments as dep (dep.id)}
+					{#each data.deployments as dep (`${dep.template}/${dep.namespace}/${dep.name}`)}
 						<Table.Row>
-							<Table.Cell class="text-muted-foreground font-mono text-xs">
-								{dep.id}
-							</Table.Cell>
-							<Table.Cell>{dep.template_id}</Table.Cell>
-							<Table.Cell class="font-mono text-sm">{dep.release_name}</Table.Cell>
+							<Table.Cell>{dep.template}</Table.Cell>
+							<Table.Cell class="font-mono text-sm">{dep.name}</Table.Cell>
 							<Table.Cell class="font-mono text-sm">{dep.namespace}</Table.Cell>
-							<Table.Cell class="font-mono text-sm">
-								{#if dep.url}
-									{@const isHostRouted = !dep.url.includes('/apps/')}
-									<a href={dep.url} target="_blank" rel="noopener noreferrer" class="text-primary underline-offset-4 hover:underline">
-										{dep.url}
-									</a>
-									{#if isHostRouted}
-										<p class="text-muted-foreground mt-1 text-xs">
-											Add to /etc/hosts:<br />
-											<code>$(minikube ip) {new URL(dep.url).hostname}</code>
-										</p>
-									{/if}
-								{/if}
-							</Table.Cell>
 							<Table.Cell>
-								<Badge variant={statusVariant[dep.status] ?? 'outline'}>
-									{dep.status}
+								<Badge variant={statusVariant[dep.phase] ?? 'outline'}>
+									{dep.phase}
 								</Badge>
 							</Table.Cell>
 							<Table.Cell class="text-muted-foreground text-sm">
-								{dep.created_at}
+								{dep.message ?? ''}
 							</Table.Cell>
 							<Table.Cell>
 								<form
@@ -99,13 +78,14 @@
 										};
 									}}
 								>
-									<input type="hidden" name="id" value={dep.id} />
+									<input type="hidden" name="template" value={dep.template} />
+									<input type="hidden" name="namespace" value={dep.namespace} />
+									<input type="hidden" name="name" value={dep.name} />
 									<Button
 										type="submit"
 										variant="ghost"
 										size="sm"
 										class="text-destructive hover:text-destructive"
-										disabled={dep.status === 'uninstalled' || dep.status === 'uninstalling'}
 									>
 										Uninstall
 									</Button>

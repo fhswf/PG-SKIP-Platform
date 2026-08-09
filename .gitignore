@@ -3,3 +3,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
+skaffold
+.env.secret
+infra/deploy/overlays/local/.env
