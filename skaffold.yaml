@@ -19,44 +19,44 @@ build:
 manifests:
   kustomize:
     paths:
-      - k8s/overlays/local
+      - infra/deploy/overlays/local
 
 deploy:
   kubectl: {}
 
 portForward:
   - resourceType: service
-    resourceName: skip-api
-    namespace: skip-platform
-    port: 8000
+    resourceName: platform-backend
+    namespace: platform-system
+    port: 80
     localPort: 8000
   - resourceType: service
     resourceName: skip-web
-    namespace: skip-platform
+    namespace: platform-system
     port: 5173
     localPort: 5173
   - resourceType: service
     resourceName: minio
-    namespace: skip-platform
+    namespace: platform-system
     port: 9000
     localPort: 9000
   - resourceType: service
     resourceName: minio
-    namespace: skip-platform
+    namespace: platform-system
     port: 9001
     localPort: 9001
 
 profiles:
   - name: local
     activation:
-      - kubeContext: k3d-skip-platform
+      - kubeContext: k3d-skip-local
     build:
       local:
         push: false
     manifests:
       kustomize:
         paths:
-          - k8s/overlays/local
+          - infra/deploy/overlays/local
 
   - name: prod
     build:
@@ -65,4 +65,4 @@ profiles:
     manifests:
       kustomize:
         paths:
-          - k8s/overlays/prod
+          - infra/deploy/overlays/prod

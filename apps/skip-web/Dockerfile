@@ -3,7 +3,7 @@ FROM node:22.18-slim
 WORKDIR /app
 COPY ./package*.json ./
 
-RUN npm i
+RUN npm ci
 COPY . .
 
 EXPOSE 5173

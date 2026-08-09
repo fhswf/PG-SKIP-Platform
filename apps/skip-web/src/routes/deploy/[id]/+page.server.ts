@@ -1,15 +1,24 @@
 import { API_URL } from '$env/static/private';
-import type { PageServerLoad, Actions } from '../$types';
+import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 
-export const load: PageServerLoad = async ({ fetch, params }) => {
-	const res = await fetch(`${API_URL}/api/templates/${params.id}`);
+const headers = { 'X-User': 'developer@skip.de' };
 
-	if (!res.ok) {
+export const load: PageServerLoad = async ({ fetch, params }) => {
+	const [templatesRes, schemaRes] = await Promise.all([
+		fetch(`${API_URL}/api/templates`, { headers }),
+		fetch(`${API_URL}/api/templates/${params.id}/schema`, { headers })
+	]);
+
+	if (!templatesRes.ok || !schemaRes.ok) {
 		throw new Error(`Template '${params.id}' not found`);
 	}
 
-	const template = await res.json();
+	const templates = await templatesRes.json();
+	const card = templates.find((item: { name: string }) => item.name === params.id);
+	if (!card) throw new Error(`Template '${params.id}' not found`);
+	const definition = await schemaRes.json();
+	const template = { ...card, formSchema: definition.schema, formHints: definition.formHints };
 
 	return { template };
 };
@@ -17,34 +26,22 @@ export const load: PageServerLoad = async ({ fetch, params }) => {
 export const actions: Actions = {
 	deploy: async ({ fetch, request, params }) => {
 		const form = await request.formData();
-
-		const release_name = form.get('release_name') as string;
-		const namespace = form.get('namespace') as string;
-
-		// Collect all template field values from the form
-		const values: Record<string, string> = {};
-		for (const [key, value] of form.entries()) {
-			if (key !== 'release_name' && key !== 'namespace') {
-				values[key] = value as string;
-			}
-		}
-
-		const res = await fetch(`${API_URL}/api/deployments`, {
+		const name = String(form.get('release_name') ?? '');
+		const namespace = String(form.get('namespace') ?? '');
+		const values = Object.fromEntries(
+			[...form.entries()]
+				.filter(([key]) => !['release_name', 'namespace'].includes(key))
+				.map(([key, value]) => [key, String(value)])
+		);
+		const response = await fetch(`${API_URL}/api/apps`, {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				template_id: params.id,
-				release_name,
-				namespace,
-				values
-			})
+			headers: { ...headers, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ template: params.id, name, namespace, values })
 		});
-
-		if (!res.ok) {
-			const error = await res.json();
-			return fail(res.status, { error: error.detail ?? 'Deploy failed' });
+		if (!response.ok) {
+			const body = await response.json().catch(() => ({}));
+			return fail(response.status, { error: body.detail ?? `Deployment failed (${response.status})` });
 		}
-
-		redirect(303, `/deployments`);
+		redirect(303, '/deployments');
 	}
 };

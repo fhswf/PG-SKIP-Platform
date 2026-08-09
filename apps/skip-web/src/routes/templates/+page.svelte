@@ -10,18 +10,18 @@
 
 <div class="container mx-auto px-4 py-8">
 	<div class="mb-8">
-		<h1 class="text-2xl font-semibold tracking-tight">Templates</h1>
+		<h1 class="text-2xl font-semibold tracking-tight">Templates Test</h1>
 		<p class="text-muted-foreground mt-1 text-sm">
 			Select a stack to deploy to your cluster
 		</p>
 	</div>
 
 	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-		{#each data.templates as template (template.id)}
+		{#each data.templates as template (template.name)}
 			<TemplateCard
 				{template}
-				selected={selected === template.id}
-				onSelect={() => (selected = template.id)}
+				selected={selected === template.name}
+				onSelect={() => (selected = template.name)}
 			/>
 		{/each}
 	</div>
@@ -29,7 +29,7 @@
 	{#if selected}
 		<div class="mt-8 flex justify-end">
 			<Button href="/deploy/{selected}">
-				Configure {data.templates.find((t: any) => t.id === selected)?.name} →
+				Configure {data.templates.find((t: any) => t.name === selected)?.displayName} →
 			</Button>
 		</div>
 	{/if}

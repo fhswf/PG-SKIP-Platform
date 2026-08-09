@@ -1,12 +1,9 @@
 [tool.uv.sources]
 skip-api = { workspace = true }
-skip-sdk = { workspace = true }
 
 [tool.uv.workspace]
 members = [
     "apps/skip-api",
-    "packages/*",
-    "plugins/templates/*",
 ]
 exclude = []
 

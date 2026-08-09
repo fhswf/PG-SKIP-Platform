@@ -1,0 +1,75 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  name: jupyternotebook
+spec:
+  schema:
+    apiVersion: v1alpha1
+    kind: JupyterNotebook
+    spec:
+      # Jupyter-Image-Variante (quay.io/jupyter/<variant>-notebook)
+      variant: string | default="minimal" enum="minimal,scipy,datascience"
+      # Groesse des persistenten /home/jovyan/work Volumes
+      storageSize: string | default="1Gi"
+      # Wird vom Plattform-Backend gesetzt (siehe AppTemplate provisioning),
+      # in der UI via formHints.hidden ausgeblendet.
+      tokenSecretRef:
+        name: string | required=true
+        key: string | default="token"
+    status:
+      # Fuer die UI: laeuft das Ding? (0/leer = Deploying/Failed, 1 = Running)
+      availableReplicas: ${deployment.status.?availableReplicas.orValue(0)}
+
+  resources:
+    - id: pvc
+      template:
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: ${schema.metadata.name}-work
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: ${schema.spec.storageSize}
+
+    - id: deployment
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: ${schema.metadata.name}
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: ${schema.metadata.name}
+          template:
+            metadata:
+              labels:
+                app: ${schema.metadata.name}
+            spec:
+              containers:
+                - name: notebook
+                  image: quay.io/jupyter/${schema.spec.variant}-notebook:latest
+                  ports:
+                    - containerPort: 8888
+                  env:
+                    - name: JUPYTER_TOKEN
+                      valueFrom:
+                        secretKeyRef:
+                          name: ${schema.spec.tokenSecretRef.name}
+                          key: ${schema.spec.tokenSecretRef.key}
+                  volumeMounts:
+                    - name: work
+                      mountPath: /home/jovyan/work
+                  resources:
+                    requests:
+                      cpu: 250m
+                      memory: 512Mi
+                    limits:
+                      memory: 2Gi
+              volumes:
+                - name: work
+                  persistentVolumeClaim:
+                    claimName: ${pvc.metadata.name}
