@@ -1,5 +1,5 @@
 mkdocs_config := "mkdocs.yml"
-mkdocs_addr := "127.0.0.1:8000"
+mkdocs_addr := "127.0.0.1:8001"
 site_dir := "site"
 
 local_cluster_name := "skip-local"

@@ -1,2 +1,0 @@
-# Symbole
-:soccer:
