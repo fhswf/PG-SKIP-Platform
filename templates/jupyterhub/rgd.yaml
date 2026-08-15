@@ -1,0 +1,178 @@
+apiVersion: kro.run/v1alpha1
+kind: ResourceGraphDefinition
+metadata:
+  name: jupyterhub
+spec:
+  schema:
+    apiVersion: v1alpha1
+    kind: JupyterHub
+    spec:
+      profileSet: string | default="analytics" enum="basic,analytics,all"
+      storageSize: string | default="10Gi" enum="1Gi,5Gi,10Gi,20Gi,50Gi"
+      # Die aktuelle Web-UI sendet Formularwerte als Strings.
+      maxActiveServers: string | default="10" enum="0,5,10,20,50"
+      idleTimeoutMinutes: string | default="60" enum="0,30,60,120,240"
+      startTimeoutSeconds: string | default="300" enum="120,300,600"
+      # Nur für Demo; produktiv Plattformauthentifizierung verwenden.
+      demoPassword: string | default="changeme"
+      adminUsers: string | default="admin"
+    status:
+      availableReplicas: ${hubDeployment.status.?availableReplicas.orValue(0)}
+
+  resources:
+    - id: hubServiceAccount
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: ${schema.metadata.name}-hub
+
+    - id: hubRole
+      template:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: Role
+        metadata:
+          name: ${schema.metadata.name}-hub
+        rules:
+          - apiGroups: [""]
+            resources: [pods, pods/log, pods/exec, services, persistentvolumeclaims, events]
+            verbs: [get, list, watch, create, delete, patch]
+
+    - id: hubRoleBinding
+      template:
+        apiVersion: rbac.authorization.k8s.io/v1
+        kind: RoleBinding
+        metadata:
+          name: ${schema.metadata.name}-hub
+        roleRef:
+          apiGroup: rbac.authorization.k8s.io
+          kind: Role
+          name: ${hubRole.metadata.name}
+        subjects:
+          - kind: ServiceAccount
+            name: ${hubServiceAccount.metadata.name}
+            namespace: ${schema.metadata.namespace}
+
+    - id: hubData
+      template:
+        apiVersion: v1
+        kind: PersistentVolumeClaim
+        metadata:
+          name: ${schema.metadata.name}-hub-data
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 1Gi
+
+    - id: hubDeployment
+      readyWhen:
+        - ${hubDeployment.status.?availableReplicas.orValue(0) > 0}
+      template:
+        apiVersion: apps/v1
+        kind: Deployment
+        metadata:
+          name: ${schema.metadata.name}-hub
+        spec:
+          replicas: 1
+          selector:
+            matchLabels:
+              app: ${schema.metadata.name}-hub
+          template:
+            metadata:
+              labels:
+                app: ${schema.metadata.name}-hub
+            spec:
+              serviceAccountName: ${hubServiceAccount.metadata.name}
+              securityContext:
+                fsGroup: 1000
+              containers:
+                - name: hub
+                  image: jupyterhub:0.1.0
+                  imagePullPolicy: IfNotPresent
+                  ports:
+                    - name: proxy
+                      containerPort: 8000
+                    - name: hub
+                      containerPort: 8081
+                  env:
+                    - name: RELEASE_NAME
+                      value: ${schema.metadata.name}
+                    - name: HUB_CONNECT_URL
+                      value: ${"http://" + hubService.metadata.name + ":8081"}
+                    - name: POD_NAMESPACE
+                      valueFrom:
+                        fieldRef:
+                          fieldPath: metadata.namespace
+                    - name: PROFILE_SET
+                      value: ${schema.spec.profileSet}
+                    - name: STORAGE_SIZE
+                      value: ${schema.spec.storageSize}
+                    - name: MAX_ACTIVE_SERVERS
+                      value: ${schema.spec.maxActiveServers}
+                    - name: IDLE_TIMEOUT_MINUTES
+                      value: ${schema.spec.idleTimeoutMinutes}
+                    - name: START_TIMEOUT_SECONDS
+                      value: ${schema.spec.startTimeoutSeconds}
+                    - name: JUPYTERHUB_DUMMY_PASSWORD
+                      value: ${schema.spec.demoPassword}
+                    - name: JUPYTERHUB_ADMIN_USERS
+                      value: ${schema.spec.adminUsers}
+                  readinessProbe:
+                    httpGet:
+                      path: ${"/apps/" + schema.metadata.name + "/hub/health"}
+                      port: proxy
+                    initialDelaySeconds: 10
+                    periodSeconds: 10
+                    timeoutSeconds: 5
+                  volumeMounts:
+                    - name: hub-data
+                      mountPath: /data
+                  resources:
+                    requests:
+                      cpu: 100m
+                      memory: 256Mi
+                    limits:
+                      memory: 1Gi
+              volumes:
+                - name: hub-data
+                  persistentVolumeClaim:
+                    claimName: ${hubData.metadata.name}
+
+    - id: hubService
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: ${schema.metadata.name}-hub
+        spec:
+          publishNotReadyAddresses: true
+          selector:
+            app: ${schema.metadata.name}-hub
+          ports:
+            - name: proxy
+              port: 8000
+              targetPort: proxy
+            - name: hub
+              port: 8081
+              targetPort: hub
+
+    - id: hubIngress
+      template:
+        apiVersion: networking.k8s.io/v1
+        kind: Ingress
+        metadata:
+          name: ${schema.metadata.name}-hub
+        spec:
+          # Der von der Plattform dokumentierte lokale k3d-Cluster verwendet Traefik. Dadurch wird /apps/<Instanzname>/ über localhost:8080 erreichbar, ohne einen separaten Port pro Deployment zu belegen.
+          ingressClassName: traefik
+          rules:
+            - http:
+                paths:
+                  - path: ${"/apps/" + schema.metadata.name}
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: ${hubService.metadata.name}
+                        port:
+                          name: proxy
