@@ -1,1 +1,0 @@
---8<-- "apps/skip-api/README.md"
