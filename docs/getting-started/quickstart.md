@@ -8,19 +8,19 @@ Diese Anleitung führt dich Schritt für Schritt durch das lokale Setup und das 
 
 Stelle sicher, dass folgende Software auf deinem Entwickler-System installiert ist:
 
-| Werkzeug | Empfohlene Version | Zweck |
-| :--- | :--- | :--- |
-| **Docker** | $\ge$ 24.0 | Container-Laufzeitumgebung |
-| **just** | $\ge$ 1.14 | Task Runner für Plattform-Befehle |
-| **k3d** | $\ge$ 5.6 | Lokaler Kubernetes-in-Docker Cluster |
-| **kubectl** | $\ge$ 1.28 | Kubernetes CLI |
-| **helm** | $\ge$ 3.12 | Paketmanager (für KRO-Installation) |
-| **skaffold** | $\ge$ 2.10 | Continuous Development & Build Tool |
-| **uv** | $\ge$ 0.4 | Moderner Python Paket- und Projektmanager |
-| **Node.js / npm** | $\ge$ 20.0 | Für das SvelteKit-Frontend (optional bei reinem Container-Betrieb) |
+| Werkzeug | Zweck |
+| :--- | :--- |
+| **Docker** | Container-Laufzeitumgebung |
+| **just** | Task Runner für Plattform-Befehle |
+| **k3d** | Lokaler Kubernetes-in-Docker Cluster |
+| **kubectl** | Kubernetes CLI |
+| **helm** | Paketmanager (für KRO-Installation) |
+| **skaffold** | Continuous Development & Build Tool |
+| **uv** | Moderner Python Paket- und Projektmanager |
+| **Node.js / npm** | Für das SvelteKit-Frontend (optional bei reinem Container-Betrieb) |
 
-> [!TIP]
-> Unter Linux (z.B. Ubuntu/Debian) können `just`, `k3d`, `skaffold` und `uv` schnell über deren offizielle Paketquellen oder GitHub-Releases bezogen werden.
+!!! tip "Hinweis"
+    Unter Linux (z.B. Ubuntu/Debian) können `just`, `k3d`, `skaffold` und `uv` schnell über deren offizielle Paketquellen oder GitHub-Releases bezogen werden.
 
 ---
 
@@ -60,8 +60,8 @@ Skaffold überwacht nun deine Code-Änderungen in `apps/skip-api` und `apps/skip
 | **MinIO API** | `9000` | [http://localhost:9000](http://localhost:9000) | S3-kompatible Object Storage API |
 | **MinIO Console** | `9001` | [http://localhost:9001](http://localhost:9001) | Web-Interface für MinIO Speicher |
 
-> [!NOTE]
-> Über den k3d Ingress LoadBalancer ist die Web-UI alternativ unter `http://localhost:8080` und das Backend unter `http://api.localhost:8080` erreichbar.
+!!! note
+    Über den k3d Ingress LoadBalancer ist die Web-UI alternativ unter `http://localhost:8080` und das Backend unter `http://api.localhost:8080` erreichbar.
 
 ---
 
