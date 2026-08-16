@@ -98,5 +98,5 @@ cd apps/skip-api
 uv run uvicorn main:app --reload --port 8000
 ```
 
-> [!NOTE]
-> Wenn `skip-api` außerhalb des Clusters läuft, muss `kubectl` auf den laufenden k3d-Cluster (`k3d-skip-local`) zeigen, damit `config.load_kube_config()` funktioniert.
+!!! note
+    Wenn `skip-api` außerhalb des Clusters läuft, muss `kubectl` auf den laufenden k3d-Cluster (`k3d-skip-local`) zeigen, damit `config.load_kube_config()` funktioniert.

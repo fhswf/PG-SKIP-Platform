@@ -2,9 +2,8 @@
 
 Das Backend `skip-api` stellt eine REST-API bereit, über die alle Operationen der Plattform ausgeführt werden können.
 
-> [!TIP]
-> **Interaktive Swagger / OpenAPI-Dokumentation:**  
-> Bei laufendem Cluster (`just dev-local`) ist die interaktive Swagger-UI direkt unter **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)** (bzw. [http://localhost:8000/docs](http://localhost:8000/docs)) erreichbar. Dort können alle Endpunkte direkt im Browser getestet werden.
+!!! tip "Interaktive Swagger / OpenAPI-Dokumentation"
+    Bei laufendem Cluster (`just dev-local`) ist die interaktive Swagger-UI direkt unter **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)** (bzw. [http://localhost:8000/docs](http://localhost:8000/docs)) erreichbar. Dort können alle Endpunkte direkt im Browser getestet werden.
 
 ---
 
