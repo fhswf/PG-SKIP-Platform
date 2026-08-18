@@ -1,0 +1,40 @@
+apiVersion: platform.skip.de/v1alpha1
+kind: AppTemplate
+metadata:
+  name: serviceanfrage
+spec:
+  displayName: Serviceanfrage
+  summary: Kundenanfragen klassifizieren, mit Wissen anreichern und prüffähig beantworten
+  description: |
+    Webbasierter Service-Workflow für eingehende Kundenanfragen:
+
+    - Anfrage-Text aufnehmen und als Ersatzteil, Störung, Wartung oder Anfrage klassifizieren
+    - Priorität hoch, normal oder niedrig automatisch bestimmen
+    - relevante interne Dokumente über eine lokale RAG-Wissensbasis verknüpfen
+    - Ersatzteilreferenzen erkennen und gegen importierte CSV/XLSX-Bestände prüfen
+    - standardisierte Antwortvorlage erzeugen, bearbeiten und ausdrücklich freigeben
+    - E-Mail-Entwurf, Wartungsauftrag oder Support-Ticket als Folgeaktion erstellen
+
+    LiteLLM ist optional. Ohne API-Key arbeitet die Anwendung mit einem
+    deterministischen Regelwerk und lokaler Dokumentensuche.
+  version: 0.1.0
+  author: SKIP Platform Team
+  category: service
+  tags: [service, rag, support, maintenance, spare-parts]
+  maturity: experimental
+  templateRef:
+    apiVersion: kro.run/v1alpha1
+    kind: ServiceanfrageApp
+  formHints:
+    order: [storageSize, llmBaseUrl, llmModel, defaultUser, smtpHost, smtpPort, smtpFrom, smtpStartTls, smtpCredentialsSecret]
+    labels:
+      storageSize: Persistenter Speicher
+      llmBaseUrl: LiteLLM-Endpunkt
+      llmModel: LiteLLM-Modellalias
+      defaultUser: Lokaler Standardbenutzer
+      smtpHost: SMTP-Server (optional)
+      smtpPort: SMTP-Port
+      smtpFrom: Absenderadresse
+      smtpStartTls: SMTP STARTTLS verwenden
+      smtpCredentialsSecret: SMTP-Credentials-Secret
+    advanced: [llmBaseUrl, llmModel, defaultUser, smtpHost, smtpPort, smtpFrom, smtpStartTls, smtpCredentialsSecret]

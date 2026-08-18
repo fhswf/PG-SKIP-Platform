@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div><p class="eyebrow">Service & After Sales</p><h1>Kundenanfragen schneller beantworten</h1><p>Anfragen klassifizieren, Wissen und Bestand verknüpfen und freigabefähige Antworten erstellen.</p></div>
+  <span class="user">{{ owner }}</span>
+</section>
+
+<section class="card">
+  <h2>Neue Serviceanfrage</h2>
+  <form method="post" action="/requests" class="request-form">
+    <label>Kunde<input name="customer_name" required></label>
+    <label>Kunden-E-Mail<input type="email" name="customer_email" required></label>
+    <label class="wide">Betreff<input name="subject" required></label>
+    <label class="wide">Anfrage-Text<textarea name="request_text" rows="7" placeholder="Eingegangene Kundenanfrage hier einfügen …" required></textarea></label>
+    <button>Serviceanfrage anlegen</button>
+  </form>
+</section>
+
+<div class="grid two">
+  <section class="card" id="knowledge">
+    <div class="section-title"><div><h2>RAG-Wissensbasis</h2><p>Handbücher, Servicehinweise und interne Dokumente.</p></div><span>{{ documents|length }}</span></div>
+    <form method="post" action="/knowledge" enctype="multipart/form-data" class="upload-form">
+      <input type="file" name="file" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.tif,.tiff" required>
+      <button>Dokument hochladen</button>
+    </form>
+    <div class="managed-list">
+      {% for doc in documents %}<div><span><strong>{{ doc.original_name }}</strong><small>{{ doc.extraction_status }} · SHA-256 {{ doc.sha256[:10] }}…</small></span><span class="row-actions"><a class="button secondary" href="/knowledge/{{ doc.id }}/download">Öffnen</a><form method="post" action="/knowledge/{{ doc.id }}/delete" onsubmit="return confirm('Wissensdokument löschen?')"><button class="danger">Löschen</button></form></span></div>{% else %}<p class="empty">Noch keine Wissensdokumente.</p>{% endfor %}
+    </div>
+  </section>
+
+  <section class="card" id="inventory">
+    <div class="section-title"><div><h2>Ersatzteilbestand</h2><p>CSV/XLSX mit Artikelnummer, Bezeichnung, Bestand und Einheit.</p></div><span>{{ inventory|length }}</span></div>
+    <form method="post" action="/inventory/import" enctype="multipart/form-data" class="upload-form">
+      <input type="file" name="file" accept=".csv,.xlsx" required>
+      <button>Bestand importieren</button>
+    </form>
+    <div class="inventory-table">
+      {% for stock in inventory %}<div><span><strong>{{ stock.sku }}</strong><small>{{ stock.description }} · Quelle: {{ stock.source_name }}</small></span><span class="stock {% if stock.stock > 0 %}available{% else %}missing{% endif %}">{{ stock.stock }} {{ stock.unit }}</span><form method="post" action="/inventory/{{ stock.id }}/delete"><button class="danger">×</button></form></div>{% else %}<p class="empty">Noch keine Bestandsdaten.</p>{% endfor %}
+    </div>
+  </section>
+</div>
+
+<section>
+  <div class="section-title"><h2>Serviceanfragen</h2><span>{{ requests|length }}</span></div>
+  <div class="request-list">
+    {% for item in requests %}<a href="/requests/{{ item.id }}"><span><strong>{{ item.subject }}</strong><small>{{ item.customer_name }} · {{ item.created_at[:10] }}</small></span><span class="request-meta">{% if item.category %}<b>{{ item.category }}</b>{% endif %}{% if item.priority %}<b class="priority {{ item.priority }}">{{ item.priority }}</b>{% endif %}<em>{{ item.status }}</em></span></a>{% else %}<p class="empty">Noch keine Serviceanfragen erfasst.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

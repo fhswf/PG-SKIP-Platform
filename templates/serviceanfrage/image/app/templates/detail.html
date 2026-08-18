@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ item.subject }}{% endblock %}
+{% block content %}
+<a href="/" class="back">← Übersicht</a>
+<section class="hero compact">
+  <div><p class="eyebrow">{{ item.customer_name }} · {{ item.customer_email }}</p><h1>{{ item.subject }}</h1><p>Erfasst am {{ item.created_at[:10] }}</p></div>
+  <div class="process-actions"><span class="badge">{{ item.status }}</span><form method="post" action="/requests/{{ item.id }}/delete" onsubmit="return confirm('Serviceanfrage einschließlich aller Entwürfe und Aktionen endgültig löschen?')"><button class="danger">Anfrage löschen</button></form></div>
+</section>
+
+<ol class="steps">{% for status in statuses %}<li class="{% if loop.index0 == step %}active{% elif loop.index0 < step %}done{% endif %}">{{ status }}</li>{% endfor %}</ol>
+
+<details class="card accordion" open>
+  <summary><span><strong>1. Anfrage-Eingang</strong><small>Originaltext des Kunden</small></span><b>Erfasst</b></summary>
+  <div class="accordion-content"><div class="original-request"><strong>{{ item.subject }}</strong><p>{{ item.request_text }}</p></div><form method="post" action="/requests/{{ item.id }}/analyze"><button>Anfrage jetzt analysieren</button></form></div>
+</details>
+
+<details class="card accordion" {% if item.status in ['Analysiert', 'Antwortentwurf'] %}open{% endif %}>
+  <summary><span><strong>2. Klassifikation, RAG und Bestand</strong><small>Automatische Einordnung mit nachvollziehbaren Quellen</small></span><b>{% if item.category %}{{ item.category }} · {{ item.priority }}{% else %}Ausstehend{% endif %}</b></summary>
+  <div class="accordion-content">
+    {% if item.category %}
+    <div class="classification-grid">
+      <div><small>Kategorie</small><strong>{{ item.category }}</strong></div><div><small>Priorität</small><strong class="priority {{ item.priority }}">{{ item.priority }}</strong></div><div><small>Analysemodus</small><strong>{{ item.analysis_mode }}</strong></div><div><small>Ersatzteilreferenz</small><strong>{{ item.spare_part_ref or 'Keine erkannt' }}</strong></div>
+    </div>
+    {% if item.analysis_warning %}<p class="warning">{{ item.analysis_warning }}</p>{% endif %}
+    <div class="inventory-result {% if item.inventory_status == 'verfügbar' %}success{% elif item.inventory_status == 'nicht verfügbar' %}error{% endif %}"><strong>Bestandsprüfung: {{ item.inventory_status }}</strong><span>{{ item.inventory_detail }}</span></div>
+    <h3>Gefundener RAG-Kontext</h3>
+    <div class="matches">{% for match in matches %}<details><summary><strong>{{ match.original_name }}</strong><span>{{ '%.0f'|format(match.score * 100) }} Punkte</span></summary><p>{{ match.excerpt }}</p></details>{% else %}<p class="empty">Keine passende Wissensquelle gefunden. Der Entwurf basiert nur auf Anfrage und Regelwerk.</p>{% endfor %}</div>
+    {% else %}<p class="empty">Die Analyse wurde noch nicht ausgeführt.</p>{% endif %}
+  </div>
+</details>
+
+<details class="card accordion" id="review" {% if item.status in ['Antwortentwurf', 'Freigegeben'] %}open{% endif %}>
+  <summary><span><strong>3. Antwort prüfen und freigeben</strong><small>Kategorie, Priorität und Text bleiben bearbeitbar</small></span><b>{% if item.status in ['Freigegeben', 'Aktion erstellt'] %}Freigegeben{% else %}Prüfung erforderlich{% endif %}</b></summary>
+  <div class="accordion-content">
+    {% if item.response_text %}
+    <form method="post" action="/requests/{{ item.id }}/review" class="review-form">
+      <label>Kategorie<select name="category">{% for category in categories %}<option {% if category == item.category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
+      <label>Priorität<select name="priority">{% for priority in priorities %}<option {% if priority == item.priority %}selected{% endif %}>{{ priority }}</option>{% endfor %}</select></label>
+      <label class="wide">Antwortvorlage<textarea name="response_text" rows="16" required>{{ item.response_text }}</textarea></label>
+      <label class="check wide"><input type="checkbox" name="direct_solution" {% if item.direct_solution %}checked{% endif %}> Anfrage kann mit dieser Antwort direkt gelöst werden</label>
+      <button class="secondary">Änderungen speichern</button>
+    </form>
+    <form method="post" action="/requests/{{ item.id }}/approve" class="approve-form"><label class="check"><input type="checkbox" required> Ich habe Klassifikation, Quellen, Bestand und Antworttext fachlich geprüft.</label><button>Antwort verbindlich freigeben</button></form>
+    {% else %}<p class="empty">Nach der Analyse erscheint hier der Antwortvorschlag.</p>{% endif %}
+  </div>
+</details>
+
+<details class="card accordion" id="actions" {% if item.status in ['Freigegeben', 'Aktion erstellt'] %}open{% endif %}>
+  <summary><span><strong>4. Folgeaktion erstellen</strong><small>E-Mail-Entwurf, Wartungsauftrag oder Support-Ticket</small></span><b>{% if item.status == 'Aktion erstellt' %}{{ actions|length }} Aktion(en){% else %}Nach Freigabe{% endif %}</b></summary>
+  <div class="accordion-content">
+    {% if item.status in ['Freigegeben', 'Aktion erstellt', 'Gelöst'] %}
+    <p class="recommendation"><strong>Empfehlung:</strong> {{ recommended_action }}</p>
+    <form method="post" action="/requests/{{ item.id }}/actions" class="action-form">
+      <label>Aktion<select name="action_type">{% for action_type in action_types %}<option {% if action_type == recommended_action %}selected{% endif %}>{{ action_type }}</option>{% endfor %}</select></label>
+      <label class="wide">Interne Notiz<textarea name="internal_note" rows="3" placeholder="Optional: Übergabehinweis für Service oder Support"></textarea></label>
+      <button>Aktion als Entwurf erstellen</button>
+    </form>
+    <div class="action-list">{% for action in actions %}<div><span><strong>{{ action.action_type }}</strong><small>{{ action.status }} · {{ action.created_at }}</small><small>{{ action.data.subject }}</small></span><a class="button secondary" href="/requests/{{ item.id }}/actions/{{ action.id }}/download">Entwurf herunterladen</a></div>{% endfor %}</div>
+    {% else %}<p class="empty">Eine Folgeaktion kann erst nach ausdrücklicher Freigabe erstellt werden.</p>{% endif %}
+  </div>
+</details>
+
+<details class="card accordion resolution" id="resolution" {% if item.status in ['Freigegeben', 'Aktion erstellt', 'Gelöst'] %}open{% endif %}>
+  <summary><span><strong>5. Ticket mit Antwort lösen</strong><small>Automatisch erzeugte Antwort final bearbeiten, bestätigen und versenden</small></span><b>{% if item.resolution_sent_at %}Versendet{% elif item.status == 'Gelöst' %}Gelöst · Versandbereit{% else %}Abschluss ausstehend{% endif %}</b></summary>
+  <div class="accordion-content">
+    {% if item.status in ['Freigegeben', 'Aktion erstellt', 'Gelöst'] %}
+    <p class="recommendation"><strong>Letzte Prüfung:</strong> Der Text kann hier bis zum Lösen des Tickets vollständig geändert werden. Das Lösen versendet noch keine E-Mail.</p>
+    <form method="post" action="/requests/{{ item.id }}/resolve" class="resolution-form">
+      <label>Finale Kundenantwort<textarea name="response_text" rows="16" required>{{ item.response_text }}</textarea></label>
+      <label class="check"><input type="checkbox" name="confirm" required> Ich habe Inhalt, Empfänger, Klassifikation und Bestandsangaben geprüft und möchte das Ticket mit diesem Text lösen.</label>
+      <button>Ticket lösen und E-Mail-Entwurf erstellen</button>
+    </form>
+    {% if item.resolved_at %}<p class="success">Ticket fachlich gelöst am {{ item.resolved_at }}. Die E-Mail wurde dadurch noch nicht automatisch versendet.</p>{% endif %}
+    <div class="resolution-actions">
+      {% for action in actions %}{% if action.data.resolution %}
+      <div>
+        <span><strong>{{ action.data.subject }}</strong><small>An {{ action.data.recipient }} · {{ action.status }}</small></span>
+        <div class="resolution-buttons"><a class="button secondary" href="/requests/{{ item.id }}/actions/{{ action.id }}/download">E-Mail-Entwurf herunterladen</a>
+        {% if action.status != 'Versendet' %}<form method="post" action="/requests/{{ item.id }}/actions/{{ action.id }}/send"><label class="check"><input type="checkbox" name="confirm_send" required> Versand ausdrücklich bestätigen</label><button {% if not smtp_configured %}disabled title="SMTP ist nicht konfiguriert"{% endif %}>Jetzt versenden</button></form>{% else %}<span class="success">Versendet</span>{% endif %}</div>
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+    {% if not smtp_configured %}<p class="warning">SMTP ist nicht konfiguriert. Der geprüfte `.eml`-Entwurf kann heruntergeladen und im Mailprogramm geöffnet werden; ein direkter Versand aus der Plattform ist deaktiviert.</p>{% endif %}
+    {% else %}<p class="empty">Die Antwort muss zunächst in Schritt 3 freigegeben werden.</p>{% endif %}
+  </div>
+</details>
+
+<details class="card accordion audit">
+  <summary><span><strong>Protokoll</strong><small>Nachvollziehbare Bearbeitungsschritte</small></span><b>{{ audits|length }} Ereignisse</b></summary>
+  <div class="accordion-content"><ul>{% for audit in audits %}<li><time>{{ audit.created_at }}</time><strong>{{ audit.action }}</strong><span>{{ audit.details }}</span></li>{% endfor %}</ul></div>
+</details>
+{% endblock %}
