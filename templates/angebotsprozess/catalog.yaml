@@ -1,0 +1,45 @@
+apiVersion: platform.skip.de/v1alpha1
+kind: AppTemplate
+metadata:
+  name: angebotsprozess
+spec:
+  displayName: Angebotsprozess
+  summary: Kundendokumente analysieren und freigabefähige Angebotsentwürfe erzeugen
+  description: |
+    Durchgängiger MVP für Sales und Projektmanagement:
+
+    - PDF, DOCX, XLSX, CSV, E-Mail und Bilddateien inklusive OCR verarbeiten
+    - Anforderungen mit Quellenreferenzen prüfen und fachlich freigeben
+    - Angebot und technische Beschreibung als DOCX erzeugen
+    - Materialvorschlag als XLSX für die anschließende ERP-Prüfung exportieren
+    - Wiederverwendbare DOCX-Vorlagen mit Platzhaltern einsetzen
+    - Texte und Materialpositionen vor der Ausgabe bearbeiten
+    - Kunden-E-Mail mit expliziter Versandbestätigung vorbereiten
+
+    KI-Ergebnisse sind Vorschläge. E-Mail-Versand erfolgt ausschließlich nach
+    menschlicher Bestätigung; XLSX-Dateien bleiben von Kunden-E-Mails ausgeschlossen.
+  version: 1.3.0
+  author: SKIP Platform Team
+  maintainers:
+    - name: Platform Team
+      email: platform@skip.de
+  category: sales
+  tags: [ai, documents, sales, automation, offer-generation]
+  docsUrl: https://docs.skip.de/templates/angebotsprozess
+  maturity: experimental
+  templateRef:
+    apiVersion: kro.run/v1alpha1
+    kind: AngebotsprozessApp
+  formHints:
+    order: [storageSize, llmBaseUrl, llmModel, defaultUser, smtpHost, smtpPort, smtpFrom, smtpStartTls, smtpCredentialsSecret]
+    labels:
+      storageSize: Dokumenten-Speicher
+      llmBaseUrl: LiteLLM-Endpunkt
+      llmModel: LiteLLM-Modellalias
+      defaultUser: Lokaler Standardbenutzer
+      smtpHost: SMTP-Server (optional)
+      smtpPort: SMTP-Port
+      smtpFrom: E-Mail-Absender
+      smtpStartTls: SMTP STARTTLS verwenden
+      smtpCredentialsSecret: SMTP-Credentials-Secret
+    advanced: [llmBaseUrl, llmModel, defaultUser, smtpHost, smtpPort, smtpFrom, smtpStartTls, smtpCredentialsSecret]

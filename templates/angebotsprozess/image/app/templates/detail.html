@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}{{ process.offer_number }}{% endblock %}
+{% block content %}
+<a href="/" class="back">← Übersicht</a>
+<section class="hero compact"><div><p class="eyebrow">{{ process.customer }}</p><h1>{{ process.project_name }}</h1><p>Angebot {{ process.offer_number }} · {{ process.language|upper }} · {{ process.currency }}</p></div><div class="process-actions"><span class="badge large" id="current-status">{{ process.status }}</span><form method="post" action="/processes/{{ process.id }}/delete" onsubmit="return confirm('Vorgang {{ process.offer_number }} einschließlich aller Kundendokumente und erzeugten Dateien endgültig löschen?')"><button class="danger" {% if process.status in ['Analyse läuft', 'Automatische Verarbeitung läuft'] %}disabled title="Während einer laufenden Verarbeitung nicht möglich"{% endif %}>Vorgang löschen</button></form></div></section>
+
+<ol class="steps">
+  {% for status in statuses %}<li class="{% if status == process.status %}active{% elif loop.index0 < current_step %}done{% endif %}">{{ status }}</li>{% endfor %}
+</ol>
+
+<details class="card accordion" data-accordion-id="documents" {% if not documents or process.status in ['Angelegt', 'Dokumente hochladen', 'Automatische Verarbeitung läuft'] %}open{% endif %}>
+  <summary class="accordion-summary"><span><strong>1. Kundendokumente</strong><small>PDF, Office, CSV, E-Mail, Bilder</small></span><span class="summary-count">{{ documents|length }} Datei(en)</span></summary>
+  <div class="accordion-content">
+    <form method="post" action="/processes/{{ process.id }}/documents" enctype="multipart/form-data" class="inline-form">
+      <input type="file" name="file" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.eml,.png,.jpg,.jpeg,.tif,.tiff" required>
+      <button type="submit">Hochladen</button>
+    </form>
+    <div class="document-list">
+    {% for doc in documents %}<div><span><strong>{{ doc.original_name }}</strong><small>{{ doc.extraction_status }} · SHA-256 {{ doc.sha256[:10] }}…</small></span><form method="post" action="/processes/{{ process.id }}/documents/{{ doc.id }}/delete"><button class="danger">Löschen</button></form></div>{% else %}<p class="empty">Noch keine Dokumente.</p>{% endfor %}
+    </div>
+    <form method="post" action="/processes/{{ process.id }}/analyze"><button {% if not documents or process.status in ['Analyse läuft', 'Automatische Verarbeitung läuft'] %}disabled{% endif %}>Dokumente analysieren</button></form>
+    <div class="auto-process-box">
+      <div><strong>Alles automatisch verarbeiten</strong><p>Überspringt die fachliche Prüfung und führt Analyse, Freigabe, Entwurf, Stückliste und Export direkt aus.</p></div>
+      <form method="post" action="/processes/{{ process.id }}/auto-process" class="auto-process-form">
+        <select name="template_id" aria-label="Vorlage für automatische Verarbeitung"><option value="">SKIP-Standardvorlage</option>{% for tpl in reusable_templates %}<option value="{{ tpl.id }}" {% if process.selected_template_id == tpl.id %}selected{% endif %}>{{ tpl.name }}</option>{% endfor %}</select>
+        <button class="auto-button" {% if not documents or process.status in ['Analyse läuft', 'Automatische Verarbeitung läuft'] %}disabled{% endif %}>Alles automatisch verarbeiten</button>
+      </form>
+    </div>
+    {% if last_job and last_job.error %}<p class="error">Analyse fehlgeschlagen: {{ last_job.error }}</p>{% endif %}
+    {% if last_job and last_job.result_mode %}<p class="analysis-mode"><strong>Analysemodus:</strong> {{ last_job.result_mode }}</p>{% endif %}
+    {% if last_job and last_job.warning %}<p class="warning"><strong>Hinweis:</strong> {{ last_job.warning }}</p>{% endif %}
+  </div>
+</details>
+
+<details class="card accordion" data-accordion-id="requirements" {% if process.status in ['Analyse läuft', 'Anforderungen zu prüfen'] %}open{% endif %}>
+  <summary class="accordion-summary"><span><strong>2. Anforderungen prüfen</strong><small>Einzeln öffnen, bearbeiten und freigeben</small></span><span class="summary-count">{{ requirements|length }} Fundstellen</span></summary>
+  <div class="accordion-content">
+    <div class="compact-list">
+    {% for req in requirements %}
+      <details class="requirement-item">
+        <summary><span class="category-chip">{{ req.category }}</span><span class="item-preview">{{ req.requirement_text }}</span><span class="confidence">{{ (req.confidence * 100)|round|int }} %</span></summary>
+        <form method="post" action="/processes/{{ process.id }}/requirements/{{ req.id }}" class="requirement">
+          <div class="requirement-meta"><select name="category" aria-label="Kategorie">{% for category in requirement_categories %}<option value="{{ category }}" {% if req.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select><span>{{ (req.confidence * 100)|round|int }} % Konfidenz</span></div>
+          <textarea name="requirement_text" required>{{ req.requirement_text }}</textarea>
+          <div class="source">Quelle: {{ req.source_locator }}</div>
+          <label class="check"><input type="checkbox" name="approved" {% if req.approved %}checked{% endif %}> einzeln geprüft</label>
+          <button class="secondary">Änderung speichern</button>
+        </form>
+      </details>
+    {% else %}<p class="empty">Nach der Analyse erscheinen hier die extrahierten Anforderungen samt Quelle.</p>{% endfor %}
+    </div>
+    <form method="post" action="/processes/{{ process.id }}/approve" class="section-action"><button {% if process.status != 'Anforderungen zu prüfen' or not requirements %}disabled{% endif %}>Alle Anforderungen fachlich freigeben</button></form>
+  </div>
+</details>
+
+<details class="card accordion" id="drafts" data-accordion-id="generation" {% if process.status == 'Anforderungen freigegeben' %}open{% endif %}>
+  <summary class="accordion-summary"><span><strong>3. Vorlage auswählen und Entwürfe erzeugen</strong><small>Vorlagen gelten für alle Angebote</small></span><span class="summary-count">{{ reusable_templates|length }} Vorlage(n)</span></summary>
+  <div class="accordion-content">
+    <p class="internal-data-note"><strong>Interne Datenbasis:</strong> {{ internal_document_count }} Dokument(e), davon {{ price_entry_count }} erkannte Preisposition(en) in {{ process.currency }}. <a href="/#internal-documents">Interne Bibliothek verwalten</a></p>
+    <form method="post" action="/processes/{{ process.id }}/generate" class="inline-form">
+      <select name="template_id"><option value="">SKIP-Standardvorlage</option>{% for tpl in reusable_templates %}<option value="{{ tpl.id }}" {% if process.selected_template_id == tpl.id %}selected{% endif %}>{{ tpl.name }}</option>{% endfor %}</select>
+      <button {% if process.status not in ['Anforderungen freigegeben', 'Entwurf erstellt'] %}disabled{% endif %}>Angebot und technische Beschreibung erstellen</button>
+    </form>
+    {% if not reusable_templates %}<p class="hint">Eigene Vorlagen kannst du auf der Übersichtsseite einmalig in die Vorlagenbibliothek hochladen.</p>{% endif %}
+  </div>
+</details>
+
+{% if sections %}
+<details class="card accordion" data-accordion-id="class-sections">
+  <summary class="accordion-summary"><span><strong>4. Anforderungen nach Klassen prüfen</strong><small>Material · Kaufmännisch · Kundenseitig</small></span><span class="summary-count">{{ sections|length }} Bereiche</span></summary>
+  <div class="accordion-content compact-list">
+    {% for section in sections %}
+    <details class="sub-accordion" data-accordion-id="section-{{ section.id }}">
+      <summary><strong>{{ section.title }}</strong><span>{{ section.content|length }} Zeichen</span></summary>
+      <form method="post" action="/processes/{{ process.id }}/sections/{{ section.id }}" class="draft-editor">
+        <input name="title" value="{{ section.title }}" aria-label="Überschrift" required>
+        <textarea name="content" rows="10" required>{{ section.content }}</textarea>
+        <button class="secondary">Text speichern</button>
+      </form>
+    </details>
+    {% endfor %}
+  </div>
+</details>
+
+<details class="card accordion" id="bom" data-accordion-id="bom">
+  <summary class="accordion-summary"><span><strong>5. Stückliste und Materialvorschlag prüfen</strong><small>Positionen einzeln öffnen und bearbeiten</small></span><span class="summary-count">{{ bom_items|length }} Positionen</span></summary>
+  <div class="accordion-content">
+    <div class="compact-list">
+    {% for item in bom_items %}
+      <details class="inventory-item">
+        <summary><strong>Pos. {{ item.position }}</strong><span class="item-preview">{{ item.description }}</span><span>{{ item.quantity }} {{ item.unit }} · {% if item.unit_price is not none %}{{ '%.2f'|format(item.unit_price) }} {{ item.price_currency }}{% else %}Preis offen{% endif %}</span></summary>
+        <form method="post" action="/processes/{{ process.id }}/bom/{{ item.id }}" class="bom-row">
+          <label>Pos.<input type="number" name="position" value="{{ item.position }}" required></label>
+          <label>Kategorie<input name="category" value="{{ item.category }}" required></label>
+          <label class="wide">Beschreibung<input name="description" value="{{ item.description }}" required></label>
+          <label>Menge<input type="number" min="0.01" step="0.01" name="quantity" value="{{ item.quantity }}" required></label>
+          <label>Einheit<input name="unit" value="{{ item.unit }}" required></label>
+          <label>Einzelpreis<input type="number" min="0" step="0.01" name="unit_price" value="{{ item.unit_price if item.unit_price is not none else '' }}" placeholder="noch offen"></label>
+          <label>Währung<select name="price_currency">{% for currency in ['EUR', 'CHF', 'USD'] %}<option {% if item.price_currency == currency or (not item.price_currency and process.currency == currency) %}selected{% endif %}>{{ currency }}</option>{% endfor %}</select></label>
+          <p class="price-source">Preisquelle: {{ item.price_source or 'Noch keine passende interne Preisposition gefunden' }}</p>
+          <button class="secondary">Speichern</button>
+          <button class="danger" formaction="/processes/{{ process.id }}/bom/{{ item.id }}/delete" formnovalidate>Löschen</button>
+        </form>
+      </details>
+    {% endfor %}
+    </div>
+    <form method="post" action="/processes/{{ process.id }}/bom" class="inline-form add-row section-action">
+      <input name="description" placeholder="Neue Material- oder Leistungsposition" required>
+      <input type="number" min="0.01" step="0.01" name="quantity" value="1" required>
+      <input name="unit" value="Stk." required>
+      <input type="number" min="0" step="0.01" name="unit_price" placeholder="Einzelpreis">
+      <select name="price_currency"><option selected>{{ process.currency }}</option>{% for currency in ['EUR', 'CHF', 'USD'] %}{% if currency != process.currency %}<option>{{ currency }}</option>{% endif %}{% endfor %}</select>
+      <button>Position hinzufügen</button>
+    </form>
+  </div>
+</details>
+
+<details class="card accordion" data-accordion-id="exports">
+  <summary class="accordion-summary"><span><strong>6. Dokumente separat ausgeben</strong><small>Jedes erzeugte Dokument einzeln herunterladen</small></span><span class="summary-count">{{ artifacts|length }} Dokumente</span></summary>
+  <div class="accordion-content"><div class="artifact-list">{% for artifact in artifacts %}<a href="/processes/{{ process.id }}/artifacts/{{ artifact.id }}"><span>{{ artifact.artifact_type }}</span><strong>{{ artifact.filename }} ↓</strong></a>{% endfor %}</div></div>
+</details>
+
+<details class="card accordion" id="email" data-accordion-id="email">
+  <summary class="accordion-summary"><span><strong>7. Kunden-E-Mail vorbereiten</strong><small>Optionaler Entwurf mit ausdrücklicher Versandfreigabe</small></span><span class="summary-count">{% if email_draft %}{{ email_draft.status }}{% else %}Optional{% endif %}</span></summary>
+  <div class="accordion-content">
+    <form method="post" action="/processes/{{ process.id }}/email" class="email-form">
+      <label>Empfänger<input type="email" name="recipient" value="{{ email_draft.recipient if email_draft else '' }}" placeholder="kunde@example.com" required></label>
+      <label>Betreff<input name="subject" value="{{ email_draft.subject if email_draft else 'Angebot ' ~ process.offer_number ~ ' – ' ~ process.project_name }}" required></label>
+      <label>Nachricht<textarea name="body" rows="7" required>{{ email_draft.body if email_draft else 'Guten Tag,\n\nanbei erhalten Sie unser Angebot ' ~ process.offer_number ~ ' zum Projekt ' ~ process.project_name ~ '.\n\nFreundliche Grüße' }}</textarea></label>
+      <fieldset><legend>Anhänge auswählen</legend>
+        {% for artifact in artifacts %}{% if artifact.artifact_type != 'Materialvorschlag' %}<label class="check"><input type="checkbox" name="attachment_ids" value="{{ artifact.id }}" {% if artifact.id in email_attachment_ids %}checked{% endif %}> {{ artifact.filename }}</label>{% endif %}{% endfor %}
+        <p class="hint">Die XLSX-Materialliste ist intern und kann nicht angehängt werden.</p>
+      </fieldset>
+      <button class="secondary">E-Mail-Entwurf speichern</button>
+    </form>
+    {% if email_draft %}
+    <form method="post" action="/processes/{{ process.id }}/email/send" class="send-form">
+      <label class="check"><input type="checkbox" name="confirm" required> Ich habe Empfänger, Text und Anhänge geprüft und bestätige den Versand ausdrücklich.</label>
+      <button {% if not smtp_configured or email_draft.status == 'Versendet' %}disabled{% endif %}>Jetzt verbindlich versenden</button>
+      {% if not smtp_configured %}<p class="hint">SMTP ist noch nicht konfiguriert. Der Entwurf kann gespeichert, aber nicht versendet werden.</p>{% endif %}
+      {% if email_draft.sent_at %}<p class="success">Versendet am {{ email_draft.sent_at }}</p>{% endif %}
+    </form>
+    {% endif %}
+  </div>
+</details>
+{% endif %}
+
+<script>
+(() => {
+  const storagePrefix = `angebotsprozess:${location.pathname}:`;
+  document.querySelectorAll('details[data-accordion-id]').forEach((element) => {
+    const key = storagePrefix + element.dataset.accordionId;
+    const stored = sessionStorage.getItem(key);
+    if (stored !== null) element.open = stored === 'open';
+    element.addEventListener('toggle', () => sessionStorage.setItem(key, element.open ? 'open' : 'closed'));
+  });
+  if (location.hash) {
+    const target = document.querySelector(location.hash);
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target?.closest('details')?.setAttribute('open', '');
+  }
+})();
+{% if process.status in ['Analyse läuft', 'Automatische Verarbeitung läuft'] %}
+setInterval(async()=>{const r=await fetch('/processes/{{ process.id }}/status');const s=await r.json();document.querySelector('#current-status').textContent=s.status;if(!['Analyse läuft','Automatische Verarbeitung läuft'].includes(s.status))location.reload()},2000);
+{% endif %}
+</script>
+{% endblock %}
