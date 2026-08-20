@@ -57,11 +57,16 @@ Skaffold überwacht nun deine Code-Änderungen in `apps/skip-api` und `apps/skip
 | **skip-web** | `5173` | [http://localhost:5173](http://localhost:5173) | Frontend Web-Oberfläche |
 | **skip-api** | `8000` | [http://localhost:8000](http://localhost:8000) | FastAPI Control Plane Backend |
 | **skip-api Docs** | `8000` | [http://localhost:8000/docs](http://localhost:8000/docs) | Interaktive Swagger / OpenAPI Doku |
+| **Authentik** | `9002` | [http://auth.localhost:8080](http://auth.localhost:8080) | Identity Provider & SSO (Port-Forward: `localhost:9002`) |
 | **MinIO API** | `9000` | [http://localhost:9000](http://localhost:9000) | S3-kompatible Object Storage API |
 | **MinIO Console** | `9001` | [http://localhost:9001](http://localhost:9001) | Web-Interface für MinIO Speicher |
 
-!!! note
-    Über den k3d Ingress LoadBalancer ist die Web-UI alternativ unter `http://localhost:8080` und das Backend unter `http://api.localhost:8080` erreichbar.
+!!! note "Ingress-Routing"
+    Über den k3d Traefik Ingress LoadBalancer sind die Dienste unter ihren Subdomains auf Port `8080` erreichbar:  
+    - Web-UI: `http://localhost:8080`  
+    - Backend-API: `http://api.localhost:8080`  
+    - Authentik: `http://auth.localhost:8080`  
+    Ausführliche Details findest du im [Ingress & Routing Leitfaden](../deployment/ingress.md).
 
 ---
 

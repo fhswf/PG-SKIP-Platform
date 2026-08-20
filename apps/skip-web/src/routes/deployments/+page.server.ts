@@ -1,17 +1,18 @@
 import { API_URL } from '$env/static/private';
+import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
 
-const headers = { 'X-User': 'developer@skip.de' };
-
-export const load: PageServerLoad = async ({ fetch }) => {
+export const load: PageServerLoad = async ({ fetch, locals }) => {
+	const headers = getApiAuthHeaders(locals);
 	const response = await fetch(`${API_URL}/api/apps`, { headers });
 	if (!response.ok) throw new Error(`Failed to load deployments: ${response.status}`);
 	return { deployments: await response.json() };
 };
 
 export const actions: Actions = {
-	delete: async ({ fetch, request }) => {
+	delete: async ({ fetch, request, locals }) => {
+		const headers = getApiAuthHeaders(locals);
 		const form = await request.formData();
 		const template = String(form.get('template') ?? '');
 		const namespace = String(form.get('namespace') ?? '');

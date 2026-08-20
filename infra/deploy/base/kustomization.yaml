@@ -9,3 +9,4 @@ resources:
   - ../platform/skip-web
   - ../services/litellm
   - ../services/minio
+  - ../services/authentik

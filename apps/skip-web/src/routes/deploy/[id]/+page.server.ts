@@ -1,10 +1,11 @@
 import { API_URL } from '$env/static/private';
+import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 
-const headers = { 'X-User': 'developer@skip.de' };
+export const load: PageServerLoad = async ({ fetch, params, locals }) => {
+	const headers = getApiAuthHeaders(locals);
 
-export const load: PageServerLoad = async ({ fetch, params }) => {
 	const [templatesRes, schemaRes] = await Promise.all([
 		fetch(`${API_URL}/api/templates`, { headers }),
 		fetch(`${API_URL}/api/templates/${params.id}/schema`, { headers })
@@ -24,7 +25,8 @@ export const load: PageServerLoad = async ({ fetch, params }) => {
 };
 
 export const actions: Actions = {
-	deploy: async ({ fetch, request, params }) => {
+	deploy: async ({ fetch, request, params, locals }) => {
+		const headers = getApiAuthHeaders(locals);
 		const form = await request.formData();
 		const name = String(form.get('release_name') ?? '');
 		const namespace = String(form.get('namespace') ?? '');

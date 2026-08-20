@@ -23,7 +23,7 @@ graph TD
             
             subgraph ServerNode["k3d Server / Agent"]
                 NamespaceKRO["Namespace: kro<br/>• KRO Controller"]
-                NamespaceSys["Namespace: platform-system<br/>• skip-api (Port 8000)<br/>• skip-web (Port 5173)<br/>• minio (Port 9000/9001)<br/>• litellm (Port 4000)"]
+                NamespaceSys["Namespace: platform-system<br/>• skip-api (Port 8000)<br/>• skip-web (Port 5173)<br/>• authentik (Port 9000)<br/>• minio (Port 9000/9001)<br/>• litellm (Port 4000)"]
                 NamespaceUser["Namespace: team-data<br/>• Jupyter / Marimo Pods & PVCs"]
             end
         end
@@ -55,7 +55,7 @@ Wenn du `just create-local` ausführst, laufen im Hintergrund folgende Phasen ab
 - Ruft `skaffold run` auf:
   - Baut die Container-Images `skip-api` und `skip-web` lokal.
   - Wendet die Kustomize-Overlays aus `infra/deploy/overlays/local` an.
-  - Startet `skip-api`, `skip-web`, `minio`, `litellm` sowie die Ingress-Routen im Namespace `platform-system`.
+  - Startet `skip-api`, `skip-web`, `authentik`, `minio`, `litellm` sowie die Ingress-Routen im Namespace `platform-system`.
 
 ### Phase 4: Template-Registrierung (`templates`)
 - Wendet für jedes Template in `templates/*/` die `rgd.yaml` an.
@@ -74,6 +74,7 @@ just create-local
 Die Dienste laufen im Cluster. Zugriff über Ingress:
 - Web: `http://localhost:8080`
 - API: `http://api.localhost:8080`
+- Authentik: `http://auth.localhost:8080`
 
 ### 2. Live-Entwicklung mit File-Watch & Port-Forwards
 Wenn du am Code arbeitest:
@@ -83,6 +84,7 @@ just dev-local
 Skaffold synchronisiert Änderungen, baut Images bei Bedarf inkrementell neu und stellt direkte Port-Forwards bereit:
 - Web: `http://localhost:5173`
 - API: `http://localhost:8000` (Swagger UI: `http://localhost:8000/docs`)
+- Authentik: `http://localhost:9002` (oder via Ingress `http://auth.localhost:8080`)
 - MinIO: `http://localhost:9000` (Console: `http://localhost:9001`)
 
 ---

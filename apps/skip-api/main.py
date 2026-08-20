@@ -7,6 +7,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from kubernetes import client, config
 from pydantic import BaseModel, Field
 
+from auth import AuthenticatedUser, get_current_user
+
 CATALOG = dict(group="platform.skip.de", version="v1alpha1", plural="apptemplates")
 INSTANCE_GROUP = "kro.run"
 OWNER_LABEL = "platform.skip.de/owner"
@@ -54,9 +56,19 @@ def core_api() -> client.CoreV1Api:
     return client.CoreV1Api()
 
 
-def current_user(x_user: str = Header(...)) -> str:
-    """Development auth stub; production must derive this from OIDC."""
-    return x_user
+def current_user(user: AuthenticatedUser = Depends(get_current_user)) -> str:
+    """Extrahiert den Benutzernamen aus dem verifizierten JWT-Token oder Dev-Fallback."""
+    return user.username
+
+
+@app.get("/api/me", tags=["Auth"])
+def me(user: AuthenticatedUser = Depends(get_current_user)):
+    """Gibt das Profil und die Gruppen des aktuell eingeloggten Benutzers zurück."""
+    return {
+        "username": user.username,
+        "email": user.email,
+        "groups": user.groups,
+    }
 
 
 def owner_label_value(user: str) -> str:

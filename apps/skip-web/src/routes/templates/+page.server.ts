@@ -1,10 +1,12 @@
 import { API_URL } from '$env/static/private';
-
+import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch }) => {
+export const load: PageServerLoad = async ({ fetch, locals }) => {
+	const headers = getApiAuthHeaders(locals);
+
 	const res = await fetch(`${API_URL}/api/templates`, {
-		headers: { 'X-User': 'developer@skip.de' }
+		headers
 	});
 
 	if (!res.ok) {

@@ -45,6 +45,11 @@ portForward:
     namespace: platform-system
     port: 9001
     localPort: 9001
+  - resourceType: service
+    resourceName: authentik-server
+    namespace: platform-system
+    port: 9000
+    localPort: 9002
 
 profiles:
   - name: local
