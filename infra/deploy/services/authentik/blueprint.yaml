@@ -89,3 +89,15 @@ entries:
       groups:
         - !Find [authentik_core.group, [name, "team-data"]]
     state: present
+
+  # 7. API-Token für das SKIP Backend (platform-backend)
+  - model: authentik_core.token
+    identifiers:
+      identifier: skip-backend-api-token
+    attrs:
+      user: !Find [authentik_core.user, [username, "akadmin"]]
+      key: !Env [AUTHENTIK_API_TOKEN, "skip-backend-api-token-secret-local-dev-12345"]
+      intent: api
+      description: "API Token für SKIP Backend platform-backend"
+      expiring: false
+    state: present

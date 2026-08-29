@@ -38,6 +38,16 @@ spec:
                 secretKeyRef:
                   name: platform-env
                   key: AUTHENTIK_SECRET_KEY
+            - name: AUTHENTIK_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: platform-env
+                  key: AUTHENTIK_API_TOKEN
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: platform-env
+                  key: OIDC_CLIENT_SECRET
             - name: AUTHENTIK_ERROR_REPORTING__ENABLED
               value: "false"
           volumeMounts:

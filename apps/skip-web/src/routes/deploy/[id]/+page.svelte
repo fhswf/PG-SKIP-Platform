@@ -8,7 +8,7 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let releaseName = $state(`my-${data.template.name}`);
-	let namespace = $state('team-data');
+	let namespace = $state(data.allowedNamespaces?.[0] ?? 'team-data');
 
 	type FieldSchema = {
 		type?: string;
@@ -63,13 +63,18 @@
 				</div>
 				<div class="grid gap-2">
 					<Label for="namespace">Namespace</Label>
-					<Input
+					<select
 						id="namespace"
 						name="namespace"
 						bind:value={namespace}
-						pattern="[a-z0-9\-]+"
+						class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
 						required
-					/>
+					>
+						{#each data.allowedNamespaces as ns (ns)}
+							<option value={ns}>{ns}</option>
+						{/each}
+					</select>
+					<p class="text-muted-foreground text-xs">Namespaces basierend auf deinen Authentik-Gruppen</p>
 				</div>
 			</Card.Content>
 		</Card.Root>

@@ -6,9 +6,10 @@ import { fail, redirect } from '@sveltejs/kit';
 export const load: PageServerLoad = async ({ fetch, params, locals }) => {
 	const headers = getApiAuthHeaders(locals);
 
-	const [templatesRes, schemaRes] = await Promise.all([
+	const [templatesRes, schemaRes, nsRes] = await Promise.all([
 		fetch(`${API_URL}/api/templates`, { headers }),
-		fetch(`${API_URL}/api/templates/${params.id}/schema`, { headers })
+		fetch(`${API_URL}/api/templates/${params.id}/schema`, { headers }),
+		fetch(`${API_URL}/api/namespaces`, { headers })
 	]);
 
 	if (!templatesRes.ok || !schemaRes.ok) {
@@ -21,7 +22,13 @@ export const load: PageServerLoad = async ({ fetch, params, locals }) => {
 	const definition = await schemaRes.json();
 	const template = { ...card, formSchema: definition.schema, formHints: definition.formHints };
 
-	return { template };
+	let allowedNamespaces: string[] = ['team-data'];
+	if (nsRes.ok) {
+		const nsData = await nsRes.json();
+		allowedNamespaces = nsData.namespaces || ['team-data'];
+	}
+
+	return { template, allowedNamespaces };
 };
 
 export const actions: Actions = {

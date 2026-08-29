@@ -3,11 +3,12 @@ import re
 import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
 from kubernetes import client, config
 from pydantic import BaseModel, Field
 
 from auth import AuthenticatedUser, get_current_user
+from authentik_client import authentik
 
 CATALOG = dict(group="platform.skip.de", version="v1alpha1", plural="apptemplates")
 INSTANCE_GROUP = "kro.run"
@@ -38,8 +39,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="SKIP platform backend",
-    version="0.2.0",
-    description="Deploy KRO-managed application templates to Kubernetes.",
+    version="0.3.0",
+    description="Deploy KRO-managed application templates to Kubernetes with Authentik RBAC.",
     lifespan=lifespan,
 )
 
@@ -61,6 +62,14 @@ def current_user(user: AuthenticatedUser = Depends(get_current_user)) -> str:
     return user.username
 
 
+def get_allowed_namespaces_for_user(user: AuthenticatedUser) -> list[str]:
+    """Ermittelt alle Namespaces, für die der Benutzer berechtigt ist."""
+    if "skip-admins" in user.groups:
+        return sorted(list(ALLOWED_NAMESPACES))
+    matching = [ns for ns in ALLOWED_NAMESPACES if ns in user.groups]
+    return sorted(matching)
+
+
 @app.get("/api/me", tags=["Auth"])
 def me(user: AuthenticatedUser = Depends(get_current_user)):
     """Gibt das Profil und die Gruppen des aktuell eingeloggten Benutzers zurück."""
@@ -68,7 +77,14 @@ def me(user: AuthenticatedUser = Depends(get_current_user)):
         "username": user.username,
         "email": user.email,
         "groups": user.groups,
+        "allowedNamespaces": get_allowed_namespaces_for_user(user),
     }
+
+
+@app.get("/api/namespaces", tags=["Namespaces"])
+def list_namespaces(user: AuthenticatedUser = Depends(get_current_user)):
+    """Liefert die Namespaces, in denen der aktuelle Benutzer Apps deployen darf."""
+    return {"namespaces": get_allowed_namespaces_for_user(user)}
 
 
 def owner_label_value(user: str) -> str:
@@ -156,9 +172,13 @@ class DeployRequest(BaseModel):
 
 
 @app.post("/api/apps", status_code=201, tags=["Applications"])
-def deploy(request: DeployRequest, user: str = Depends(current_user)):
-    if request.namespace not in ALLOWED_NAMESPACES:
-        raise HTTPException(403, f"Namespace '{request.namespace}' nicht erlaubt")
+async def deploy(request: DeployRequest, user: AuthenticatedUser = Depends(get_current_user)):
+    allowed_namespaces = get_allowed_namespaces_for_user(user)
+    if request.namespace not in allowed_namespaces:
+        raise HTTPException(
+            403,
+            f"Keine Berechtigung für Namespace '{request.namespace}'. Erlaubte Namespaces: {allowed_namespaces}",
+        )
     if not NAME_RE.fullmatch(request.name):
         raise HTTPException(
             422, "Name: Kleinbuchstaben/Ziffern/Bindestriche, max. 46 Zeichen"
@@ -183,7 +203,7 @@ def deploy(request: DeployRequest, user: str = Depends(current_user)):
             "name": request.name,
             "namespace": request.namespace,
             "labels": {
-                OWNER_LABEL: owner_label_value(user),
+                OWNER_LABEL: owner_label_value(user.username),
                 TEMPLATE_LABEL: request.template,
             },
         },
@@ -232,6 +252,9 @@ def deploy(request: DeployRequest, user: str = Depends(current_user)):
             ),
         )
 
+    # Automatisch Authentik-Gruppe anlegen und Ersteller als Mitglied hinzufügen
+    await authentik.add_user_to_app_group(request.namespace, request.name, user.username)
+
     return {
         "template": request.template,
         "namespace": request.namespace,
@@ -263,33 +286,73 @@ def summarize(template: str, instance: dict) -> dict:
     }
 
 
+async def authorize_app_access(
+    instance: dict, user: AuthenticatedUser, require_owner: bool = False
+) -> tuple[bool, str]:
+    """
+    Prüft Benutzerberechtigung auf eine App:
+    - Admin (skip-admins) oder Ersteller (Owner-Label): Vollzugriff
+    - Mitglied der Authentik-App-Gruppe: Lesezugriff
+    """
+    owner = instance["metadata"].get("labels", {}).get(OWNER_LABEL, "")
+    user_owner_val = owner_label_value(user.username)
+    is_owner = (owner == user_owner_val) or ("skip-admins" in user.groups)
+
+    if is_owner:
+        return True, owner
+
+    if require_owner:
+        raise HTTPException(403, "Diese Aktion erfordert Besitzer- oder Administrator-Rechte.")
+
+    ns = instance["metadata"]["namespace"]
+    name = instance["metadata"]["name"]
+    members = await authentik.get_app_group_members(ns, name)
+    member_usernames = [m["username"] for m in members]
+    if user.username in member_usernames:
+        return False, owner
+
+    raise HTTPException(403, "Keine Zugriffsberechtigung für diese App.")
+
+
 @app.get("/api/apps", tags=["Applications"])
-def my_apps(user: str = Depends(current_user)):
-    selector = f"{OWNER_LABEL}={owner_label_value(user)}"
+async def my_apps(user: AuthenticatedUser = Depends(get_current_user)):
     result = []
     objects = custom_objects()
+    is_admin = "skip-admins" in user.groups
+    user_owner_val = owner_label_value(user.username)
+
     for template in objects.list_cluster_custom_object(**CATALOG)["items"]:
         template_name = template["metadata"]["name"]
         try:
             _, _, version, plural = instance_api(template_name)
         except HTTPException:
             continue
-        instances = objects.list_cluster_custom_object(
-            INSTANCE_GROUP, version, plural, label_selector=selector
-        )["items"]
-        result.extend(summarize(template_name, item) for item in instances)
+
+        all_instances = objects.list_cluster_custom_object(INSTANCE_GROUP, version, plural).get("items", [])
+        for item in all_instances:
+            item_owner = item["metadata"].get("labels", {}).get(OWNER_LABEL, "")
+            ns = item["metadata"]["namespace"]
+            name = item["metadata"]["name"]
+
+            is_owner = (item_owner == user_owner_val) or is_admin
+            is_member = False
+
+            if not is_owner:
+                members = await authentik.get_app_group_members(ns, name)
+                if any(m.get("username") == user.username for m in members):
+                    is_member = True
+
+            if is_owner or is_member:
+                summary = summarize(template_name, item)
+                summary["isOwner"] = is_owner
+                summary["owner"] = item_owner
+                result.append(summary)
     return result
 
 
-def authorize(instance: dict, user: str) -> None:
-    owner = instance["metadata"].get("labels", {}).get(OWNER_LABEL)
-    if owner != owner_label_value(user):
-        raise HTTPException(403, "Nicht deine App")
-
-
 @app.get("/api/apps/{template}/{namespace}/{name}", tags=["Applications"])
-def app_status(
-    template: str, namespace: str, name: str, user: str = Depends(current_user)
+async def app_status(
+    template: str, namespace: str, name: str, user: AuthenticatedUser = Depends(get_current_user)
 ):
     _, _, version, plural = instance_api(template)
     try:
@@ -300,8 +363,11 @@ def app_status(
         if exc.status == 404:
             raise HTTPException(404, "App nicht gefunden") from exc
         raise
-    authorize(instance, user)
-    return summarize(template, instance)
+    is_owner, owner = await authorize_app_access(instance, user, require_owner=False)
+    summary = summarize(template, instance)
+    summary["isOwner"] = is_owner
+    summary["owner"] = owner
+    return summary
 
 
 @app.delete(
@@ -309,8 +375,8 @@ def app_status(
     status_code=204,
     tags=["Applications"],
 )
-def delete_app(
-    template: str, namespace: str, name: str, user: str = Depends(current_user)
+async def delete_app(
+    template: str, namespace: str, name: str, user: AuthenticatedUser = Depends(get_current_user)
 ) -> Response:
     _, _, version, plural = instance_api(template)
     try:
@@ -321,8 +387,102 @@ def delete_app(
         if exc.status == 404:
             raise HTTPException(404, "App nicht gefunden") from exc
         raise
-    authorize(instance, user)
+    await authorize_app_access(instance, user, require_owner=True)
     custom_objects().delete_namespaced_custom_object(
         INSTANCE_GROUP, version, namespace, plural, name
     )
+    # Zugehörige Authentik-Gruppe aufräumen
+    await authentik.delete_app_group(namespace, name)
     return Response(status_code=204)
+
+
+# --- Member & Sharing Management ---
+
+class AddMemberRequest(BaseModel):
+    username: str
+
+
+@app.get("/api/apps/{template}/{namespace}/{name}/members", tags=["Applications"])
+async def list_app_members(
+    template: str, namespace: str, name: str, user: AuthenticatedUser = Depends(get_current_user)
+):
+    """Gibt die Liste aller zugewiesenen Mitglieder der App zurück."""
+    _, _, version, plural = instance_api(template)
+    try:
+        instance = custom_objects().get_namespaced_custom_object(
+            INSTANCE_GROUP, version, namespace, plural, name
+        )
+    except client.ApiException as exc:
+        if exc.status == 404:
+            raise HTTPException(404, "App nicht gefunden") from exc
+        raise
+    is_owner, owner = await authorize_app_access(instance, user, require_owner=False)
+    members = await authentik.get_app_group_members(namespace, name)
+    return {
+        "namespace": namespace,
+        "name": name,
+        "owner": owner,
+        "isOwner": is_owner,
+        "members": members,
+    }
+
+
+@app.post("/api/apps/{template}/{namespace}/{name}/members", tags=["Applications"])
+async def add_app_member(
+    template: str,
+    namespace: str,
+    name: str,
+    body: AddMemberRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+):
+    """Fügt einen Benutzer zur App-Gruppe in Authentik hinzu (nur für Owner/Admin)."""
+    _, _, version, plural = instance_api(template)
+    try:
+        instance = custom_objects().get_namespaced_custom_object(
+            INSTANCE_GROUP, version, namespace, plural, name
+        )
+    except client.ApiException as exc:
+        if exc.status == 404:
+            raise HTTPException(404, "App nicht gefunden") from exc
+        raise
+    await authorize_app_access(instance, user, require_owner=True)
+    success = await authentik.add_user_to_app_group(namespace, name, body.username)
+    if not success:
+        raise HTTPException(400, f"Benutzer '{body.username}' konnte nicht hinzugefügt werden.")
+    members = await authentik.get_app_group_members(namespace, name)
+    return {"status": "ok", "members": members}
+
+
+@app.delete("/api/apps/{template}/{namespace}/{name}/members/{username}", tags=["Applications"])
+async def remove_app_member(
+    template: str,
+    namespace: str,
+    name: str,
+    username: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+):
+    """Entfernt einen Benutzer aus der App-Gruppe in Authentik (nur für Owner/Admin)."""
+    _, _, version, plural = instance_api(template)
+    try:
+        instance = custom_objects().get_namespaced_custom_object(
+            INSTANCE_GROUP, version, namespace, plural, name
+        )
+    except client.ApiException as exc:
+        if exc.status == 404:
+            raise HTTPException(404, "App nicht gefunden") from exc
+        raise
+    await authorize_app_access(instance, user, require_owner=True)
+    owner = instance["metadata"].get("labels", {}).get(OWNER_LABEL)
+    if owner == owner_label_value(username):
+        raise HTTPException(400, "Der Besitzer der App kann nicht als Mitglied entfernt werden.")
+    success = await authentik.remove_user_from_app_group(namespace, name, username)
+    if not success:
+        raise HTTPException(400, f"Benutzer '{username}' konnte nicht entfernt werden.")
+    return {"status": "ok"}
+
+
+@app.get("/api/users", tags=["Users"])
+async def search_users(query: str = Query(default=""), _: AuthenticatedUser = Depends(get_current_user)):
+    """Sucht aktive Benutzer in Authentik zur Autovervollständigung."""
+    users = await authentik.search_users(query)
+    return {"users": users}

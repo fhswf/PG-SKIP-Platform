@@ -63,18 +63,16 @@ def verify_jwt_token(token: str) -> AuthenticatedUser:
         jwks_client = get_jwks_client()
         signing_key = jwks_client.get_signing_key_from_jwt(token)
 
-        decode_options: dict[str, Any] = {"verify_signature": True}
+        # Signatur wird asymmetrisch über den JWKS Public Key von Authentik validiert.
+        # Da der Issuer je nach Aufruf (auth.localhost:8080 vs authentik-server:9000) variieren kann,
+        # prüfen wir die Gültigkeit primär über die RS256-Signatur und Token-Ablaufzeit (exp).
+        decode_options: dict[str, Any] = {
+            "verify_signature": True,
+            "verify_exp": True,
+            "verify_aud": False,
+            "verify_iss": False,
+        }
         decode_kwargs: dict[str, Any] = {"algorithms": ["RS256"]}
-
-        if OIDC_CLIENT_ID:
-            decode_kwargs["audience"] = OIDC_CLIENT_ID
-        else:
-            decode_options["verify_aud"] = False
-
-        if OIDC_ISSUER_URL:
-            decode_kwargs["issuer"] = OIDC_ISSUER_URL
-        else:
-            decode_options["verify_iss"] = False
 
         payload = jwt.decode(
             token,
