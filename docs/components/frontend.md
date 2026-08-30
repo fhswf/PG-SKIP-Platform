@@ -1,46 +1,53 @@
 # Frontend: `skip-web`
 
-Das Frontend der SKIP-Plattform (`apps/skip-web`) ist eine moderne Webanwendung, die auf **SvelteKit 2** und **Svelte 5** basiert.
+Das Frontend der SKIP-Plattform (`apps/skip-web`) ist eine moderne Webanwendung, die auf **SvelteKit 2** und **Svelte 5 (Runes)** basiert.
 
 ---
 
 ## 🎨 Technologie-Stack
 
-- **Framework**: [SvelteKit 2](https://kit.svelte.dev/) mit [Svelte 5 (Runes)](https://svelte.dev/)
+- **Framework**: [SvelteKit 2](https://kit.svelte.dev/) mit [Svelte 5 (Runes: `$state`, `$derived`, `$effect`)](https://svelte.dev/)
 - **Bundler & Dev Server**: [Vite](https://vitejs.dev/)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/)
 - **UI-Komponenten**: [Bits UI](https://bits-ui.com/) & [shadcn-svelte](https://shadcn-svelte.com/)
 - **Icons**: [Lucide Svelte](https://lucide.dev/guide/packages/lucide-svelte)
-- **Testing**: [Vitest](https://vitest.dev/) (Unit- & Component-Tests) und [Playwright](https://playwright.dev/) (E2E-Tests)
+- **Authentifizierung**: OIDC / OAuth2 Integration mit Authentik und serverseitigem Auth-Gate
 
 ---
 
 ## 🖥️ Hauptansichten & Features
 
-### 1. Template-Katalog (Catalog View)
+### 1. Auth-Gate & Login-Landingpage (`/login`)
+- Schützt alle internen Routen vor unberechtigtem Zugriff.
+- **Modernes SKIP Login-Interface**: Zeigt den Plattform-Status, SSO-Login-Buttons und nützliche Dokumentations-Links.
+- **Konfigurierbar**: Über die Umgebungsvariable `AUTH_DIRECT_REDIRECT=true` kann bei Bedarf direkt zum Authentik-IdP durchgeleitet werden.
+
+### 2. Template-Katalog (`/templates`)
 - Zeigt alle verfügbaren `AppTemplates` aus Kubernetes als interaktive Karten an.
-- Filterbar nach Kategorien (z.B. `data-science`), Schlagwörtern (`python`, `notebook`) und Reifegrad (`beta`, `experimental`, `stable`).
+- Filterbar nach Kategorien (z. B. `data-science`), Schlagwörtern (`python`, `notebook`) und Reifegrad (`beta`, `experimental`, `stable`).
 - Detaillierte Darstellung von Name, Version, Kurzbeschreibung und Autor.
 
-### 2. Dynamische Formular-Engine (Form Renderer)
-- Das Formular zur Konfiguration einer App wird **nicht statisch programmiert**, sondern dynamisch zur Laufzeit erzeugt:
-  1. Frontend ruft `GET /api/templates/{name}/schema` auf.
-  2. Es erhält das OpenAPI-Schema (z.B. Datentypen, Enums, Default-Werte) und `formHints` (Reihenfolge, Labels, Advanced-Groups).
+### 3. Dynamische Formular-Engine (`/deploy/[id]`)
+- Das Formular zur Konfiguration einer App wird zur Laufzeit aus dem KRO OpenAPI-Schema generiert:
+  1. Frontend ruft `GET /api/templates/{name}/schema` und `GET /api/namespaces` auf.
+  2. **Namespace-Dropdown**: Bietet nur die Namespaces an, für die der Benutzer berechtigt ist (z. B. persönlicher Namespace `user-<username>` oder Gruppen wie `team-data`).
   3. Die Formular-Engine rendert automatisch passende Eingabeelemente:
-     - Enums $\rightarrow$ Dropdown-Selects (z.B. Jupyter-Varianten `minimal`, `scipy`, `datascience`)
-     - Strings / Numbers $\rightarrow$ Validierte Text- und Nummern-Inputs (z.B. Speichergröße `1Gi`)
+     - Enums $\rightarrow$ Dropdown-Selects (z. B. Jupyter-Varianten `minimal`, `scipy`, `datascience`)
+     - Strings / Numbers $\rightarrow$ Validierte Text- und Nummern-Inputs (z. B. Speichergröße `1Gi`)
      - Advanced-Felder $\rightarrow$ Einklappbare Akkordeons für Fortgeschrittene
-- Frontend validiert Pflichtfelder vor dem Absenden.
 
-### 3. Application Dashboard (Instance Management)
-- Übersicht aller laufenden und bereitgestellten Anwendungen des angemeldeten Benutzers.
-- **Echtzeit-Status**:
+### 4. Deployments & Workspace Dashboard (`/deployments`)
+- Zentrale Übersicht aller eigenen sowie geteilten Anwendungen.
+- **Rollen-Badges**: Unterscheidet klar zwischen `Owner` (Ersteller) und `Mitglied` (freigeschalteter Kollege).
+- **Status-Tracking**:
   - `Deploying`: Ressourcen werden von KRO erzeugt, Pods initialisieren sich.
-  - `Running`: Deployment meldet verfügbare Replicas $\ge 1$.
+  - `Running`: Deployment meldet verfügbare Replicas $\ge 1$ und ist einsatzbereit.
   - `Failed`: Fehlermeldungen aus Kubernetes Conditions werden transparent dargestellt.
-- **Aktionen**:
-  - Direkter Link zur gestarteten Anwendung (z.B. Jupyter / Marimo UI).
-  - Sicheres Löschen von Instanzen per Klick (triggert `DELETE /api/apps/...`).
+- **App-Sharing & Zusammenarbeit**:
+  - Besitzer können über einen Klick auf *"Teilen"* ein Freigabe-Modal öffnen und andere Benutzer direkt aus Authentik zur App hinzufügen.
+- **Sicheres Lifecycle-Management**:
+  - Bestätigungsbanner nach erfolgreichem Start.
+  - Uninstall-Button für Besitzer zum Löschen der Instanz inkl. Secrets und Authentik-Gruppen.
 
 ---
 
@@ -49,19 +56,23 @@ Das Frontend der SKIP-Plattform (`apps/skip-web`) ist eine moderne Webanwendung,
 ```
 apps/skip-web/
 ├── src/
-│   ├── routes/              # SvelteKit Dateibasiertes Routing
-│   │   ├── +page.svelte     # Dashboard / Hauptseite
-│   │   ├── +layout.svelte   # Globales Layout (Header, Navigation, Theme)
-│   │   └── ...              # Template-Detail- und Deploy-Routen
+│   ├── routes/
+│   │   ├── +layout.svelte        # Globales Layout (Sidebar, Theme, Auth-Header)
+│   │   ├── +page.svelte          # Startseite (Redirect zu /templates)
+│   │   ├── login/                # SKIP Login Landingpage
+│   │   ├── templates/            # Template-Katalog
+│   │   ├── deploy/[id]/          # Dynamisches Deployment-Formular
+│   │   ├── deployments/          # Deployments-Dashboard mit Sharing-Modal
+│   │   └── auth/                 # OIDC Handshake (/login, /callback, /logout)
 │   ├── lib/
-│   │   ├── components/      # UI-Komponenten (Buttons, Cards, Dialogs)
-│   │   ├── api/             # API-Client für Kommunikation mit skip-api
-│   │   └── utils.ts         # Hilfsfunktionen
-├── static/                  # Statische Assets (Favicon, Bilder)
-├── package.json             # NPM Abhängigkeiten und Skripte
-├── svelte.config.js         # Svelte-Konfiguration (Adapter Node / Auto)
-├── vite.config.ts           # Vite Bundler Konfiguration
-└── Dockerfile               # Node.js Containerfile
+│   │   ├── components/           # UI-Komponenten (Sidebar, NavUser, Cards, Tables)
+│   │   ├── server/auth.ts        # OIDC Token-Exchange & JWT Parsing
+│   │   └── utils.ts              # Hilfsfunktionen
+│   └── hooks.server.ts           # Globaler Auth-Gate Hook & Session Resolver
+├── static/                       # Statische Assets (Favicon, Logos)
+├── package.json                  # NPM Abhängigkeiten und Skripte
+├── svelte.config.js              # SvelteKit Konfiguration (Adapter Node)
+└── vite.config.ts                # Vite Bundler Konfiguration
 ```
 
 ---
@@ -80,7 +91,7 @@ npm install
 npm run dev
 ```
 
-Der Server startet unter `http://localhost:5173`. 
+Der Server startet unter `http://localhost:5173`.
 
 ### Verfügbare Skripte
 
@@ -89,8 +100,6 @@ Der Server startet unter `http://localhost:5173`.
 | `npm run dev` | Startet den Vite Entwicklungsserver |
 | `npm run build` | Erstellt das produktive Build-Bundle |
 | `npm run preview` | Vorschau des erstellten Production-Builds |
-| `npm run check` | Führt `svelte-check` und TypeScript-Validierung durch |
+| `npm run check` | Führt `svelte-check` und TypeScript-Validierung durch (0 Fehler) |
 | `npm run lint` | Prüft Codeformatierung mit Prettier |
 | `npm run format` | Formatiert den Code automatisch mit Prettier |
-| `npm run test:unit` | Führt Unit- und Komponententests mit Vitest aus |
-| `npm run test:e2e` | Führt End-to-End Tests mit Playwright aus |

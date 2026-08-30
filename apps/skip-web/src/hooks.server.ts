@@ -9,7 +9,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	let user: App.Locals['user'] = null;
 
-	if (rawUser) {
+	if (rawUser && token) {
 		try {
 			user = JSON.parse(rawUser);
 		} catch {
@@ -24,12 +24,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
 	// 1. Wenn eingeloggt und ruft /login auf -> Weiterleitung zu /templates
-	if (user && pathname === '/login') {
+	if (user && token && pathname === '/login') {
 		throw redirect(303, '/templates');
 	}
 
 	// 2. Wenn NICHT eingeloggt und Route ist geschützt
-	if (!user && !isPublic && !pathname.startsWith('/_app') && !pathname.includes('.')) {
+	if ((!user || !token) && !isPublic && !pathname.startsWith('/_app') && !pathname.includes('.')) {
 		const target = pathname + event.url.search;
 
 		// Option B: Direkter Passthrough falls AUTH_DIRECT_REDIRECT=true

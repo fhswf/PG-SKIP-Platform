@@ -51,6 +51,6 @@ export const actions: Actions = {
 			const body = await response.json().catch(() => ({}));
 			return fail(response.status, { error: body.detail ?? `Deployment failed (${response.status})` });
 		}
-		redirect(303, '/deployments');
+		redirect(303, `/deployments?success=${encodeURIComponent(name)}`);
 	}
 };

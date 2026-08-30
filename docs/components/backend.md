@@ -1,6 +1,6 @@
 # Backend: `skip-api`
 
-Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine schlanke, asynchrone **FastAPI**-Anwendung. Es fungiert als **Control Plane** zwischen dem Frontend (`skip-web`) und dem Kubernetes API-Server.
+Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine asynchrone **FastAPI**-Anwendung. Es fungiert als zentrale **Control Plane** zwischen dem Frontend (`skip-web`), Authentik (IdP) und dem Kubernetes API-Server.
 
 ---
 
@@ -8,13 +8,18 @@ Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine schlanke, asynchrone *
 
 1. **Katalog-Verwaltung**: Auslesen aller clusterweit registrierten `AppTemplate`-Ressourcen (`platform.skip.de/v1alpha1`).
 2. **Dynamische Schema-Extraktion**: Ermittlung der KRO OpenAPI-v3-Schemas und Verschmelzung mit `formHints` für die dynamische UI-Generierung.
-3. **Provisioning & Validierung**:
-   - Prüfung von Namensräumen (`ALLOWED_NAMESPACES`) und Namens-Konventionen (`^[a-z0-9]([-a-z0-9]{0,44}[a-z0-9])?$`).
+3. **Provisioning & Namespace-Isolation**:
+   - Prüfung von Benutzerberechtigungen auf Namespaces (eigener User-Namespace `user-<username>` oder Gruppen wie `team-data`).
+   - On-Demand Erstellung von persönlichen Namespaces in Kubernetes.
    - Dry-Run-Validierung gegen Kubernetes vor der Erstellung.
-   - Automatische Generierung kryptografischer Auth-Tokens (`secrets.token_hex`).
-   - Anlegen von Kubernetes `Secret`-Ressourcen mit `OwnerReferences`.
-4. **Instanz-Lifecycle**: Erstellen, Abfragen, Statusaggregieren und Löschen von KRO-Instanzen.
-5. **Mandanten-Filterung**: Zuordnung und Filterung von Ressourcen über den Header `X-User` und Kubernetes-Labels (`platform.skip.de/owner`).
+   - Automatische Generierung kryptografischer Auth-Tokens (`secrets.token_hex`) mit `OwnerReferences`.
+4. **Authentik REST-API Integration**:
+   - Automatische Erstellung dynamischer Gruppen (`app-<namespace>-<name>`) für jede deployte App.
+   - Verwaltung von Mitgliedern und Freigaben (App-Sharing).
+   - Saubere Löschung der Gruppe beim Uninstall der App.
+5. **Multi-Tenancy & Autorisierung**:
+   - Asymmetrische JWT-Token-Validierung (RS256) gegen Authentik JWKS.
+   - Schutz von Apps: Nur Owner, berechtigte Gruppenmitglieder oder `skip-admins` können Apps einsehen oder verwalten.
 
 ---
 
@@ -23,10 +28,11 @@ Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine schlanke, asynchrone *
 ### Verzeichnisstruktur
 ```
 apps/skip-api/
-├── main.py            # FastAPI App, Endpoints, K8s Client Logik
-├── bootstrap.py       # Bootstrap Hilfslogik
-├── Dockerfile         # Python 3.13-slim Containerfile
-└── pyproject.toml     # Paketdefinition & Abhängigkeiten
+├── main.py              # FastAPI App, Endpoints, K8s & RBAC Logik
+├── auth.py              # PyJWT / OIDC Token-Validierung & User Model
+├── authentik_client.py  # Asynchroner REST-Client für Authentik v3 API
+├── Dockerfile           # Python 3.13-slim Containerfile
+└── pyproject.toml       # Paketdefinition & Abhängigkeiten (httpx, PyJWT, fastapi)
 ```
 
 ### Kubernetes API Integration
@@ -42,7 +48,7 @@ def _load_kubernetes_config() -> None:
 Verwendete Kubernetes-APIs:
 - `client.CustomObjectsApi`: Abfrage von `AppTemplate` und Erzeugen von KRO-Custom-Resources (`kro.run`).
 - `client.ApiextensionsV1Api`: Auslesen von `CustomResourceDefinition`-Schemas.
-- `client.CoreV1Api`: Erstellen von Auth-Token `Secret`-Ressourcen.
+- `client.CoreV1Api`: Erstellen von Namespaces und Auth-Token `Secret`-Ressourcen.
 
 ---
 
@@ -51,39 +57,33 @@ Verwendete Kubernetes-APIs:
 | Methode | Pfad | Beschreibung |
 | :--- | :--- | :--- |
 | `GET` | `/healthz` | Liveness / Readiness Healthcheck (`{"status": "ok"}`) |
+| `GET` | `/api/me` | Profil, Rollen und erlaubte Namespaces des aktuellen Benutzers |
+| `GET` | `/api/namespaces` | Liste aller für den Benutzer freigeschalteten Namespaces |
 | `GET` | `/api/templates` | Liste aller verfügbaren Templates mit Metadaten |
 | `GET` | `/api/templates/{name}/schema` | OpenAPI Formular-Schema + `formHints` für ein Template |
-| `POST` | `/api/apps` | Neue Instanz eines Templates deployen |
-| `GET` | `/api/apps` | Liste aller eigenen laufenden App-Instanzen |
+| `POST` | `/api/apps` | Neue Instanz eines Templates deployen & Authentik-Gruppe anlegen |
+| `GET` | `/api/apps` | Liste aller eigenen und freigegebenen App-Instanzen |
 | `GET` | `/api/apps/{template}/{ns}/{name}` | Detaillierter Status einer Instanz |
-| `DELETE` | `/api/apps/{template}/{ns}/{name}` | Instanz und abhängige Ressourcen löschen |
+| `DELETE` | `/api/apps/{template}/{ns}/{name}` | Instanz, abhängige Secrets und Authentik-Gruppe löschen |
+| `GET` | `/api/apps/{template}/{ns}/{name}/members` | Mitgliederliste der freigegebenen App abrufen |
+| `POST` | `/api/apps/{template}/{ns}/{name}/members` | Neuen Benutzer zur App-Gruppe hinzufügen (Sharing) |
+| `DELETE` | `/api/apps/{template}/{ns}/{name}/members/{user}` | Benutzer aus der App-Gruppe entfernen |
+| `GET` | `/api/users` | Autocomplete-Suche nach aktiven Benutzern in Authentik |
 
 ---
 
-## 🔐 Auth & Secret-Provisioning Workflow
+## 🔐 Authentifizierung & Token-Workflow
 
-### 1. Authentifizierung (Development Stub)
-Aktuell wird der Benutzer über den HTTP-Header `X-User` übergeben:
-```python
-def current_user(x_user: str = Header(...)) -> str:
-    """Development auth stub; production will derive this from OIDC."""
-    return x_user
-```
-Jede erstellte Custom Resource erhält ein Label:
-`platform.skip.de/owner: <sanitized_user_name>`
+### 1. OIDC & PyJWT Validierung (`auth.py`)
+Das Backend validiert eingehende Requests stateless über den Bearer-Token:
+1. `PyJWKClient` lädt und cached die Signaturschlüssel von Authentik (`/application/o/skip-platform/jwks/`).
+2. Die RS256-Signatur und Ablaufzeit (`exp`) werden kryptografisch geprüft.
+3. Extraktion von `username`, `email` und zugewiesenen `groups` in das Pydantic-Objekt `AuthenticatedUser`.
 
 ### 2. Token-Generierung und OwnerReferences
-Wenn im `AppTemplate` unter `provisioning.tokenSecrets` Einträge definiert sind (z.B. für Jupyter/Marimo Login-Tokens):
-1. Backend generiert ein Secret: z.B. `my-jupyter-tokensecretref` mit einem 24-Byte Zufalls-Hex-Token.
-2. Das Secret erhält eine `ownerReference` auf das erzeugte KRO-Objekt:
-   ```python
-   owner_reference = client.V1OwnerReference(
-       api_version=created["apiVersion"],
-       kind=created["kind"],
-       name=created["metadata"]["name"],
-       uid=created["metadata"]["uid"],
-   )
-   ```
+Wenn im `AppTemplate` unter `provisioning.tokenSecrets` Einträge definiert sind (z. B. für Jupyter/Marimo Login-Tokens):
+1. Backend generiert ein Secret: z. B. `my-jupyter-tokensecretref` mit einem 24-Byte Zufalls-Hex-Token.
+2. Das Secret erhält eine `ownerReference` auf das erzeugte KRO-Objekt.
 3. Das Backend trägt den Secret-Namen in die `spec.tokenSecretRef` der KRO-Instanz ein.
 4. **Vorteil**: Wird die App gelöscht, löscht Kubernetes das Token-Secret dank Cascading Deletion automatisch mit!
 

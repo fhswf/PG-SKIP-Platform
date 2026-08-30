@@ -37,6 +37,16 @@ export function createAuthorizationUrl(origin: string, state: string): string {
 }
 
 /**
+ * Erzeugt die Logout-URL für Authentik (/if/flow/default-invalidation-flow/).
+ * Beendet die Authentik-SSO-Session und leitet direkt wieder zurück zur SKIP-UI.
+ */
+export function createLogoutUrl(origin: string): string {
+	const baseUrl = getAuthentikBaseUrl();
+	const postLogoutRedirect = encodeURIComponent(`${origin}/login`);
+	return `${baseUrl}/if/flow/default-invalidation-flow/?next=${postLogoutRedirect}`;
+}
+
+/**
  * Tauscht den Authorization Code gegen JWT-Tokens bei Authentik ein (/application/o/token/).
  */
 export async function exchangeCode(

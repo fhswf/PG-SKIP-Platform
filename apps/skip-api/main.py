@@ -39,8 +39,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="SKIP platform backend",
-    version="0.3.0",
-    description="Deploy KRO-managed application templates to Kubernetes with Authentik RBAC.",
+    version="0.3.1",
+    description="Deploy KRO-managed application templates to Kubernetes with Authentik RBAC and user namespaces.",
     lifespan=lifespan,
 )
 
@@ -62,12 +62,45 @@ def current_user(user: AuthenticatedUser = Depends(get_current_user)) -> str:
     return user.username
 
 
+def user_namespace_name(username: str) -> str:
+    """Erzeugt einen konformen Kubernetes-Namespace-Namen für einen Benutzer."""
+    cleaned = re.sub(r"[^a-z0-9-]", "-", f"user-{username.lower()}")
+    cleaned = re.sub(r"-+", "-", cleaned)[:63].strip("-")
+    return cleaned or "user-default"
+
+
+def ensure_namespace_exists(namespace: str, owner: str = "") -> None:
+    """Stellt sicher, dass der Namespace im Kubernetes-Cluster existiert."""
+    core = core_api()
+    try:
+        core.read_namespace(namespace)
+    except client.ApiException as exc:
+        if exc.status == 404:
+            ns_meta = client.V1ObjectMeta(
+                name=namespace,
+                labels={
+                    "platform.skip.de/managed-by": "skip-platform",
+                    "platform.skip.de/owner": owner_label_value(owner) if owner else "system",
+                },
+            )
+            core.create_namespace(client.V1Namespace(metadata=ns_meta))
+        else:
+            raise
+
+
 def get_allowed_namespaces_for_user(user: AuthenticatedUser) -> list[str]:
-    """Ermittelt alle Namespaces, für die der Benutzer berechtigt ist."""
+    """Ermittelt alle Namespaces, für die der Benutzer berechtigt ist (eigener User-Namespace + Gruppen)."""
+    personal_ns = user_namespace_name(user.username)
     if "skip-admins" in user.groups:
-        return sorted(list(ALLOWED_NAMESPACES))
-    matching = [ns for ns in ALLOWED_NAMESPACES if ns in user.groups]
-    return sorted(matching)
+        all_ns = set(ALLOWED_NAMESPACES)
+        all_ns.add(personal_ns)
+        return sorted(list(all_ns))
+
+    allowed = {personal_ns}
+    for group in user.groups:
+        if group in ALLOWED_NAMESPACES:
+            allowed.add(group)
+    return sorted(list(allowed))
 
 
 @app.get("/api/me", tags=["Auth"])
@@ -184,6 +217,9 @@ async def deploy(request: DeployRequest, user: AuthenticatedUser = Depends(get_c
             422, "Name: Kleinbuchstaben/Ziffern/Bindestriche, max. 46 Zeichen"
         )
 
+    # Namespace bei Bedarf automatisch anlegen (z. B. user-<username>)
+    ensure_namespace_exists(request.namespace, owner=user.username)
+
     template, _, version, plural = instance_api(request.template)
     kind = template["spec"]["templateRef"]["kind"]
     provisioning = template["spec"].get("provisioning", {})
@@ -264,24 +300,41 @@ async def deploy(request: DeployRequest, user: AuthenticatedUser = Depends(get_c
 
 def summarize(template: str, instance: dict) -> dict:
     status = instance.get("status", {}) or {}
+    state = status.get("state") or instance.get("spec", {}).get("state")
     conditions = status.get("conditions", []) or []
-    failing = [
-        condition
-        for condition in conditions
-        if condition.get("status") not in (None, "True")
+
+    # Prüfen, ob eine echte Fehler-Condition vorliegt
+    failing_conditions = [
+        c
+        for c in conditions
+        if (c.get("status") == "False" and c.get("type") in ("Failed", "Error"))
+        or (
+            c.get("type") == "Ready"
+            and c.get("status") == "False"
+            and c.get("reason") not in ("Progressing", "Reconciling", "Pending", "Creating", None, "")
+        )
     ]
-    if status.get("availableReplicas"):
-        phase = "Running"
-    elif failing:
+
+    if state == "Failed" or failing_conditions:
         phase = "Failed"
+        message = failing_conditions[0].get("message") if failing_conditions else "Deployment fehlgeschlagen"
+    elif (
+        status.get("availableReplicas")
+        or state == "Active"
+        or (conditions and any(c.get("type") == "Ready" and c.get("status") == "True" for c in conditions))
+    ):
+        phase = "Running"
+        message = None
     else:
         phase = "Deploying"
+        message = "Ressourcen werden initialisiert..."
+
     return {
         "template": template,
         "name": instance["metadata"]["name"],
         "namespace": instance["metadata"]["namespace"],
         "phase": phase,
-        "message": failing[0].get("message") if failing else None,
+        "message": message,
         "status": status,
     }
 

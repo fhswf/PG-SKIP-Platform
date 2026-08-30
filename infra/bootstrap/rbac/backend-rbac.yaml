@@ -29,11 +29,13 @@ rules:
     resources: ["*"]
     verbs: [get, list, watch, create, patch, delete]
   # Token-Secrets fuer Instanzen anlegen/aufraeumen
-  # HINWEIS Produktion: statt ClusterRole besser eine Role pro Tenant-Namespace
-  # binden, damit das Backend Secrets nur dort anfassen kann, wo Instanzen leben.
   - apiGroups: [""]
     resources: [secrets]
     verbs: [create, get, delete]
+  # Tenant-Namespaces (z.B. user-<username>) pruefen und on-demand erstellen
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch, create, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding

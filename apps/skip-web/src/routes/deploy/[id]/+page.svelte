@@ -7,8 +7,17 @@
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let releaseName = $state(`my-${data.template.name}`);
-	let namespace = $state(data.allowedNamespaces?.[0] ?? 'team-data');
+	let releaseName = $state('');
+	let namespace = $state('');
+
+	$effect(() => {
+		if (!releaseName && data.template?.name) {
+			releaseName = `my-${data.template.name}`;
+		}
+		if (!namespace && data.allowedNamespaces?.length) {
+			namespace = data.allowedNamespaces[0];
+		}
+	});
 
 	type FieldSchema = {
 		type?: string;
@@ -17,14 +26,16 @@
 		enum?: string[];
 	};
 
-	const properties: Record<string, FieldSchema> = data.template.formSchema?.properties ?? {};
-	const required: string[] = data.template.formSchema?.required ?? [];
-	const fields = Object.entries(properties).map(([key, schema]) => ({
-		key,
-		schema,
-		required: required.includes(key)
-	}));
-	const labels: Record<string, string> = data.template.formHints?.labels ?? {};
+	const properties = $derived<Record<string, FieldSchema>>(data.template.formSchema?.properties ?? {});
+	const required = $derived<string[]>(data.template.formSchema?.required ?? []);
+	const fields = $derived(
+		Object.entries(properties).map(([key, schema]) => ({
+			key,
+			schema,
+			required: required.includes(key)
+		}))
+	);
+	const labels = $derived<Record<string, string>>(data.template.formHints?.labels ?? {});
 </script>
 
 <div class="container mx-auto max-w-2xl px-4 py-8">

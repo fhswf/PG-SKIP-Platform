@@ -2,6 +2,7 @@
 	import LifeBuoyIcon from '@lucide/svelte/icons/life-buoy';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import LayoutGridIcon from '@lucide/svelte/icons/layout-grid';
+	import RocketIcon from '@lucide/svelte/icons/rocket';
 	import ServerIcon from '@lucide/svelte/icons/server';
 	import LockIcon from '@lucide/svelte/icons/lock';
 
@@ -12,6 +13,12 @@
 				url: '/templates',
 				icon: LayoutGridIcon,
 				isActive: true
+			},
+			{
+				title: 'Deployments',
+				url: '/deployments',
+				icon: RocketIcon,
+				isActive: false
 			}
 		],
 		navCluster: [

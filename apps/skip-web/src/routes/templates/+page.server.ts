@@ -3,7 +3,7 @@ import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad } from './$types';
 import { redirect } from '@sveltejs/kit';
 
-export const load: PageServerLoad = async ({ fetch, locals }) => {
+export const load: PageServerLoad = async ({ fetch, cookies, locals }) => {
 	const headers = getApiAuthHeaders(locals);
 
 	const res = await fetch(`${API_URL}/api/templates`, {
@@ -11,6 +11,8 @@ export const load: PageServerLoad = async ({ fetch, locals }) => {
 	});
 
 	if (res.status === 401) {
+		cookies.delete('skip_token', { path: '/' });
+		cookies.delete('skip_user', { path: '/' });
 		throw redirect(303, '/login');
 	}
 

@@ -3,21 +3,24 @@ import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 
-export const load: PageServerLoad = async ({ fetch, locals }) => {
+export const load: PageServerLoad = async ({ fetch, url, cookies, locals }) => {
 	const headers = getApiAuthHeaders(locals);
+	const success = url.searchParams.get('success');
 	const [depRes, usersRes] = await Promise.all([
 		fetch(`${API_URL}/api/apps`, { headers }),
 		fetch(`${API_URL}/api/users`, { headers })
 	]);
 
 	if (depRes.status === 401 || usersRes.status === 401) {
+		cookies.delete('skip_token', { path: '/' });
+		cookies.delete('skip_user', { path: '/' });
 		throw redirect(303, '/login');
 	}
 
 	const deployments = depRes.ok ? await depRes.json() : [];
 	const users = usersRes.ok ? (await usersRes.json()).users || [] : [];
 
-	return { deployments, availableUsers: users };
+	return { deployments, availableUsers: users, success };
 };
 
 export const actions: Actions = {

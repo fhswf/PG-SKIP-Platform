@@ -34,6 +34,12 @@
 		<Button href="/templates">+ Neues Deployment</Button>
 	</div>
 
+	{#if data.success}
+		<div class="mb-6 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">
+			✅ Applikation <strong>{data.success}</strong> wurde erfolgreich bereitgestellt und startet jetzt!
+		</div>
+	{/if}
+
 	{#if form?.error}
 		<div class="bg-destructive/10 text-destructive mb-6 rounded-md px-4 py-3 text-sm">
 			{form.error}
