@@ -6,6 +6,12 @@ metadata:
 servers: 1
 agents: 1
 
+volumes:
+  - volume: ${PWD}/templates:/templates
+    nodeFilters:
+      - server:*
+      - agent:*
+
 ports:
   - port: "127.0.0.1:8080:80"
     nodeFilters:

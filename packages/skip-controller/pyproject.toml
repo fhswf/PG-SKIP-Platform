@@ -1,0 +1,11 @@
+[project]
+name = "skip-controller"
+version = "0.1.0"
+description = "Kubernetes controller for Skip app templates"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "kopf>=1.44.6",
+    "kubernetes>=36.0.3",
+    "requests>=2.32.5",
+]

@@ -7,6 +7,9 @@ resources:
   - ../../base
   - ingress.yaml
 
+patches:
+  - path: api-reload-patch.yaml
+
 images:
   - name: skip-api
     newName: skip-api

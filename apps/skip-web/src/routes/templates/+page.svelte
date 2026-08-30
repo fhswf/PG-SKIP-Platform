@@ -10,9 +10,9 @@
 
 <div class="container mx-auto px-4 py-8">
 	<div class="mb-8">
-		<h1 class="text-2xl font-semibold tracking-tight">Templates Test</h1>
+		<h1 class="text-2xl font-semibold tracking-tight">Templates</h1>
 		<p class="text-muted-foreground mt-1 text-sm">
-			Select a stack to deploy to your cluster
+			Wähle eine der Vorlagen aus, um sie zu deployen.
 		</p>
 	</div>
 

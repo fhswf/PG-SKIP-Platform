@@ -1,0 +1,49 @@
+apiVersion: skip.io/v1alpha1
+kind: AppTemplate
+
+metadata:
+  name: open-webui
+  displayName: Open WebUI
+  summary: Chat-Oberflaeche fuer die Plattform-LLMs
+  templateVersion: "1.0.0"
+
+  author:
+    name: Skip
+
+  categories:
+    - ai
+
+  tags:
+    - llm
+    - chat
+    - openwebui
+
+spec:
+  description:
+    format: markdown
+    file: README.md
+
+  configuration:
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        storageSize:
+          type: string
+          title: Speicher
+          description: Groesse des persistenten Datenverzeichnisses
+          pattern: "^[0-9]+(Mi|Gi)$"
+          default: 2Gi
+
+  resources:
+    file: rgd.yaml
+
+  capabilities:
+    - uses: llm
+      specField: llm
+
+  formHints:
+    order: [storageSize]
+    labels:
+      storageSize: Speicher
+    hidden: [llm]  # setzt das Backend, nicht der User

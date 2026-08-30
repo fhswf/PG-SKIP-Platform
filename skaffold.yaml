@@ -2,67 +2,33 @@ apiVersion: skaffold/v4beta13
 kind: Config
 metadata:
   name: skip-platform
-
 build:
+  local:
+    push: false
   artifacts:
     - image: skip-api
       context: .
       docker:
         dockerfile: apps/skip-api/Dockerfile
+      sync:
+        manual:
+          - src: "apps/skip-api/**/*.py"
+            dest: /app
+          - src: "packages/**/*.py"
+            dest: /app
     - image: skip-web
       context: apps/skip-web
       docker:
         dockerfile: Dockerfile
-  local:
-    push: false
-
+      sync:
+        manual:
+          - src: "src/**"
+            dest: /app
+          - src: "static/**"
+            dest: /app
 manifests:
   kustomize:
     paths:
       - infra/deploy/overlays/local
-
 deploy:
   kubectl: {}
-
-portForward:
-  - resourceType: service
-    resourceName: platform-backend
-    namespace: platform-system
-    port: 80
-    localPort: 8000
-  - resourceType: service
-    resourceName: skip-web
-    namespace: platform-system
-    port: 5173
-    localPort: 5173
-  - resourceType: service
-    resourceName: minio
-    namespace: platform-system
-    port: 9000
-    localPort: 9000
-  - resourceType: service
-    resourceName: minio
-    namespace: platform-system
-    port: 9001
-    localPort: 9001
-
-profiles:
-  - name: local
-    activation:
-      - kubeContext: k3d-skip-local
-    build:
-      local:
-        push: false
-    manifests:
-      kustomize:
-        paths:
-          - infra/deploy/overlays/local
-
-  - name: prod
-    build:
-      local:
-        push: true
-    manifests:
-      kustomize:
-        paths:
-          - infra/deploy/overlays/prod

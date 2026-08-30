@@ -1,0 +1,21 @@
+apiVersion: kro.run/v1alpha1
+kind: Application
+metadata:
+  name: marimo
+
+spec:
+  image: marimo:0.1.0
+  port: 2718
+
+  resources:
+    requests:
+      cpu: "250m"
+      memory: 512Mi
+
+    limits:
+      cpu: "500m"
+      memory: 1Gi
+
+  storage:
+    size: 1Gi
+    mountPath: /home/marimo/work

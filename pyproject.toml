@@ -15,6 +15,7 @@ docs = [
   "mkdocstrings[python]",
 ]
 dev = [
+  "httpx",
   "pytest",
   "ruff",
 ]

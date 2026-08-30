@@ -27,7 +27,7 @@
 	const labels: Record<string, string> = data.template.formHints?.labels ?? {};
 </script>
 
-<div class="container mx-auto max-w-2xl px-4 py-8">
+<div class="container mx-auto px-4 py-8">
 	<div class="mb-8">
 		<a href="/templates" class="text-muted-foreground hover:text-foreground mb-4 inline-block text-sm">
 			← Back to templates

@@ -21,7 +21,7 @@
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">Deployments</h1>
 			<p class="text-muted-foreground mt-1 text-sm">
-				Your KRO-managed applications
+				Deine laufenden Anwendungen
 			</p>
 		</div>
 		<Button href="/">+ New deployment</Button>

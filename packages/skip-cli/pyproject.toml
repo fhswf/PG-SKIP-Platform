@@ -1,0 +1,23 @@
+[project]
+name = "skip-cli"
+version = "0.1.0"
+description = "Command line tools for authoring and publishing Skip app templates"
+readme = "README.md"
+authors = [
+    { name = "ThielemannSe", email = "basti.thielemann@icloud.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pyyaml>=6.0.3",
+    "skip-template",
+]
+
+[project.scripts]
+skip = "skip_cli.cli:main"
+
+[tool.uv.sources]
+skip-template = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

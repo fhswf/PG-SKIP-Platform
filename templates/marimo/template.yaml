@@ -1,0 +1,78 @@
+apiVersion: skip.io/v1alpha1
+kind: AppTemplate
+
+metadata:
+  name: marimo
+
+spec:
+  displayName: Marimo Notebook
+  summary: Managed reactive Marimo notebook environment
+  version: "0.1.0"
+
+  author:
+    name: Platform Team
+
+  categories:
+    - development
+    - data-science
+
+  tags:
+    - python
+    - notebook
+    - reactive
+
+  description:
+    format: markdown
+    inline: |
+      A reactive Marimo notebook with a persistent working directory.
+
+  configuration:
+    schema:
+      type: object
+      additionalProperties: false
+
+      properties:
+        storageSize:
+          type: string
+          title: Storage
+          description: Size of the persistent workspace volume
+          pattern: "^[0-9]+(Mi|Gi)$"
+          default: 1Gi
+
+        cpu:
+          type: string
+          title: CPU
+          description: CPU limit for the notebook
+          enum:
+            - "250m"
+            - "500m"
+            - "1"
+            - "2"
+          default: "500m"
+
+        memory:
+          type: string
+          title: Memory
+          enum:
+            - 512Mi
+            - 1Gi
+            - 2Gi
+            - 4Gi
+          default: 1Gi
+
+  application:
+    image: marimo:0.1.0
+    port: 2718
+
+    resources:
+      requests:
+        cpu: ${config.cpu}
+        memory: ${config.memory}
+
+      limits:
+        cpu: ${config.cpu}
+        memory: ${config.memory}
+
+    storage:
+      size: ${config.storageSize}
+      mountPath: /home/marimo/work

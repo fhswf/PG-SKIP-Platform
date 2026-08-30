@@ -1,0 +1,14 @@
+[project]
+name = "skip-common"
+version = "0.1.0"
+description = "Shared models and utilities for Skip platform services"
+readme = "README.md"
+authors = [
+    { name = "ThielemannSe", email = "basti.thielemann@icloud.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

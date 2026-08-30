@@ -7,5 +7,4 @@ resources:
   - namespace.yaml
   - ../platform/skip-api
   - ../platform/skip-web
-  - ../services/litellm
   - ../services/minio

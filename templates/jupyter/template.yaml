@@ -1,0 +1,128 @@
+apiVersion: skip.io/v1alpha1
+kind: AppTemplate
+
+metadata:
+  name: jupyter-notebook
+
+spec:
+  # ------------------------------------------------------------
+  # Katalog Metadaten
+  # ------------------------------------------------------------
+
+  displayName: Jupyter Notebook
+  summary: Managed Jupyter Notebook environment
+  version: "1.0.0"
+
+  author:
+    name: Skip
+
+  categories:
+    - development
+    - data-science
+    - ai
+
+  tags:
+    - python
+    - jupyter
+    - notebook
+
+  description:
+    format: markdown
+    file: README.md
+
+  logo:
+    file: logo.svg
+
+
+  # ------------------------------------------------------------
+  # Nutzerkonfiguration
+  # ------------------------------------------------------------
+
+  configuration:
+    schema:
+      type: object
+      additionalProperties: false
+
+      required:
+        - variant
+
+      properties:
+
+        variant:
+          type: string
+          title: Variante
+          description: Jupyter Notebook Variante
+          enum:
+            - minimal
+            - scipy
+            - datascience
+          default: minimal
+
+        storageSize:
+          type: string
+          title: Speicher
+          description: Größe des persistenten Workspace-Volumes
+          pattern: "^[0-9]+(Mi|Gi)$"
+          default: 5Gi
+
+        cpu:
+          type: string
+          title: CPU
+          description: CPU Limit für das Notebook
+          enum:
+            - "500m"
+            - "1"
+            - "2"
+            - "4"
+          default: "1"
+
+        memory:
+          type: string
+          title: Arbeitsspeicher
+          enum:
+            - 1Gi
+            - 2Gi
+            - 4Gi
+            - 8Gi
+          default: 2Gi
+
+
+  # ------------------------------------------------------------
+  # Varianten
+  # ------------------------------------------------------------
+
+  variants:
+
+    minimal:
+      image: quay.io/jupyter/minimal-notebook
+
+    scipy:
+      image: quay.io/jupyter/scipy-notebook
+
+    datascience:
+      image: quay.io/jupyter/datascience-notebook
+
+
+  # ------------------------------------------------------------
+  # Anwendung
+  # ------------------------------------------------------------
+
+  application:
+
+    image:
+      variantRef: ${config.variant}
+
+    port: 8888
+
+    resources:
+      requests:
+        cpu: ${config.cpu}
+        memory: ${config.memory}
+
+      limits:
+        cpu: ${config.cpu}
+        memory: ${config.memory}
+
+    storage:
+      size: ${config.storageSize}
+      mountPath: /home/jovyan/work

@@ -27,7 +27,7 @@
 </script>
 
 <Card.Root
-	class="w-full aspect-square cursor-pointer transition-all {selected
+	class="w-full cursor-pointer transition-all {selected
 		? 'ring-primary ring-2'
 		: 'hover:border-primary/50'}"
 	onclick={onSelect}
@@ -40,7 +40,6 @@
 	<Card.Content>
 		<div class="flex flex-wrap gap-2">
 			<Badge variant="outline">v{template.version}</Badge>
-			<Badge variant="outline">{template.maturity}</Badge>
 			{#each template.tags as tag (tag)}
 				<Badge variant="secondary">{tag}</Badge>
 			{/each}
