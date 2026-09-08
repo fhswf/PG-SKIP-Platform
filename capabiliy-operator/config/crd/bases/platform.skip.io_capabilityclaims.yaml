@@ -1,0 +1,68 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.21.0
+  name: capabilityclaims.platform.skip.io
+spec:
+  group: platform.skip.io
+  names:
+    kind: CapabilityClaim
+    listKind: CapabilityClaimList
+    plural: capabilityclaims
+    singular: capabilityclaim
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: CapabilityClaim is the Schema for the capabilityclaims API
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of CapabilityClaim
+            properties:
+              capability:
+                description: |-
+                  Capability definiert den Angeforderten Platform-Service
+                  z.B.: LiteLLM, S3-Bucket etc.
+                minLength: 1
+                type: string
+              plan:
+                description: Wählt eine Plattform-definierten service tier.
+                type: string
+            required:
+            - capability
+            type: object
+          status:
+            description: status defines the observed state of CapabilityClaim
+            properties:
+              ready:omitempty:
+                type: boolean
+            required:
+            - ready:omitempty
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

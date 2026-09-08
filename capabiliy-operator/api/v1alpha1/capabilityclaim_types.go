@@ -26,37 +26,20 @@ import (
 
 // CapabilityClaimSpec defines the desired state of CapabilityClaim
 type CapabilityClaimSpec struct {
-	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-	// The following markers will use OpenAPI v3 schema to validate the value
-	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
+	// Capability definiert den Angeforderten Platform-Service
+	// z.B.: LiteLLM, S3-Bucket etc.
+	// +kubebuilder:validation:MinLength=1
+	Capability string `json:"capability"`
 
-	// foo is an example field of CapabilityClaim. Edit capabilityclaim_types.go to remove/update
+	// Wählt eine Plattform-definierten service tier.
+	// TODO: Denke, das kann wieder entfernt werden.
 	// +optional
-	Foo *string `json:"foo,omitempty"`
+	Plan string `json:"plan,omitempty"`
 }
 
 // CapabilityClaimStatus defines the observed state of CapabilityClaim.
 type CapabilityClaimStatus struct {
-	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
-	// Important: Run "make" to regenerate code after modifying this file
-
-	// For Kubernetes API conventions, see:
-	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
-
-	// conditions represent the current state of the CapabilityClaim resource.
-	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
-	//
-	// Standard condition types include:
-	// - "Available": the resource is fully functional
-	// - "Progressing": the resource is being created or updated
-	// - "Degraded": the resource failed to reach or maintain its desired state
-	//
-	// The status of each condition is one of True, False, or Unknown.
-	// +listType=map
-	// +listMapKey=type
-	// +optional
-	Conditions []metav1.Condition `json:"conditions,omitempty"`
+	Ready bool `json:"ready:omitempty"`
 }
 
 // +kubebuilder:object:root=true

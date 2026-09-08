@@ -1,0 +1,8 @@
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: my-llm
+  namespace: capability-test
+spec:
+  capability: litellm
+  plan: standard

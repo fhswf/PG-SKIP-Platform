@@ -1,11 +1,32 @@
+---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  labels:
-    app.kubernetes.io/name: capabiliy-operator
-    app.kubernetes.io/managed-by: kustomize
   name: manager-role
 rules:
-- apiGroups: [""]
-  resources: ["pods"]
-  verbs: ["get", "list", "watch"]
+- apiGroups:
+  - platform.skip.io
+  resources:
+  - capabilityclaims
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - platform.skip.io
+  resources:
+  - capabilityclaims/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - platform.skip.io
+  resources:
+  - capabilityclaims/status
+  verbs:
+  - get
+  - patch
+  - update

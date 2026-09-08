@@ -1,0 +1,7 @@
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: broken-claim
+  namespace: capability-test
+spec:
+  capability: ""
