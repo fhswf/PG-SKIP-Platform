@@ -8,4 +8,14 @@ layout:
 - go.kubebuilder.io/v4
 projectName: capabiliy-operator
 repo: github.com/fhswf/PG-SKIP-Platform
+resources:
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: skip.io
+  group: platform
+  kind: CapabilityClaim
+  path: github.com/fhswf/PG-SKIP-Platform/api/v1alpha1
+  version: v1alpha1
 version: "3"

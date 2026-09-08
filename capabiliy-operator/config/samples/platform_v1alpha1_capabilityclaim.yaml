@@ -1,0 +1,9 @@
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  labels:
+    app.kubernetes.io/name: capabiliy-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: capabilityclaim-sample
+spec:
+  # TODO(user): Add fields here
