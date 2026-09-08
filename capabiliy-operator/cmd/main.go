@@ -36,6 +36,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	platformv1alpha1 "github.com/fhswf/PG-SKIP-Platform/api/v1alpha1"
+	"github.com/fhswf/PG-SKIP-Platform/internal/capability"
 	"github.com/fhswf/PG-SKIP-Platform/internal/controller"
 	// +kubebuilder:scaffold:imports
 )
@@ -181,6 +182,11 @@ func main() {
 	if err := (&controller.CapabilityClaimReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
+
+		// Hier registrieren wir unsere Provisionierer wie z.B. "litellm"
+		Provisioners: map[string]capability.Provisioner{
+			"litellm": capability.NewLiteLLMProvisioner(),
+		},
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "capabilityclaim")
 		os.Exit(1)

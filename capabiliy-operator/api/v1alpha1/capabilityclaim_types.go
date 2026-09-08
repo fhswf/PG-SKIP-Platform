@@ -39,7 +39,11 @@ type CapabilityClaimSpec struct {
 
 // CapabilityClaimStatus defines the observed state of CapabilityClaim.
 type CapabilityClaimStatus struct {
-	Ready bool `json:"ready:omitempty"`
+	// Conditions repräsentieren den Status von CapabilityClaim.
+	// +optional
+	// +listType=map
+	// +listMapKey=type
+	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
 // +kubebuilder:object:root=true

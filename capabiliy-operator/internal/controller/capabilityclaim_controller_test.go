@@ -54,7 +54,9 @@ var _ = Describe("CapabilityClaim Controller", func() {
 						Name:      resourceName,
 						Namespace: resourceNamespace,
 					},
-					// TODO(user): Specify other spec details if needed.
+					Spec: platformv1alpha1.CapabilityClaimSpec{
+						Capability: "litellm",
+					},
 				}
 				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
 			}
