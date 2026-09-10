@@ -13,9 +13,16 @@ spec:
       maxActiveServers: string | default="10" enum="0,5,10,20,50"
       idleTimeoutMinutes: string | default="60" enum="0,30,60,120,240"
       startTimeoutSeconds: string | default="300" enum="120,300,600"
-      # Nur für Demo; produktiv Plattformauthentifizierung verwenden.
-      demoPassword: string | default="changeme"
+      authMode: string | default="dummy" enum="dummy,authentik"
+      sharedPassword: string | default="changeme"
+      authSecretName: string | default="jupyterhub-auth"
+      publicUrl: string | default="http://localhost:8080"
+      authentikUrl: string | default="http://authentik.authentik.svc.cluster.local"
+      authentikApplicationSlug: string | default="jupyterhub"
+      authentikAllowedGroups: string | default=""
+      authentikAdminGroups: string | default="jupyterhub-admins"
       adminUsers: string | default="admin"
+      collaborationEnabled: string | default="false" enum="true,false"
     status:
       availableReplicas: ${hubDeployment.status.?availableReplicas.orValue(0)}
 
@@ -26,6 +33,14 @@ spec:
         kind: ServiceAccount
         metadata:
           name: ${schema.metadata.name}-hub
+
+    - id: userServiceAccount
+      template:
+        apiVersion: v1
+        kind: ServiceAccount
+        metadata:
+          name: ${schema.metadata.name}-user
+        automountServiceAccountToken: false
 
     - id: hubRole
       template:
@@ -65,6 +80,49 @@ spec:
             requests:
               storage: 1Gi
 
+    - id: demoContent
+      template:
+        apiVersion: v1
+        kind: ConfigMap
+        metadata:
+          name: ${schema.metadata.name}-demo
+        data:
+          de_DE.jupyterlab-settings: |
+            {"locale": "de_DE"}
+          Willkommen.ipynb: |
+            {
+              "cells": [
+                {
+                  "cell_type": "markdown",
+                  "metadata": {},
+                  "source": [
+                    "# Willkommen bei SKIP JupyterHub\n",
+                    "Dieses Notebook ist ein sicherer Startpunkt für erste Datenanalysen."
+                  ]
+                },
+                {
+                  "cell_type": "code",
+                  "execution_count": null,
+                  "metadata": {},
+                  "outputs": [],
+                  "source": [
+                    "daten = [{'Monat': 'Jan', 'Aufträge': 12}, {'Monat': 'Feb', 'Aufträge': 18}, {'Monat': 'Mär', 'Aufträge': 15}]\n",
+                    "daten"
+                  ]
+                }
+              ],
+              "metadata": {
+                "kernelspec": {
+                  "display_name": "Python 3",
+                  "language": "python",
+                  "name": "python3"
+                },
+                "language_info": {"name": "python"}
+              },
+              "nbformat": 4,
+              "nbformat_minor": 5
+            }
+
     - id: hubDeployment
       readyWhen:
         - ${hubDeployment.status.?availableReplicas.orValue(0) > 0}
@@ -88,7 +146,7 @@ spec:
                 fsGroup: 1000
               containers:
                 - name: hub
-                  image: jupyterhub:0.1.0
+                  image: jupyterhub:0.2.4
                   imagePullPolicy: IfNotPresent
                   ports:
                     - name: proxy
@@ -114,10 +172,38 @@ spec:
                       value: ${schema.spec.idleTimeoutMinutes}
                     - name: START_TIMEOUT_SECONDS
                       value: ${schema.spec.startTimeoutSeconds}
-                    - name: JUPYTERHUB_DUMMY_PASSWORD
-                      value: ${schema.spec.demoPassword}
+                    - name: AUTH_MODE
+                      value: ${schema.spec.authMode}
+                    - name: JUPYTERHUB_PUBLIC_URL
+                      value: ${schema.spec.publicUrl}
+                    - name: AUTHENTIK_URL
+                      value: ${schema.spec.authentikUrl}
+                    - name: AUTHENTIK_APPLICATION_SLUG
+                      value: ${schema.spec.authentikApplicationSlug}
+                    - name: AUTHENTIK_ALLOWED_GROUPS
+                      # Kubernetes normalisiert "" zu null; ein Leerzeichen verhindert
+                      # dadurch einen endlosen KRO-Diff. Die Python-Konfiguration trimmt es.
+                      value: ${" " + schema.spec.authentikAllowedGroups}
+                    - name: AUTHENTIK_ADMIN_GROUPS
+                      value: ${schema.spec.authentikAdminGroups}
+                    - name: JUPYTERHUB_SHARED_PASSWORD
+                      value: ${schema.spec.sharedPassword}
+                    - name: AUTHENTIK_CLIENT_ID
+                      valueFrom:
+                        secretKeyRef:
+                          name: ${schema.spec.authSecretName}
+                          key: client-id
+                          optional: true
+                    - name: AUTHENTIK_CLIENT_SECRET
+                      valueFrom:
+                        secretKeyRef:
+                          name: ${schema.spec.authSecretName}
+                          key: client-secret
+                          optional: true
                     - name: JUPYTERHUB_ADMIN_USERS
                       value: ${schema.spec.adminUsers}
+                    - name: COLLABORATION_ENABLED
+                      value: ${schema.spec.collaborationEnabled}
                   readinessProbe:
                     httpGet:
                       path: ${"/apps/" + schema.metadata.name + "/hub/health"}
@@ -167,6 +253,16 @@ spec:
           # Der von der Plattform dokumentierte lokale k3d-Cluster verwendet Traefik. Dadurch wird /apps/<Instanzname>/ über localhost:8080 erreichbar, ohne einen separaten Port pro Deployment zu belegen.
           ingressClassName: traefik
           rules:
+            - host: localhost
+              http:
+                paths:
+                  - path: ${"/apps/" + schema.metadata.name}
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: ${hubService.metadata.name}
+                        port:
+                          name: proxy
             - http:
                 paths:
                   - path: ${"/apps/" + schema.metadata.name}
@@ -176,3 +272,82 @@ spec:
                         name: ${hubService.metadata.name}
                         port:
                           name: proxy
+
+    - id: imagePrePuller
+      template:
+        apiVersion: apps/v1
+        kind: DaemonSet
+        metadata:
+          name: ${schema.metadata.name}-image-prepuller
+        spec:
+          selector:
+            matchLabels:
+              app: ${schema.metadata.name}-image-prepuller
+          template:
+            metadata:
+              labels:
+                app: ${schema.metadata.name}-image-prepuller
+            spec:
+              automountServiceAccountToken: false
+              tolerations:
+                - operator: Exists
+              initContainers:
+                - name: basic
+                  image: jupyterhub-singleuser-basic:0.2.1
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "true"]
+                  resources:
+                    requests:
+                      cpu: 1m
+                      memory: 2Mi
+                - name: analytics
+                  image: jupyterhub-singleuser-analytics:0.2.1
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "true"]
+                  resources:
+                    requests:
+                      cpu: 1m
+                      memory: 2Mi
+                - name: machine-learning
+                  image: jupyterhub-singleuser-ml:0.2.1
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "true"]
+                  resources:
+                    requests:
+                      cpu: 1m
+                      memory: 2Mi
+                - name: basic-collaboration
+                  image: jupyterhub-singleuser-basic-collaboration:0.3.0
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "true"]
+                  resources:
+                    requests:
+                      cpu: 1m
+                      memory: 2Mi
+                - name: analytics-collaboration
+                  image: jupyterhub-singleuser-analytics-collaboration:0.3.0
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "true"]
+                  resources:
+                    requests:
+                      cpu: 1m
+                      memory: 2Mi
+                - name: machine-learning-collaboration
+                  image: jupyterhub-singleuser-ml-collaboration:0.3.0
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "true"]
+                  resources:
+                    requests:
+                      cpu: 1m
+                      memory: 2Mi
+              containers:
+                - name: pause
+                  image: busybox:1.37.0
+                  imagePullPolicy: IfNotPresent
+                  command: [sh, -c, "sleep infinity"]
+                  resources:
+                    requests:
+                      cpu: 1m
+                      memory: 2Mi
+                    limits:
+                      memory: 8Mi

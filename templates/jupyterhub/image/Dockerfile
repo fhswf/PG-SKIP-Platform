@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir \
 
 WORKDIR /srv/jupyterhub
 COPY jupyterhub_config.py /srv/jupyterhub/jupyterhub_config.py
+RUN python -m py_compile /srv/jupyterhub/jupyterhub_config.py
 RUN mkdir -p /data && chown -R 1000:1000 /data /srv/jupyterhub
 
 USER 1000

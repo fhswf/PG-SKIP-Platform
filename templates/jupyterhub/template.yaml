@@ -1,0 +1,106 @@
+apiVersion: skip.io/v1alpha1
+kind: AppTemplate
+
+metadata:
+  name: jupyterhub
+  displayName: JupyterHub
+  summary: Mehrbenutzer-JupyterHub mit Laufzeitprofilen und persistentem Speicher
+  templateVersion: "0.4.1"
+  author:
+    name: Team 3
+  categories:
+    - data-science
+  tags:
+    - python
+    - jupyterhub
+    - notebook
+    - analytics
+
+spec:
+  description:
+    format: markdown
+    file: README.md
+
+  configuration:
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        profileSet:
+          type: string
+          default: analytics
+          enum: [basic, analytics, all]
+        storageSize:
+          type: string
+          default: 10Gi
+          enum: [1Gi, 5Gi, 10Gi, 20Gi, 50Gi]
+        maxActiveServers:
+          type: string
+          default: "10"
+          enum: ["0", "5", "10", "20", "50"]
+        idleTimeoutMinutes:
+          type: string
+          default: "60"
+          enum: ["0", "30", "60", "120", "240"]
+        startTimeoutSeconds:
+          type: string
+          default: "300"
+          enum: ["120", "300", "600"]
+        authMode:
+          type: string
+          default: dummy
+          enum: [dummy, authentik]
+        sharedPassword:
+          type: string
+          format: password
+          default: changeme
+          minLength: 1
+          description: Gemeinsames Passwort fuer den lokalen Dummy-Modus
+        authSecretName:
+          type: string
+          default: jupyterhub-auth
+        publicUrl:
+          type: string
+          default: http://localhost:8080
+        authentikUrl:
+          type: string
+          default: http://authentik.authentik.svc.cluster.local
+        authentikApplicationSlug:
+          type: string
+          default: jupyterhub
+        authentikAllowedGroups:
+          type: string
+          default: ""
+        authentikAdminGroups:
+          type: string
+          default: jupyterhub-admins
+        adminUsers:
+          type: string
+          default: admin
+        collaborationEnabled:
+          type: string
+          default: "false"
+          enum: ["true", "false"]
+
+  resources:
+    file: rgd.yaml
+
+  formHints:
+    order: [profileSet, storageSize, collaborationEnabled, authMode, sharedPassword, authSecretName, publicUrl, authentikUrl, authentikApplicationSlug, authentikAllowedGroups, authentikAdminGroups, adminUsers, maxActiveServers, idleTimeoutMinutes, startTimeoutSeconds]
+    labels:
+      profileSet: Verfuegbare Profile
+      storageSize: Speicher pro Benutzer
+      collaborationEnabled: Echtzeit-Zusammenarbeit aktivieren
+      authMode: Authentifizierungsmodus
+      sharedPassword: Gemeinsames Passwort (nur Dummy-Modus)
+      authSecretName: Kubernetes Secret fuer Zugangsdaten
+      publicUrl: Oeffentliche Plattform-URL
+      authentikUrl: authentik-Basis-URL
+      authentikApplicationSlug: authentik Application Slug
+      authentikAllowedGroups: Erlaubte authentik-Gruppen (kommagetrennt)
+      authentikAdminGroups: authentik-Admin-Gruppen (kommagetrennt)
+      adminUsers: Admin-Benutzer (kommagetrennt)
+      maxActiveServers: Maximal aktive Server
+      idleTimeoutMinutes: Idle-Timeout in Minuten
+      startTimeoutSeconds: Start-Timeout in Sekunden
+    advanced: [sharedPassword, authSecretName, publicUrl, authentikUrl, authentikApplicationSlug, authentikAllowedGroups, authentikAdminGroups, adminUsers, maxActiveServers, idleTimeoutMinutes, startTimeoutSeconds]
