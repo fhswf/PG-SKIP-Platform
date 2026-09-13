@@ -17,6 +17,7 @@ limitations under the License.
 package v1alpha1
 
 import (
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -44,6 +45,9 @@ type CapabilityClaimStatus struct {
 	// +listType=map
 	// +listMapKey=type
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
+
+	// +optional
+	Binding *CapabilityBindingStatus `json:"binding,omitempty"`
 }
 
 // +kubebuilder:object:root=true
@@ -73,6 +77,17 @@ type CapabilityClaimList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitzero"`
 	Items           []CapabilityClaim `json:"items"`
+}
+
+type CapabilityBindingStatus struct {
+	// Der Endpunkt des Plattform-Services welchen Anwendungen konsumieren sollen
+	// +optional
+	Endpoint string `json:"endpoint,omitempty"`
+
+	// Referenz auf Secrets welche von Apps zum Konsumieren der Plattform-Services
+	// benötigt werden
+	// +optional
+	SecretRef *corev1.LocalObjectReference `json:"secretRef,omitempty"`
 }
 
 func init() {

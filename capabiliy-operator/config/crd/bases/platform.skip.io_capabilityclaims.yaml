@@ -54,6 +54,29 @@ spec:
           status:
             description: status defines the observed state of CapabilityClaim
             properties:
+              binding:
+                properties:
+                  endpoint:
+                    description: Der Endpunkt des Plattform-Services welchen Anwendungen
+                      konsumieren sollen
+                    type: string
+                  secretRef:
+                    description: |-
+                      Referenz auf Secrets welche von Apps zum Konsumieren der Plattform-Services
+                      benötigt werden
+                    properties:
+                      name:
+                        default: ""
+                        description: |-
+                          Name of the referent.
+                          This field is effectively required, but due to backwards compatibility is
+                          allowed to be empty. Instances of this type with an empty value here are
+                          almost certainly wrong.
+                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                        type: string
+                    type: object
+                    x-kubernetes-map-type: atomic
+                type: object
               conditions:
                 description: Conditions repräsentieren den Status von CapabilityClaim.
                 items:

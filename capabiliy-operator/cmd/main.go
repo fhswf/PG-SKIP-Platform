@@ -185,7 +185,11 @@ func main() {
 
 		// Hier registrieren wir unsere Provisionierer wie z.B. "litellm"
 		Provisioners: map[string]capability.Provisioner{
-			"litellm": capability.NewLiteLLMProvisioner(),
+			"litellm": capability.NewLiteLLMProvisioner(
+				mgr.GetClient(),
+				mgr.GetScheme(),
+				"http://litellm.platform-ai.svc.cluster.local:4000",
+			),
 		},
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "capabilityclaim")

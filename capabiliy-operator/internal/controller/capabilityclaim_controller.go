@@ -20,6 +20,8 @@ import (
 	"context"
 	"fmt"
 
+	corev1 "k8s.io/api/core/v1"
+	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,8 +37,8 @@ import (
 const (
 	conditionTypeReady = "Ready"
 
-	reasonPending               = "Pending"
 	reasonUnsupportedCapability = "UnsupportedCapability"
+	reasonProvisioningFailed    = "ProvisioningFailed"
 )
 
 // CapabilityClaimReconciler reconciles a CapabilityClaim object
@@ -50,6 +52,7 @@ type CapabilityClaimReconciler struct {
 // +kubebuilder:rbac:groups=platform.skip.io,resources=capabilityclaims,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=platform.skip.io,resources=capabilityclaims/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=platform.skip.io,resources=capabilityclaims/finalizers,verbs=update
+// +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
@@ -108,24 +111,73 @@ func (r *CapabilityClaimReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{}, nil
 	}
 
-	if err := provisioner.Provision(ctx, claim); err != nil {
+	result, err := provisioner.Provision(ctx, claim)
+	if err != nil {
+		log.Error(
+			err,
+			"Capability provisioning failed",
+			"capability", claim.Spec.Capability,
+		)
+
+		conditionChangend := meta.SetStatusCondition(
+			&claim.Status.Conditions,
+			metav1.Condition{
+				Type:               conditionTypeReady,
+				Status:             metav1.ConditionFalse,
+				Reason:             reasonProvisioningFailed,
+				Message:            "Capability Provisioning failed; see controller logs for details",
+				ObservedGeneration: claim.Generation,
+			},
+		)
+
+		if conditionChangend {
+			if statusErr := r.Status().Update(ctx, claim); statusErr != nil {
+				log.Error(
+					statusErr,
+					"Failed to update CapabilityClaim after provisioning error",
+				)
+
+				return ctrl.Result{}, statusErr
+			}
+		}
+
 		return ctrl.Result{}, err
 	}
 
-	changed := meta.SetStatusCondition(
+	var desiredBinding *platformv1alpha1.CapabilityBindingStatus
+
+	if result.Binding != nil {
+		desiredBinding = &platformv1alpha1.CapabilityBindingStatus{
+			Endpoint: result.Binding.Endpoint,
+			SecretRef: &corev1.LocalObjectReference{
+				Name: result.Binding.SecretName,
+			},
+		}
+	}
+
+	bindingChanged := !apiequality.Semantic.DeepEqual(
+		claim.Status.Binding,
+		desiredBinding,
+	)
+
+	conditionStatus := metav1.ConditionFalse
+	if result.Ready {
+		conditionStatus = metav1.ConditionTrue
+	}
+
+	conditionChanged := meta.SetStatusCondition(
 		&claim.Status.Conditions,
 		metav1.Condition{
 			Type:               conditionTypeReady,
-			Status:             metav1.ConditionFalse,
-			Reason:             reasonPending,
-			Message:            "Capability has not been provisioned yet",
+			Status:             conditionStatus,
+			Reason:             result.Reason,
+			Message:            result.Message,
 			ObservedGeneration: claim.Generation,
 		},
 	)
 
-	if changed {
+	if bindingChanged || conditionChanged {
 		if err := r.Status().Update(ctx, claim); err != nil {
-			log.Error(err, "Failed to update CapabilityClaim status")
 			return ctrl.Result{}, err
 		}
 	}
