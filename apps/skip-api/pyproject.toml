@@ -23,4 +23,4 @@ py-modules = ["main"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["templates*", "deploy*"]
+include = ["templates*", "deploy*", "user*"]
