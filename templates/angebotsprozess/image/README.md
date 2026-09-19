@@ -44,6 +44,11 @@ Im Kubernetes-Template werden Benutzername und Kennwort optional aus dem Secret
 
 ## Cluster
 
-`just build-angebotsprozess` baut `angebotsprozess:dev` und importiert es in
-den lokalen k3d-Cluster. `just setup` führt diesen Schritt automatisch vor der
-Registrierung der Templates aus.
+Das Image wird lokal gebaut und in den k3d-Cluster importiert; die RGD wird
+anschließend direkt angewendet:
+
+```sh
+docker build -t angebotsprozess:dev templates/angebotsprozess/image
+k3d image import angebotsprozess:dev -c skip-local
+kubectl apply -f templates/angebotsprozess/rgd.yaml
+```

@@ -32,10 +32,10 @@ später auf feste Tags umgestellt werden.
 Die Plattformdokumentation sieht den k3d-Cluster `skip-local` mit Traefik vor:
 
 ```powershell
-just create-local
+make init-local
 docker build -t jupyterhub:0.1.0 templates/jupyterhub/image
 k3d image import jupyterhub:0.1.0 -c skip-local
-just templates
+kubectl apply -f templates/jupyterhub/rgd.yaml
 ```
 
 Eine als `my-jupyterhub` deployte Instanz ist danach erreichbar unter:

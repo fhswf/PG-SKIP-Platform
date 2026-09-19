@@ -16,8 +16,9 @@ Die Bereitstellung von Entwicklungs- und Data-Science-Umgebungen auf Kubernetes 
 - **Benutzerfreundliches Web-Frontend**: Entwickler und Data Scientists können über eine moderne SvelteKit-Oberfläche per Klick vorkonfigurierte Tools starten.
 - **Dynamische Formulargenerierung**: Eingabefelder im Frontend werden vollautomatisch aus den OpenAPI-Schemas der Kubernetes-CRDs abgeleitet.
 - **Automatisiertes Provisioning**: Authentifizierungs-Token, Storage-Volumes und Secrets werden transparent vom Backend generiert und verwaltet.
-- **Integrierte Basis-Dienste**: Vorkonfigurierte Unterstützung für S3-Objektspeicher (MinIO) und KI/LLM-Gateways (LiteLLM).
-- **Entwicklerfreundliche Toolchain**: Ein einziges `just create-local` genügt, um einen vollständigen lokalen k3d-Cluster mit allen Diensten und Templates hochzufahren.
+- **Anbindung an Shared Services**: Anbindung an Shared Services (MinIO, LiteLLM) des Infrastruktur-Repositorys – die Plattform betreibt sie nicht selbst, sondern konsumiert sie (siehe [Repository-Grenze](architecture/repository-boundary.md)).
+- **Capability-Operator**: Templates fordern Plattform-Capabilities (z. B. LLM-Zugang) deklarativ an; ein Kopf-Operator provisioniert die daraus entstehenden `CapabilityClaim`s, aktuell LiteLLM-Keys.
+- **Entwicklerfreundliche Toolchain**: Ein einziges `make init-local` genügt, um einen vollständigen lokalen k3d-Cluster mit allen Komponenten und Templates hochzufahren.
 
 ---
 
@@ -26,18 +27,18 @@ Die Bereitstellung von Entwicklungs- und Data-Science-Umgebungen auf Kubernetes 
 Möchtest du die Plattform direkt lokal ausprobieren?
 
 ```bash
-# 1. Lokalen k3d-Cluster erstellen, KRO booten und Basiskomponenten deployen
-just create-local
+# 1. Lokalen k3d-Cluster erstellen, KRO booten, Images bauen und den Dev-Loop
+#    mit Live-Reload starten (= create-cluster + load-env + bootstrap + dev)
+make init-local
 
-# 2. Entwicklungsumgebung mit Live-Reload starten
-just dev-local
+# 2. Später wieder einsteigen, wenn der Cluster bereits existiert
+make dev
 ```
 
-Die Dienste sind anschließend erreichbar unter:
+Die Dienste sind anschließend über den k3d-Ingress (Traefik, Port 8080) erreichbar:
 
-- 🌐 **Web-Interface**: [http://localhost:5173](http://localhost:5173) (oder via Ingress [http://localhost:8080](http://localhost:8080))
-- ⚙️ **Platform API**: [http://localhost:8000](http://localhost:8000) (oder [http://localhost:8000/docs](http://localhost:8000/docs) für Swagger UI)
-- 🪣 **MinIO Console**: [http://localhost:9001](http://localhost:9001)
+- 🌐 **Web-Interface**: [http://localhost:8080](http://localhost:8080)
+- ⚙️ **Platform API**: [http://api.localhost:8080](http://api.localhost:8080) (oder [http://api.localhost:8080/docs](http://api.localhost:8080/docs) für Swagger UI)
 
 👉 Ausführliche Schritt-für-Schritt-Anleitung: [Schnellstart-Guide](getting-started/quickstart.md)
 
@@ -62,12 +63,13 @@ graph TD
     C --> C2[KRO & CRDs]
     D --> D1[Backend skip-api]
     D --> D2[Frontend skip-web]
-    D --> D3[Services: MinIO & LiteLLM]
+    D --> D3[Anbindung an Shared Services: MinIO & LiteLLM]
+    D --> D4[Capability-Operator]
     E --> E1[Katalog & Übersicht]
     E --> E2[Eigene Templates erstellen]
     F --> F1[Toolchain & Werkzeuge]
     G --> G1[Lokales Deployment]
-    H --> H1[Justfile Cheatsheet]
+    H --> H1[Make-Targets]
     H --> H2[REST API Referenz]
 ```
 
@@ -78,8 +80,9 @@ graph TD
 - **[KRO & CRD Modell](architecture/kro-and-crds.md)**: Wie der Kube Resource Orchestrator und `AppTemplate`-Ressourcen funktionieren.
 - **[Backend (`skip-api`)](components/backend.md)**: FastAPI-Backend, Kubernetes Client-Integration und Secret-Provisioning.
 - **[Frontend (`skip-web`)](components/frontend.md)**: SvelteKit Web-App, dynamische Formulargenerierung und Dashboard.
-- **[Begleitdienste](components/services.md)**: Integrierte Plattform-Dienste wie MinIO und LiteLLM.
-- **[Templates](app-templates/index.md)**: Vorhandene Templates (Jupyter, Marimo) und [Anleitung zur Template-Erstellung](app-templates/authoring.md).
-- **[Tools & Befehle](tools/index.md)**: Übersicht aller genutzten Werkzeuge sowie ein **[Befehls-Cheatsheet für kubectl, uv, just & kro](tools/commands-guide.md)**.
+- **[Capability-Operator](components/capability-operator.md)**: Capability-Operator: provisioniert CapabilityClaims, z. B. LiteLLM-Keys.
+- **[Shared Services](components/services.md)**: Anbindung an Shared Services (MinIO, LiteLLM) des Infrastruktur-Repositorys.
+- **[Templates](app-templates/index.md)**: Vorhandene Templates (Jupyter, Marimo, Open WebUI) und [Anleitung zur Template-Erstellung](app-templates/authoring.md).
+- **[Tools & Befehle](tools/index.md)**: Übersicht aller genutzten Werkzeuge sowie ein **[Befehls-Cheatsheet für kubectl, uv, make & kro](tools/commands-guide.md)**.
 - **[Lokales Deployment](deployment/local.md)**: Detaillierter Leitfaden für lokale Cluster und Test-Deployments.
-- **[Referenz](reference/justfile.md)**: Befehlsreferenz für das `justfile` und die [REST API](reference/api.md).
+- **[Referenz](reference/make.md)**: Befehlsreferenz für die Make-Targets des `Makefile` und die [REST API](reference/api.md).

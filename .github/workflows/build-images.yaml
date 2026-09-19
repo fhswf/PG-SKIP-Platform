@@ -31,6 +31,9 @@ jobs:
           - image: skip-web
             context: apps/skip-web
             dockerfile: apps/skip-web/Dockerfile
+          - image: capability-operator
+            context: .
+            dockerfile: apps/capability-operator/Dockerfile
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4

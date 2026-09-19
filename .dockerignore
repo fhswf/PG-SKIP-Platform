@@ -2,7 +2,7 @@
 .github
 docs/
 site/
-infra/
+deploy/
 apps/skip-web/
 templates/
 docker-compose.yml
