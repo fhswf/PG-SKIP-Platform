@@ -6,6 +6,7 @@ from kubernetes import config
 from auth.api import router as auth_router
 from deploy.api import router as deploy_router
 from templates.api import router as templates_router
+from user.api import router as user_router
 
 
 def _load_kubernetes_config() -> None:
@@ -33,6 +34,8 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(templates_router)
 app.include_router(deploy_router)
+app.include_router(user_router)
+
 
 
 @app.get("/healthz", tags=["Status"])
