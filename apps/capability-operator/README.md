@@ -15,7 +15,7 @@ apps/capability-operator/
 ├── capabilities/
 │   ├── __init__.py         Capability-Protocol, Claim, Binding, Fehlertypen
 │   └── litellm/            Provisioner fuer `llm-access` + LiteLLM-HTTP-Client
-├── examples/               Beispiel-Claims
+├── examples/               Beispiel-Claim und Open-WebUI-Beispiel
 └── tests/
 ```
 
@@ -56,6 +56,18 @@ kubectl apply -f apps/capability-operator/examples/llm-access-claim.yaml
 kubectl get claims -n capability-test
 kubectl get secret my-llm-credentials -n capability-test -o jsonpath='{.data.api-key}' | base64 -d
 ```
+
+### Anwendung an LiteLLM binden
+
+`examples/openwebui/` zeigt eine komplette Anbindung: Claim, Deployment und
+Service für Open WebUI, das den virtuellen Key aus dem Secret liest.
+
+```sh
+kubectl apply -k apps/capability-operator/examples/openwebui
+kubectl -n team-data port-forward svc/openwebui 3000:8080   # http://localhost:3000
+```
+
+Details in `apps/capability-operator/examples/openwebui/README.md`.
 
 ## Tests
 
