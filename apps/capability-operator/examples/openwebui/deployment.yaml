@@ -21,10 +21,12 @@ spec:
             - name: http
               containerPort: 8080
           env:
-            # Entspricht `.status.binding.endpoint` des Claims plus `/v1`
-            # (OpenAI-kompatible API von LiteLLM).
+            # Endpoint aus dem Secret des Claims (entspricht `.status.binding.endpoint`).
             - name: OPENAI_API_BASE_URL
-              value: http://litellm.litellm.svc.cluster.local:4000/v1
+              valueFrom:
+                secretKeyRef:
+                  name: openwebui-llm-credentials
+                  key: endpoint
             # Virtueller Key aus dem Secret, das der Operator fuer den Claim anlegt.
             # Bis der Claim Ready ist, bleibt der Pod in CreateContainerConfigError
             # und startet danach automatisch.

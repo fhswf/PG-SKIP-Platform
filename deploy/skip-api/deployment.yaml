@@ -37,6 +37,9 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: platform-env
           env:
             - name: ALLOWED_NAMESPACES
               value: team-data

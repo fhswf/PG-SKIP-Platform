@@ -9,6 +9,11 @@ CRDS_DIR   := $(DEPLOY_DIR)/crds
 K3D_CONFIG := $(LOCAL_DIR)/k3d-cluster.yaml
 ENV_FILE   := $(LOCAL_DIR)/.env
 
+LITELLM_CHART         := oci://ghcr.io/berriai/litellm-helm
+LITELLM_CHART_VERSION := 1.101.0
+LITELLM_VALUES        := $(LOCAL_DIR)/dependencies/litellm/values.yaml
+AUTHENTIK_DIR         := $(LOCAL_DIR)/dependencies/authentik
+
 PYTHON_APPS := apps/skip-api apps/capability-operator
 
 .DEFAULT_GOAL := help
@@ -17,8 +22,8 @@ PYTHON_APPS := apps/skip-api apps/capability-operator
 	lint test check render \
 	docs-start docs-stop docs-clean \
 	create-cluster start-local restart-local stop-local delete-local \
-	init-local reset-local dev nuke load-env bootstrap \
-	status
+	init-local reset-local dev nuke load-env bootstrap install-litellm \
+	install-authentik status
 
 help: ## Alle Targets auflisten
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -74,7 +79,7 @@ delete-local: ## Lokalen Cluster loeschen
 # Lokales Setup
 # ------------------------------------------
 
-init-local: create-cluster load-env bootstrap dev ## Cluster erstellen, bootstrappen und Dev-Loop starten
+init-local: create-cluster load-env bootstrap install-authentik install-litellm dev ## Cluster erstellen, bootstrappen, Authentik + LiteLLM installieren und Dev-Loop starten
 
 reset-local: delete-local init-local ## Cluster loeschen und komplett neu aufsetzen
 
@@ -97,6 +102,43 @@ bootstrap: ## KRO installieren, CRDs/RGDs und lokale Tenant-Fixtures anwenden
 	kubectl apply -f $(LOCAL_DIR)/bootstrap/
 	@echo "--- Bootstrap fertig ---"
 
+# Lokale Dev-Fixture (kein produktives Setup). Liest LITELLM_MASTER_KEY und
+# MISTRAL_API_KEY aus deploy/local/.env. Eigener Namespace, damit Ctrl-C in
+# skaffold dev (loescht platform-system) LiteLLM nicht mitreisst.
+install-litellm: load-env ## LiteLLM als lokale Dev-Fixture per Helm installieren (Namespace litellm)
+	@set -a; . $(ENV_FILE); set +a; \
+	if [ -z "$$MISTRAL_API_KEY" ]; then \
+		echo "!!! MISTRAL_API_KEY ist in $(ENV_FILE) leer - LiteLLM wird nicht installiert."; \
+		echo "    Key eintragen und 'make install-litellm' erneut ausfuehren."; \
+		exit 0; \
+	fi; \
+	kubectl create namespace litellm --dry-run=client -o yaml | kubectl apply -f - ; \
+	kubectl -n litellm create secret generic litellm-env \
+		--from-literal=PROXY_MASTER_KEY="$$LITELLM_MASTER_KEY" \
+		--from-literal=MISTRAL_API_KEY="$$MISTRAL_API_KEY" \
+		--dry-run=client -o yaml | kubectl apply -f - ; \
+	helm upgrade --install litellm $(LITELLM_CHART) --version $(LITELLM_CHART_VERSION) \
+		--namespace litellm -f $(LITELLM_VALUES) --wait --timeout 10m
+	@echo "--- LiteLLM erreichbar unter http://litellm.litellm.svc.cluster.local:4000 ---"
+
+# Lokale Dev-Fixture: Authentik als OIDC-Identity-Provider fuer skip-web/skip-api.
+# Liest AUTHENTIK_* und OIDC_CLIENT_* aus deploy/local/.env ins Secret authentik-env;
+# der Blueprint (deploy/local/dependencies/authentik/blueprint.yaml) legt Provider,
+# Gruppen, Testbenutzer und den API-Token beim ersten Start automatisch an.
+install-authentik: load-env ## Authentik als lokale Dev-Fixture installieren (Namespace authentik)
+	@set -a; . $(ENV_FILE); set +a; \
+	kubectl create namespace authentik --dry-run=client -o yaml | kubectl apply -f - ; \
+	kubectl -n authentik create secret generic authentik-env \
+		--from-literal=AUTHENTIK_SECRET_KEY="$$AUTHENTIK_SECRET_KEY" \
+		--from-literal=AUTHENTIK_POSTGRES_PASSWORD="$$AUTHENTIK_POSTGRES_PASSWORD" \
+		--from-literal=AUTHENTIK_API_TOKEN="$$AUTHENTIK_API_TOKEN" \
+		--from-literal=OIDC_CLIENT_ID="$$OIDC_CLIENT_ID" \
+		--from-literal=OIDC_CLIENT_SECRET="$$OIDC_CLIENT_SECRET" \
+		--dry-run=client -o yaml | kubectl apply -f -
+	kubectl apply -k $(AUTHENTIK_DIR)
+	kubectl -n authentik rollout status deploy/authentik-server --timeout=10m
+	@echo "--- Authentik erreichbar unter http://auth.localhost:8080 (akadmin / AdminPw, max.mustermann / Start123!) ---"
+
 # ------------------------------------------
 # Util
 # ------------------------------------------
@@ -104,4 +146,6 @@ bootstrap: ## KRO installieren, CRDs/RGDs und lokale Tenant-Fixtures anwenden
 status: ## KRO-Pods, ResourceGraphDefinitions und CapabilityClaims anzeigen
 	@echo "--- KRO Pods:"; kubectl get pods -n kro
 	@echo "--- Resource Graph Definitions:"; kubectl get resourcegraphdefinitions
+	@echo "--- Authentik Pods:"; kubectl get pods -n authentik 2>/dev/null || echo "  (nicht installiert)"
+	@echo "--- LiteLLM Pods:"; kubectl get pods -n litellm 2>/dev/null || echo "  (nicht installiert)"
 	@echo "--- CapabilityClaims:"; kubectl get claims -A

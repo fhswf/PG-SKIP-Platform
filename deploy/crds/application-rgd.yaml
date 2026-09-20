@@ -1,3 +1,16 @@
+# Generische Application-RGD: eine Instanz pro Komponente eines AppTemplates.
+#
+# Das Backend (apps/skip-api/deploy/render.py) rendert jede Komponente eines
+# Templates in eine Application-Instanz `<app>-<komponente>`; Listen wie env,
+# ports oder volumes kommen bereits in Kubernetes-Form und werden 1:1
+# durchgereicht (KRO kann in CEL keine neuen Objekte bauen, Listen mit
+# eigenem Typ aber unveraendert uebernehmen). PVC und Service sind optional
+# (includeWhen).
+#
+# Leere Listen werden per `size(x) > 0 ? x : null` weggelassen: Kubernetes
+# verwirft leere Listen, KRO saehe sonst bei jedem Abgleich ein Delta und
+# bliebe dauerhaft in "resource update in progress" (nachfolgende Ressourcen
+# wie der Service wuerden nie angelegt).
 apiVersion: kro.run/v1alpha1
 kind: ResourceGraphDefinition
 metadata:
@@ -8,27 +21,65 @@ spec:
     apiVersion: v1alpha1
     kind: Application
 
+    types:
+      EnvVar:
+        name: string | required=true
+        value: string
+        valueFrom:
+          secretKeyRef:
+            name: string
+            key: string
+      ContainerPort:
+        name: string | required=true
+        containerPort: integer | required=true
+        protocol: string | default="TCP"
+      ServicePort:
+        name: string | required=true
+        port: integer | required=true
+        targetPort: string | required=true
+      VolumeMount:
+        name: string | required=true
+        mountPath: string | required=true
+      Volume:
+        name: string | required=true
+        persistentVolumeClaim:
+          claimName: string | required=true
+
     spec:
-      image: string
-      port: integer | default=8080
+      # Gruppierung: Name der App (alle Komponenten) und der Komponente
+      app: string | default=""
+      component: string | default=""
+
+      image: string | required=true
+      command: "[]string | default=[]"
+      args: "[]string | default=[]"
+      ports: "[]ContainerPort | default=[]"
+      # Leer = kein Service
+      servicePorts: "[]ServicePort | default=[]"
+      env: "[]EnvVar | default=[]"
 
       resources:
         requests:
           cpu: string | default="100m"
           memory: string | default="64Mi"
-
         limits:
           cpu: string | default="500m"
           memory: string | default="256Mi"
 
+      # enabled=true legt ein PVC `<instanz>` an; volumes/volumeMounts
+      # referenzieren es per claimName (vom Backend gesetzt).
       storage:
+        enabled: boolean | default=false
         size: string | default="1Gi"
-        mountPath: string | default="/data"
+      volumes: "[]Volume | default=[]"
+      volumeMounts: "[]VolumeMount | default=[]"
 
+    # Optionale Zugriffe (`?` + orValue): availableReplicas fehlt, solange kein Pod
+    # Ready war. Ohne Absicherung kann KRO weder Status berechnen noch loeschen.
     status:
-      readyReplicas: ${deployment.status.availableReplicas}
+      availableReplicas: ${deployment.status.?availableReplicas.orValue(0)}
+      readyReplicas: ${deployment.status.?readyReplicas.orValue(0)}
       desiredReplicas: ${deployment.spec.replicas}
-      serviceName: ${service.metadata.name}
 
   resources:
 
@@ -36,114 +87,100 @@ spec:
       template:
         apiVersion: v1
         kind: ServiceAccount
-
         metadata:
           name: ${schema.metadata.name}
-
           labels:
             app.kubernetes.io/name: ${schema.metadata.name}
             app.kubernetes.io/instance: ${schema.metadata.name}
+            app.kubernetes.io/part-of: ${schema.spec.app}
+            app.kubernetes.io/component: ${schema.spec.component}
             app.kubernetes.io/managed-by: kro
 
-
     - id: storage
+      includeWhen:
+        - ${schema.spec.storage.enabled}
       template:
         apiVersion: v1
         kind: PersistentVolumeClaim
-
         metadata:
           name: ${schema.metadata.name}
-
           labels:
             app.kubernetes.io/name: ${schema.metadata.name}
             app.kubernetes.io/instance: ${schema.metadata.name}
+            app.kubernetes.io/part-of: ${schema.spec.app}
+            app.kubernetes.io/component: ${schema.spec.component}
             app.kubernetes.io/managed-by: kro
-
         spec:
           accessModes:
             - ReadWriteOnce
-
           resources:
             requests:
               storage: ${schema.spec.storage.size}
 
+    - id: service
+      includeWhen:
+        - ${size(schema.spec.servicePorts) > 0}
+      template:
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: ${schema.metadata.name}
+          labels:
+            app.kubernetes.io/name: ${schema.metadata.name}
+            app.kubernetes.io/instance: ${schema.metadata.name}
+            app.kubernetes.io/part-of: ${schema.spec.app}
+            app.kubernetes.io/component: ${schema.spec.component}
+            app.kubernetes.io/managed-by: kro
+        spec:
+          selector:
+            app.kubernetes.io/instance: ${schema.metadata.name}
+          ports: ${schema.spec.servicePorts}
 
+    # Das Deployment steht nach dem Service, damit KRO den Service sofort anlegt
+    # und nicht erst, wenn readyWhen des Deployments erfuellt ist (Komponenten
+    # brauchen die DNS-Namen der anderen schon beim Start).
     - id: deployment
       template:
         apiVersion: apps/v1
         kind: Deployment
-
         metadata:
           name: ${schema.metadata.name}
-
           labels:
             app.kubernetes.io/name: ${schema.metadata.name}
             app.kubernetes.io/instance: ${schema.metadata.name}
+            app.kubernetes.io/part-of: ${schema.spec.app}
+            app.kubernetes.io/component: ${schema.spec.component}
             app.kubernetes.io/managed-by: kro
-
         spec:
           replicas: 1
-
           selector:
             matchLabels:
               app.kubernetes.io/instance: ${schema.metadata.name}
-
           template:
             metadata:
               labels:
                 app.kubernetes.io/name: ${schema.metadata.name}
                 app.kubernetes.io/instance: ${schema.metadata.name}
+                app.kubernetes.io/part-of: ${schema.spec.app}
+                app.kubernetes.io/component: ${schema.spec.component}
                 app.kubernetes.io/managed-by: kro
-
             spec:
               serviceAccountName: ${serviceAccount.metadata.name}
-
               containers:
                 - name: app
                   image: ${schema.spec.image}
-
-                  ports:
-                    - containerPort: ${schema.spec.port}
-
+                  command: '${size(schema.spec.command) > 0 ? schema.spec.command : null}'
+                  args: '${size(schema.spec.args) > 0 ? schema.spec.args : null}'
+                  ports: '${size(schema.spec.ports) > 0 ? schema.spec.ports : null}'
+                  env: '${size(schema.spec.env) > 0 ? schema.spec.env : null}'
                   resources:
                     requests:
                       cpu: ${schema.spec.resources.requests.cpu}
                       memory: ${schema.spec.resources.requests.memory}
-
                     limits:
                       cpu: ${schema.spec.resources.limits.cpu}
                       memory: ${schema.spec.resources.limits.memory}
-
-                  volumeMounts:
-                    - name: data
-                      mountPath: ${schema.spec.storage.mountPath}
-
-              volumes:
-                - name: data
-                  persistentVolumeClaim:
-                    claimName: ${storage.metadata.name}
-
+                  volumeMounts: '${size(schema.spec.volumeMounts) > 0 ? schema.spec.volumeMounts : null}'
+              volumes: '${size(schema.spec.volumes) > 0 ? schema.spec.volumes : null}'
       readyWhen:
-        - ${deployment.status.availableReplicas == deployment.spec.replicas}
-
-
-    - id: service
-      template:
-        apiVersion: v1
-        kind: Service
-
-        metadata:
-          name: ${schema.metadata.name}
-
-          labels:
-            app.kubernetes.io/name: ${schema.metadata.name}
-            app.kubernetes.io/instance: ${schema.metadata.name}
-            app.kubernetes.io/managed-by: kro
-
-        spec:
-          selector:
-            app.kubernetes.io/instance: ${schema.metadata.name}
-
-          ports:
-            - port: ${schema.spec.port}
-              targetPort: ${schema.spec.port}
+        - ${deployment.status.?availableReplicas.orValue(0) == deployment.spec.replicas}

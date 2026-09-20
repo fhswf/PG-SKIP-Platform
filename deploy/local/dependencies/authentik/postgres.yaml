@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: authentik-postgres
+  labels:
+    app.kubernetes.io/name: authentik-postgres
+    app.kubernetes.io/part-of: skip-platform
+spec:
+  serviceName: authentik-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: authentik-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:16-alpine
+          env:
+            - name: POSTGRES_DB
+              value: authentik
+            - name: POSTGRES_USER
+              value: authentik
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-env
+                  key: AUTHENTIK_POSTGRES_PASSWORD
+          ports:
+            - name: postgres
+              containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-postgres
+  labels:
+    app.kubernetes.io/name: authentik-postgres
+    app.kubernetes.io/part-of: skip-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: authentik-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
