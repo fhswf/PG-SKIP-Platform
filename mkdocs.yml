@@ -72,6 +72,7 @@ nav:
   - Komponenten:
       - Backend (skip-api): components/backend.md
       - Frontend (skip-web): components/frontend.md
+      - Identity & SSO (Authentik): components/authentik.md
       - Capability-Operator: components/capability-operator.md
       - Shared Services (MinIO & LiteLLM): components/services.md
   - Templates:
@@ -82,6 +83,7 @@ nav:
       - Entwickler-Befehle (Cheatsheet): tools/commands-guide.md
   - Deployment & Betrieb:
       - Lokales Deployment & Workflows: deployment/local.md
+      - Ingress & Netzwerk-Routing: deployment/ingress.md
   - Referenz:
       - Make-Targets: reference/make.md
       - REST-API Referenz: reference/api.md
