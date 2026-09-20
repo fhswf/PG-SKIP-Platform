@@ -151,11 +151,11 @@ uv run --group docs mkdocs serve -a 127.0.0.1:8001
 
 ## 4. 🧮 `kro` – Kube Resource Orchestrator
 
-[KRO](https://kro.run/) orchestriert Multi-Ressourcen-Graphen. In SKIP werden damit Templates wie Jupyter Notebooks in echte Kubernetes-Ressourcen übersetzt. Die generische `Application`-RGD liegt in `deploy/crds/application-rgd.yaml` (installiert per `make bootstrap`); Templates mit besonderen Anforderungen bringen eine eigene `rgd.yaml` mit (z.B. `templates/openwebui/rgd.yaml`).
+[KRO](https://kro.run/) orchestriert Multi-Ressourcen-Graphen. In SKIP werden damit Templates wie Jupyter Notebooks in echte Kubernetes-Ressourcen übersetzt. Die generische `Application`-RGD liegt in `deploy/crds/application-rgd.yaml` (installiert per `make bootstrap`); das Backend übersetzt jedes AppTemplate in eine Instanz davon.
 
 ```mermaid
 graph TD
-    RGD["ResourceGraphDefinition<br/>(deploy/crds/application-rgd.yaml oder templates/&lt;name&gt;/rgd.yaml)"] -->|kro controller| CRD["CustomResourceDefinition<br/>(z.B. applications.kro.run)"]
+    RGD["ResourceGraphDefinition<br/>(deploy/crds/application-rgd.yaml)"] -->|kro controller| CRD["CustomResourceDefinition<br/>(applications.kro.run)"]
     CRD -->|skip-api erzeugt| CR["Custom Resource Instanz<br/>(my-notebook)"]
     CR -->|kro reconciler| K8sObjects["ServiceAccount + PVC + Deployment + Service"]
 ```
@@ -170,7 +170,6 @@ kubectl get rgd
 
 # Details einer RGD inspizieren (Schema, Resources, Status)
 kubectl describe rgd application
-kubectl describe rgd open-webui
 ```
 
 ### 🧪 KRO-Instanzen (Deployments) prüfen
@@ -178,26 +177,26 @@ kubectl describe rgd open-webui
 Wenn ein Benutzer ein Notebook (z.B. `my-notebook`) über die Web-UI gestartet hat:
 
 ```bash
-# Alle Instanzen des KRO-Kinds 'Application' im Namespace anzeigen
+# Alle Instanzen des KRO-Kinds 'Application' im Namespace anzeigen (eine je Komponente)
 kubectl get applications.kro.run -n team-data
 
 # Detaillierten KRO-Zustand und Statusbedingungen abfragen
-kubectl describe applications.kro.run my-notebook -n team-data
+kubectl describe applications.kro.run my-notebook-jupyter -n team-data
 
-# Vom KRO Controller automatisch erzeugte Unter-Ressourcen ansehen
-kubectl get pvc,deployment,pods -n team-data -l app.kubernetes.io/name=my-notebook
+# Alle Ressourcen einer App (alle Komponenten) ansehen
+kubectl get all,pvc -n team-data -l app.kubernetes.io/part-of=my-notebook
 ```
 
-### 🛠️ Template-RGDs manuell anwenden & Katalog neu laden
+### 🛠️ Katalog neu laden & Capabilities prüfen
 
-Die `rgd.yaml`-Dateien aus `templates/` werden derzeit nicht automatisch angewendet (offener Punkt); der Katalog selbst wird aus den `template.yaml`-Dateien im gemounteten `templates/`-Verzeichnis gelesen:
+Der Katalog wird aus den `template.yaml`-Dateien im gemounteten `templates/`-Verzeichnis gelesen; nach Änderungen an der Application-RGD genügt `make bootstrap`:
 
 ```bash
-# 1. RGD eines Templates anwenden
-kubectl apply -f templates/openwebui/rgd.yaml
+# CapabilityClaims der Apps und ihren Status anzeigen
+kubectl get claims -A
 
-# 2. Warten bis KRO die CRD etabliert hat
-kubectl wait --for=condition=Ready resourcegraphdefinition/open-webui --timeout=60s
+# Application-RGD nach Aenderungen neu anwenden
+kubectl apply -f deploy/crds/application-rgd.yaml
 
 # 3. Katalog des Backends neu einlesen und anzeigen
 curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload
@@ -247,8 +246,7 @@ make dev
 make status
 kubectl get pods -n platform-system
 
-# 3. Neues Template hinzugefügt? RGD anwenden und Katalog neu einlesen
-kubectl apply -f templates/<name>/rgd.yaml
+# 3. Neues Template hinzugefügt? Katalog neu einlesen
 curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload
 
 # 4. Vor dem Commit: Lint + Tests

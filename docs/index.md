@@ -80,6 +80,7 @@ graph TD
 - **[KRO & CRD Modell](architecture/kro-and-crds.md)**: Wie der Kube Resource Orchestrator und `AppTemplate`-Ressourcen funktionieren.
 - **[Backend (`skip-api`)](components/backend.md)**: FastAPI-Backend, Kubernetes Client-Integration und Secret-Provisioning.
 - **[Frontend (`skip-web`)](components/frontend.md)**: SvelteKit Web-App, dynamische Formulargenerierung und Dashboard.
+- **[Identity & SSO (Authentik)](components/authentik.md)**: OIDC-Login, JWT-Validierung, persönliche Namespaces und App-Sharing über Authentik-Gruppen.
 - **[Capability-Operator](components/capability-operator.md)**: Capability-Operator: provisioniert CapabilityClaims, z. B. LiteLLM-Keys.
 - **[Shared Services](components/services.md)**: Anbindung an Shared Services (MinIO, LiteLLM) des Infrastruktur-Repositorys.
 - **[Templates](app-templates/index.md)**: Vorhandene Templates (Jupyter, Marimo, Open WebUI) und [Anleitung zur Template-Erstellung](app-templates/authoring.md).

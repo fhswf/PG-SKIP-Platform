@@ -9,13 +9,21 @@ Das Backend `skip-api` stellt eine REST-API bereit, über die alle Operationen d
 
 ## 🔑 Authentifizierung & Header
 
-In der lokalen Entwicklungsumgebung erwartet das Backend den Header `X-User`:
+Das Backend erwartet ein von [Authentik](../components/authentik.md) ausgestelltes JWT als Bearer-Token; die Web-UI setzt es automatisch aus der Session:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+Lokal (`SKIP_ENV=local`) akzeptiert das Backend ohne Token alternativ den Header `X-User`. Der Benutzer erhält dann die Gruppen `team-data` und `skip-admins`, was `curl`-Aufrufe ohne Login erlaubt:
 
 ```http
 X-User: <username>
 ```
 
-Beispiel: `X-User: demo-user`
+Beispiel: `X-User: demo-user`. Ohne beides antwortet die API mit `401`.
+
+Zusätzlich zu den unten beschriebenen Endpunkten gibt es `GET /api/me` (Profil, Gruppen, erlaubte Namespaces), `GET /api/namespaces`, `GET /api/users?query=` (Benutzersuche in Authentik) sowie `GET`/`POST`/`DELETE /api/apps/{template}/{ns}/{name}/members[/{username}]` für das App-Sharing; Details in der [Backend-Dokumentation](../components/backend.md).
 
 ---
 
@@ -69,39 +77,41 @@ Gibt alle im Cluster registrierten `AppTemplates` zurück.
 
 ---
 
-### 3. Formular-Schema für ein Template abrufen
-Liefert das bereinigte OpenAPI-Schema der zugehörigen KRO-CRD und UI-Hints (`formHints`).
+### 3. Template-Details und Formular-Schema abrufen
+`GET /api/templates/{name}` liefert das vollständige Template für das Frontend: Metadaten, `descriptionMarkdown`, `parameters` (mit `displayName`, `values`, `default`, …), `capabilities`, `components` sowie die JSON-Schema-Sicht `configurationSchema` und `formHints`. Das Frontend rendert das Formular aus `parameters`.
+
+`GET /api/templates/{name}/schema` liefert nur die JSON-Schema-Sicht (aus `spec.parameters` generiert):
 
 - **Methode**: `GET`
 - **Pfad**: `/api/templates/{name}/schema`
-- **Header**: `X-User: <username>`
-- **Beispiel**: `GET /api/templates/jupyternotebook/schema`
+- **Beispiel**: `GET /api/templates/jupyter-notebook/schema`
 - **Antwort**: `200 OK`
   ```json
   {
     "schema": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "variant": {
+          "title": "Variante",
           "type": "string",
-          "default": "minimal",
-          "enum": ["minimal", "scipy", "datascience"]
+          "enum": ["minimal", "scipy", "datascience"],
+          "x-enumLabels": {"minimal": "Minimal", "scipy": "SciPy", "datascience": "Data Science"},
+          "default": "minimal"
         },
         "storageSize": {
+          "title": "Speicher",
           "type": "string",
-          "default": "1Gi"
-        }
-      },
-      "required": []
+          "pattern": "^[0-9]+(Mi|Gi)$",
+          "default": "5Gi"
+        },
+        "llmAccess": {"title": "LLM-Zugang", "type": "boolean", "default": false}
+      }
     },
     "formHints": {
-      "order": ["variant", "storageSize"],
-      "labels": {
-        "variant": "Umgebung",
-        "storageSize": "Speicher"
-      },
-      "advanced": ["storageSize"],
-      "hidden": ["tokenSecretRef"]
+      "order": ["variant", "size", "storageSize", "llmAccess"],
+      "labels": {"variant": "Variante", "size": "Größe", "storageSize": "Speicher", "llmAccess": "LLM-Zugang"},
+      "advanced": []
     }
   }
   ```

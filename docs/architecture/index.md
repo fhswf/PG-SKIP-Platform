@@ -11,13 +11,14 @@ zusammen mit [KRO](https://kro.run).
 ![Cluster-Übersicht](diagrams/cluster.png)
 
 Alles läuft in einem k3d-Cluster (`skip-local`). Traefik routet per
-Host-Regel: `localhost` auf das Frontend, `api.localhost` auf das Backend
-(beides über den k3d-Loadbalancer auf Port 8080/8443).
+Host-Regel: `localhost` auf das Frontend, `api.localhost` auf das Backend,
+`auth.localhost` auf Authentik (alles über den k3d-Loadbalancer auf Port 8080/8443).
 
 | Komponente | Namespace | Aufgabe |
 | --- | --- | --- |
 | **skip-web** (SvelteKit) | `platform-system` | Katalog, Deploy-Formular, App-Übersicht |
 | **skip-api** (FastAPI) | `platform-system` | Einzige Komponente mit Kubernetes-Rechten; liest Katalog/Capabilities, erstellt Instanzen |
+| **Authentik** | `authentik` | Identity Provider (OIDC); stellt die Tokens aus, die `skip-api` prüft, und hält die App-Gruppen fürs Sharing |
 | **LiteLLM** | `platform-system` | OpenAI-kompatibles LLM-Gateway, als `llm`-Capability angeboten |
 | **MinIO** | `platform-system` | Objektspeicher |
 | **KRO-Controller** | `kro` | Reconciled Instanz-CRs zu Deployment/Service/PVC laut ResourceGraphDefinition |

@@ -214,8 +214,9 @@ dynamisch in Ansible zusammengesetzt werden.
 Die Umstellung sollte schrittweise erfolgen:
 
 1. ~~Shared Services aus dem Deployment-Basisverzeichnis entfernen.~~ Erledigt.
-2. Lokal benötigte Abhängigkeiten explizit in das lokale Overlay aufnehmen
-   (offen: ein leichtgewichtiges LiteLLM unter `deploy/local/dependencies/`).
+2. ~~Lokal benötigte Abhängigkeiten explizit aufnehmen.~~ Erledigt: LiteLLM
+   als Dev-Fixture unter `deploy/local/dependencies/litellm/`
+   (`make install-litellm`).
 3. ~~Produktions- und Staging-Overlays in das Infrastruktur-Repository
    verschieben.~~ Aus diesem Repository entfernt.
 4. `skip-api`, `skip-web`, `capability-operator`, anwendungseigene CRDs und

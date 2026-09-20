@@ -1,5 +1,8 @@
 # Shared Services: MinIO & LiteLLM
 
+!!! info "Authentik"
+    Der Identity Provider Authentik ist ebenfalls ein Shared Service mit lokaler Dev-Fixture (`make install-authentik`); er hat eine eigene Seite: [Identity & SSO (Authentik)](authentik.md).
+
 Neben der Control Plane (`skip-api`), der Benutzeroberfläche (`skip-web`) und dem `capability-operator` nutzt die SKIP-Plattform zentrale Basisdienste, die **nicht Teil dieses Repositorys** sind: einen S3-kompatiblen Objektspeicher (MinIO) und ein LLM-Gateway (LiteLLM). Sie werden als *Shared Services* vom Infrastruktur-Repository betrieben; diese Seite beschreibt, **wie die Plattform sie konsumiert**.
 
 !!! info "Zuständigkeit"
@@ -71,16 +74,26 @@ Die Werte liegen lokal in `deploy/local/.env` und werden von Kustomize (`deploy/
 
 **Ablauf beim Deploy einer App mit LLM-Zugang:**
 
-1. Das Template fordert die Capability an, z. B. in `templates/openwebui/template.yaml`:
+1. Das Template fordert die Capability an und bindet sie an Umgebungsvariablen, z. B. in `templates/openwebui/template.yaml`:
    ```yaml
    spec:
      capabilities:
-       - uses: llm
-         specField: llm
+       - name: llm
+         type: llm-access
+         class: standard
+         properties:
+           models: [mistral-small, mistral-large]
+     components:
+       - name: open-webui
+         bindings:
+           - capability: llm
+             env:
+               endpoint: OPENAI_API_BASE_URL
+               credential: OPENAI_API_KEY
    ```
-2. `skip-api` legt beim Deploy einen `CapabilityClaim` (`spec.type: llm-access`) im App-Namespace an.
-3. Der `capability-operator` erzeugt über `LITELLM_BASE_URL`/`LITELLM_MASTER_KEY` einen virtuellen LiteLLM-Key für genau diesen Claim, schreibt ihn als Secret in den App-Namespace und setzt `status.binding.endpoint` sowie die `Ready`-Condition.
-4. Die Anwendung erhält Gateway-URL und Secret-Referenz im angegebenen Instanz-Feld (`llm`). Welche Umgebungsvariablen daraus werden, legt die `rgd.yaml` des Templates fest – Open WebUI mappt `${schema.spec.llm.baseUrl}` auf `OPENAI_API_BASE_URL` und den Secret-Key auf `OPENAI_API_KEY`.
+2. `skip-api` legt beim Deploy den `CapabilityClaim` `<app>-llm` (`spec.type: llm-access`) im App-Namespace an, mit `ownerReference` auf die Application-Instanz.
+3. Der `capability-operator` erzeugt über `LITELLM_BASE_URL`/`LITELLM_MASTER_KEY` einen virtuellen LiteLLM-Key für genau diesen Claim, schreibt ihn zusammen mit dem Endpoint in das Secret `<app>-llm-credentials` (Schlüssel `api-key` und `endpoint`) und setzt `status.binding` sowie die `Ready`-Condition.
+4. Die Application-Instanz enthält die Bindings bereits als `env`-Einträge mit `secretKeyRef` auf dieses Secret; der Pod startet, sobald das Secret existiert. Welche Variablennamen die App bekommt, bestimmt allein das Template.
 
 ```bash
 # Claims und ihren Status anzeigen
@@ -111,14 +124,13 @@ print(response.choices[0].message.content)
 
 ---
 
-## 🧪 3. Lokale Entwicklung ohne Shared Services
+## 🧪 3. Lokale Entwicklung: LiteLLM als Dev-Fixture
 
-Im lokalen k3d-Cluster läuft **kein** LiteLLM und kein MinIO. Die `LITELLM_*`-Werte in `deploy/local/.env` (aus `.env.example`) sind Dummy-Werte; `CapabilityClaim`s bleiben dann bei `Ready=False` mit Reason `ProvisioningFailed`, bis ein erreichbares Gateway konfiguriert ist. Das ist lokal erwartet und kein Fehler des Operators.
+Für den lokalen Cluster gibt es eine leichtgewichtige LiteLLM-Instanz als Entwicklungs-Fixture (laut [Repository-Grenze](../architecture/repository-boundary.md) erlaubt, nicht mit dem produktiven Setup zu verwechseln). MinIO wird lokal weiterhin nicht bereitgestellt.
 
-Um gegen ein echtes Gateway zu entwickeln:
+- **Installation**: `make install-litellm` (Teil von `make init-local`) installiert das offizielle Helm-Chart `oci://ghcr.io/berriai/litellm-helm` in den eigenen Namespace `litellm` – bewusst getrennt von `platform-system`, weil Skaffold diesen Namespace bei Ctrl-C löscht. Das Chart bringt ein Standalone-Postgres mit, das LiteLLM für virtuelle Keys braucht.
+- **Konfiguration**: `deploy/local/dependencies/litellm/values.yaml` definiert die Modelle `mistral-small` und `mistral-large` (Provider Mistral). Master-Key und Provider-Key kommen aus `deploy/local/.env` (`LITELLM_MASTER_KEY`, `MISTRAL_API_KEY`) und landen im Secret `litellm-env`. Ist `MISTRAL_API_KEY` leer, wird die Installation mit Hinweis übersprungen.
+- **Erreichbarkeit**: `http://litellm.litellm.svc.cluster.local:4000` – das ist der Default von `LITELLM_BASE_URL` in `.env.example`, den der `capability-operator` nutzt.
+- **Prüfen**: `kubectl get pods -n litellm`, danach `kubectl apply -f apps/capability-operator/examples/llm-access-claim.yaml` und `kubectl get claims -A` – der Claim sollte `Ready=True` zeigen und ein Secret `my-llm-credentials` mit dem virtuellen Key anlegen.
 
-1. `LITELLM_BASE_URL`, `LITELLM_MASTER_KEY` (und ggf. `LITELLM_PUBLIC_BASE_URL`) in `deploy/local/.env` auf eine erreichbare LiteLLM-Instanz setzen.
-2. Skaffold mit Ctrl-C beenden und `make dev` neu starten – Kustomize generiert das Secret `platform-env` neu.
-3. Prüfen: `kubectl get claims -A` sollte `Ready=True` zeigen; die Ursache bei Fehlern liefert `kubectl logs -n platform-system deploy/capability-operator`.
-
-Leichtgewichtige lokale Instanzen als Entwicklungs-Fixtures (etwa unter `deploy/local/dependencies/`) sind laut [Repository-Grenze](../architecture/repository-boundary.md) erlaubt, existieren aber derzeit nicht.
+Um stattdessen gegen ein anderes Gateway zu entwickeln, `LITELLM_BASE_URL` und `LITELLM_MASTER_KEY` in `deploy/local/.env` anpassen und `make dev` neu starten (Kustomize generiert `platform-env` neu).

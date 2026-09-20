@@ -2,9 +2,10 @@
 
 In der SKIP-Plattform ist ein **Template** eine wiederverwendbare, paketierte Blaupause für eine Kubernetes-Anwendung. Jedes Template ist ein Verzeichnis unter `templates/<name>/` und besteht aus:
 
-1. **`template.yaml`** (Pflicht): Das SKIP **AppTemplate** (`skip.io/v1alpha1`) – Katalog-Metadaten, Konfigurations-Schema für das Formular, Varianten, angeforderte Capabilities sowie Beschreibung und Logo. Nur diese Datei liest das Backend für den Katalog.
-2. **`rgd.yaml`** (optional): Eine eigene KRO **ResourceGraphDefinition**, wenn das Template mehr braucht als die generische `Application`-RGD aus `deploy/crds/application-rgd.yaml` (Image, Port, Ressourcen, Volume).
-3. **`README.md`, `logo.svg`, `image/`** (optional): Katalog-Beschreibung, Logo und ein eigenes Docker-Image.
+1. **`template.yaml`** (Pflicht): Das SKIP **AppTemplate** (`platform.skip.io/v1alpha1`) – Katalog-Metadaten, `parameters` für das Formular, angeforderte `capabilities` und die `components`, die laufen sollen. Nur diese Datei liest das Backend.
+2. **`README.md`, `logo.svg`, `image/`** (optional): Katalog-Beschreibung, Logo und ein eigenes Docker-Image.
+
+Das Backend übersetzt das Template beim Deploy in eine Instanz der generischen `Application`-RGD (`deploy/crds/application-rgd.yaml`) und in `CapabilityClaim`s; eine eigene RGD pro Template ist nicht nötig.
 
 Das Modell ist im [Template-Modell](../architecture/template-model.md) beschrieben.
 
@@ -22,10 +23,10 @@ Ein vollständiger Data-Science- und Analytics-Arbeitsplatz.
 - **Version**: `1.0.0`
 - **Parameter**:
   - `variant` (Enum): Auswahl des Docker-Images (`minimal`, `scipy`, `datascience` → `quay.io/jupyter/*-notebook`).
+  - `size` (Enum): `small` (1 CPU, 2 GiB), `medium` (2 CPU, 4 GiB), `large` (4 CPU, 8 GiB).
   - `storageSize` (String): Größe des persistenten Speicherplatzes unter `/home/jovyan/work` (Standard: `5Gi`).
-  - `cpu` (Enum): CPU-Limit (`500m` bis `4`, Standard: `1`).
-  - `memory` (Enum): Arbeitsspeicher (`1Gi` bis `8Gi`, Standard: `2Gi`).
-- **Erzeugte Kubernetes-Ressourcen** (über die generische `Application`-RGD): `ServiceAccount`, `PersistentVolumeClaim`, `Deployment` mit den gewählten Ressourcenlimits und `Service`.
+  - `llmAccess` (Boolean): Optionaler Zugang zum LLM-Gateway; setzt `OPENAI_BASE_URL` und `OPENAI_API_KEY` im Notebook (Standard: aus).
+- **Erzeugte Kubernetes-Ressourcen** (über die generische `Application`-RGD): `ServiceAccount`, `PersistentVolumeClaim`, `Deployment` mit den gewählten Ressourcenlimits und `Service`; mit `llmAccess` zusätzlich ein `CapabilityClaim`.
 
 ### 2. ⚡ Marimo Notebook (`templates/marimo/`, Name `marimo`)
 
@@ -34,23 +35,21 @@ Ein modernes, reaktives Python-Notebook für reproduzierbare Data Science und in
 - **Kategorien**: `development`, `data-science`
 - **Version**: `0.1.0`
 - **Parameter**:
+  - `size` (Enum): `small` (0.5 CPU, 1 GiB), `medium` (1 CPU, 2 GiB), `large` (2 CPU, 4 GiB).
   - `storageSize` (String): Größe des persistenten Speichers unter `/home/marimo/work` (Standard: `1Gi`).
-  - `cpu` (Enum): CPU-Limit (`250m` bis `2`, Standard: `500m`).
-  - `memory` (Enum): Arbeitsspeicher (`512Mi` bis `4Gi`, Standard: `1Gi`).
 - **Image**: Eigenes Image aus `templates/marimo/image/`.
 - **Besonderheit**: Reaktivität (Änderung einer Zelle aktualisiert abhängige Zellen sofort wie in einer Tabellenkalkulation).
 
 ### 3. 💬 Open WebUI (`templates/openwebui/`, Name `open-webui`)
 
-Eine Chat-Oberfläche für die Sprachmodelle der Plattform.
+Eine Chat-Oberfläche für die Sprachmodelle der Plattform mit eigener PostgreSQL-Datenbank – das Beispiel für ein **Template mit mehreren Komponenten**.
 
 - **Kategorie**: `ai`
 - **Parameter**:
-  - `storageSize` (String): Größe des persistenten Datenverzeichnisses (Standard: `2Gi`).
-- **Besonderheit**: Bringt eine eigene `rgd.yaml` mit (Kind `OpenWebUI`) und fordert die Capability `llm` an. Das Backend injiziert beim Deploy Gateway-URL und API-Key in das Instanz-Feld `llm`; der Zugang wird über einen `CapabilityClaim` provisioniert (siehe [Shared Services](../components/services.md)).
-
-!!! note "Weitere Verzeichnisse"
-    `templates/angebotsprozess/`, `templates/jupyterhub/` und `templates/serviceanfrage/` enthalten noch das ältere Format (`catalog.yaml` + `rgd.yaml`) ohne `template.yaml` und erscheinen deshalb derzeit nicht im Katalog.
+  - `storageSize` (String): Größe des persistenten Datenverzeichnisses der Web-UI (Standard: `2Gi`).
+  - `dbStorageSize` (String, erweitert): Größe des PostgreSQL-Volumes (Standard: `1Gi`).
+- **Komponenten**: `open-webui` (Web-UI, Service auf 8080) und `postgres` (Datenbank, Service auf 5432). Die UI erreicht die Datenbank über `${components.postgres.host}`; beide werden zu eigenen Application-Instanzen `<app>-open-webui` und `<app>-postgres`.
+- **Besonderheit**: Fordert die Capability `llm` (`llm-access`, Modelle `mistral-small`/`mistral-large`) verpflichtend an. Das Backend legt den `CapabilityClaim` `<app>-llm` an, der `capability-operator` provisioniert einen virtuellen Gateway-Key, und die Bindings setzen `OPENAI_API_BASE_URL` und `OPENAI_API_KEY` aus dem Claim-Secret (siehe [Shared Services](../components/services.md)).
 
 ---
 
@@ -61,16 +60,14 @@ Jedes Template liegt in einem eigenen Unterverzeichnis in `templates/<name>/`:
 ```
 templates/
 ├── jupyter/
-│   ├── template.yaml    # AppTemplate: Metadaten, Schema, Varianten, spec.application
+│   ├── template.yaml    # AppTemplate: Metadaten, parameters, capabilities, components
 │   ├── README.md        # Katalog-Beschreibung (Markdown)
 │   └── logo.svg         # Logo im Katalog
 ├── marimo/
 │   ├── template.yaml
-│   ├── rgd.yaml
 │   └── image/           # eigenes Docker-Image
 └── openwebui/
-    ├── template.yaml    # fordert Capability `llm` an, verweist auf rgd.yaml
-    ├── rgd.yaml         # eigene KRO ResourceGraphDefinition
+    ├── template.yaml    # fordert Capability `llm` an, bindet sie als OPENAI_* env
     └── README.md
 ```
 
@@ -88,14 +85,6 @@ curl -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates
 
 Ob ein Template korrekt geparst wird, prüft auch `make test` – die Backend-Tests laden die echten Templates aus `templates/`.
 
-Beim Deploy entscheidet der Inhalt der `template.yaml`, welche KRO-Instanz das Backend anlegt:
-
-- Templates mit `spec.application` (Jupyter, Marimo) werden zu einer Instanz der generischen `Application`-RGD, die `make bootstrap` aus `deploy/crds/` installiert.
-- Templates mit eigener `rgd.yaml` (Open WebUI) brauchen ihre RGD im Cluster. Diese Dateien werden derzeit **nicht automatisch angewendet** (offener Punkt); bis dahin gilt:
-
-```bash
-kubectl apply -f templates/<name>/rgd.yaml
-kubectl wait --for=condition=Ready resourcegraphdefinition/<name> --timeout=60s
-```
+Beim Deploy übersetzt das Backend (`apps/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die `make bootstrap` aus `deploy/crds/` installiert, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Details im [Template-Modell](../architecture/template-model.md).
 
 Wie ein eigenes Template entsteht, zeigt die [Anleitung zur Template-Erstellung](authoring.md).
