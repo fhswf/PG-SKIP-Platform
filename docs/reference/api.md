@@ -78,6 +78,8 @@ Gibt alle im Cluster registrierten `AppTemplates` zurück.
 ---
 
 ### 3. Template-Details und Formular-Schema abrufen
+Antworten von `POST`/`GET /api/apps` enthalten neben `phase`, `message` und `components[]` (Status je Komponente) die öffentliche URL der App (`url`, erste HTTP-Komponente) und je Komponente `components[].url`.
+
 `GET /api/templates/{name}` liefert das vollständige Template für das Frontend: Metadaten, `descriptionMarkdown`, `parameters` (mit `displayName`, `values`, `default`, …), `capabilities`, `components` sowie die JSON-Schema-Sicht `configurationSchema` und `formHints`. Das Frontend rendert das Formular aus `parameters`.
 
 `GET /api/templates/{name}/schema` liefert nur die JSON-Schema-Sicht (aus `spec.parameters` generiert):

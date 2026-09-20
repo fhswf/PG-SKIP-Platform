@@ -162,6 +162,7 @@ curl http://api.localhost:8080/healthz    # -> {"status":"ok"}
 | Backend API | http://api.localhost:8080 |
 | Swagger UI | http://api.localhost:8080/docs |
 | Authentik | http://auth.localhost:8080 (Login: `akadmin` / `AdminPw`) |
+| Deployte Apps | http://`<app>`.`<namespace>`.apps.localhost:8080 (Button „Öffnen“ in der UI) |
 
 Das Routing übernimmt Traefik (in k3d enthalten) über die Ingress-Regeln in
 `deploy/local/ingress.yaml`: Host `localhost` → `skip-web`,
@@ -180,6 +181,8 @@ Host `api.localhost` → `platform-backend`; `auth.localhost` → `authentik-ser
 | `LOG_LEVEL` | `debug` | Log-Level |
 | `API_URL` | `http://platform-backend` | Backend-URL aus Sicht des Frontend-Containers (Cluster-DNS) |
 | `ALLOWED_NAMESPACES` | `team-data` | Namespaces, in die das Backend deployen darf |
+| `APPS_DOMAIN`, `APPS_INGRESS_CLASS` | `apps.localhost`, `traefik` | Host-Suffix und Ingress-Klasse der App-URLs (`<app>.<namespace>.<domain>`) |
+| `APPS_SCHEME`, `APPS_PUBLIC_PORT` | `http`, `8080` | Nur für die angezeigte URL |
 | `LITELLM_BASE_URL` | `http://litellm.litellm.svc.cluster.local:4000` | Lokale LiteLLM-Fixture; nutzt der `capability-operator`, um virtuelle Keys anzulegen |
 | `LITELLM_MASTER_KEY` | `sk-local-dev` | Master-Key; wird beim `make install-litellm` auch an LiteLLM übergeben |
 | `LITELLM_API_KEY` | lokaler Dummy-Wert | Wird an das Frontend durchgereicht |

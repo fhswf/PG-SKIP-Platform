@@ -89,6 +89,7 @@ spec:
       storage: { enabled: boolean | default=false, size: string | default="1Gi" }
       volumes: "[]Volume | default=[]"
       volumeMounts: "[]VolumeMount | default=[]"
+      ingress: { enabled: boolean | default=false, host: string, className: string | default="traefik", portName: string | default="http" }
     status:
       availableReplicas: ${deployment.status.?availableReplicas.orValue(0)}
       readyReplicas: ${deployment.status.?readyReplicas.orValue(0)}
@@ -100,6 +101,8 @@ spec:
       includeWhen: [ "${schema.spec.storage.enabled}" ]
     - id: service                          # nur wenn servicePorts vorhanden
       includeWhen: [ "${size(schema.spec.servicePorts) > 0}" ]
+    - id: ingress                          # nur wenn ingress.enabled (HTTP-Komponenten)
+      includeWhen: [ "${schema.spec.ingress.enabled}" ]
     - id: deployment                       # Container mit image, command, args, ports, env, …
       readyWhen:
         - ${deployment.status.?availableReplicas.orValue(0) == deployment.spec.replicas}
@@ -149,6 +152,7 @@ spec:
   storage: { enabled: true, size: 2Gi }
   volumes: [ { name: data, persistentVolumeClaim: { claimName: my-webui-open-webui } } ]
   volumeMounts: [ { name: data, mountPath: /app/backend/data } ]
+  ingress: { enabled: true, host: my-webui.team-data.apps.localhost, className: traefik, portName: web }
 ```
 
 Die zweite Komponente `postgres` wird zur Instanz `my-webui-postgres` mit eigenem Service (`5432`) und PVC.

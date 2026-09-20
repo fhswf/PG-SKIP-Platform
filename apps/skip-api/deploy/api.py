@@ -17,6 +17,7 @@ from .errors import (
     DeploymentNotFoundError,
     InvalidDeploymentError,
 )
+from .render import get_apps_url_settings
 from .service import KubernetesDeployService
 
 EXPECTED_ERRORS = (
@@ -36,6 +37,7 @@ def get_deploy_service() -> KubernetesDeployService:
         configured_namespaces(),
         authentik=get_authentik_client(),
         entitlements=get_entitlement_provider(),
+        urls=get_apps_url_settings(),
     )
 
 

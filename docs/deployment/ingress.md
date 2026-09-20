@@ -19,6 +19,7 @@ graph TD
         LB -->|"Host: localhost"| Web["skip-web:5173<br/>(platform-system)"]
         LB -->|"Host: api.localhost"| API["platform-backend:80<br/>(platform-system)"]
         LB -->|"Host: auth.localhost"| Auth["authentik-server:9000<br/>(authentik)"]
+        LB -->|"Host: &lt;app&gt;.&lt;ns&gt;.apps.localhost"| Apps["App-Komponenten<br/>(Namespace des Benutzers)"]
     end
 ```
 
@@ -34,8 +35,31 @@ Browser und moderne Resolver lösen gemäß RFC 6761 alle `*.localhost`-Namen au
 | `http://localhost:8080` | `skip-web:http` (5173) | `platform-system` | `deploy/local/ingress.yaml` |
 | `http://api.localhost:8080` | `platform-backend:http` (80) | `platform-system` | `deploy/local/ingress.yaml` |
 | `http://auth.localhost:8080` | `authentik-server:http` (9000) | `authentik` | `deploy/local/dependencies/authentik/ingress.yaml` |
+| `http://<app>.<namespace>.apps.localhost:8080` | Service der Komponente | Namespace des Benutzers | Application-RGD (`deploy/crds/application-rgd.yaml`), pro Komponente |
 
 Ein Ingress muss im Namespace seines Ziel-Services liegen, deshalb bringt die Authentik-Dev-Fixture ihren eigenen Ingress mit.
+
+## 🚀 URLs der deployten Apps
+
+Jede App hat eine eindeutige Adresse. Für jede Komponente mit einem `expose` vom Typ `http` legt KRO aus der Application-RGD einen Ingress an; das Backend berechnet den Host und liefert die URL im API-Response (`url` der App und je Komponente) – die Deployments-Ansicht zeigt sie als **Öffnen**-Button.
+
+| Komponente | Host |
+| :--- | :--- |
+| erste HTTP-Komponente des Templates | `<app>.<namespace>.<APPS_DOMAIN>` |
+| weitere HTTP-Komponenten | `<app>-<komponente>.<namespace>.<APPS_DOMAIN>` |
+
+Beispiel: das Notebook `my-notebook` im Namespace `user-max-mustermann` ist unter `http://my-notebook.user-max-mustermann.apps.localhost:8080` erreichbar. Konfiguration in `deploy/local/.env` (Secret `platform-env`, gelesen vom Backend):
+
+| Variable | Lokal | Bedeutung |
+| :--- | :--- | :--- |
+| `APPS_DOMAIN` | `apps.localhost` | Domain-Suffix der App-Hosts; leer = keine Ingresses |
+| `APPS_INGRESS_CLASS` | `traefik` | `ingressClassName` der erzeugten Ingresses |
+| `APPS_SCHEME` / `APPS_PUBLIC_PORT` | `http` / `8080` | Nur für die angezeigte URL (Port leer = Standardport) |
+
+In einer produktiven Umgebung setzt das Infrastruktur-Repository eine echte Wildcard-Domain (`*.apps.example.org`) samt TLS; der Mechanismus bleibt derselbe.
+
+!!! warning "Apps sind nicht durch Authentik geschützt"
+    Der Ingress leitet direkt an die Komponente weiter. Ob die App selbst eine Anmeldung verlangt, bestimmt das Template (Jupyter: Parameter `accessToken`, Open WebUI: `WEBUI_AUTH=false`). Ein Forward-Auth über Authentik am Ingress ist ein sinnvoller nächster Schritt.
 
 ---
 
@@ -76,13 +100,15 @@ Ein Ingress muss im Namespace seines Ziel-Services liegen, deshalb bringt die Au
 
 ```bash
 kubectl get ingress -A
-# NAMESPACE         NAME               CLASS     HOSTS            ...
-# authentik         authentik          traefik   auth.localhost
-# platform-system   platform-backend   traefik   api.localhost
-# platform-system   skip-web           traefik   localhost
+# NAMESPACE         NAME                 CLASS     HOSTS                                 ...
+# authentik         authentik            traefik   auth.localhost
+# platform-system   platform-backend     traefik   api.localhost
+# platform-system   skip-web             traefik   localhost
+# team-data         my-notebook-jupyter  traefik   my-notebook.team-data.apps.localhost
 
 curl -I -H "Host: auth.localhost" http://localhost:8080/          # Authentik
 curl -H "Host: api.localhost" http://localhost:8080/healthz       # Backend
+curl -I -H "Host: my-notebook.team-data.apps.localhost" http://localhost:8080/   # App
 ```
 
 | Problem | Ursache | Lösung |

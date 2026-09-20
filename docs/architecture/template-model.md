@@ -125,7 +125,7 @@ spec:
 | `spec.parameters` | Nutzereingaben. Typen: `string` (mit `pattern`), `integer`/`number` (mit `minimum`/`maximum`), `boolean`, `enum` (mit `values`). `advanced: true` versteckt das Feld hinter „Erweiterte Einstellungen“. |
 | `spec.capabilities` | Angeforderte Plattformdienste; je Eintrag entsteht ein `CapabilityClaim` `<app>-<name>` mit `spec.type` und `spec.properties`. `when` macht die Capability optional. `class` ist für Berechtigungen gedacht (siehe unten). |
 | `spec.components` | Die Komponenten der App. Jede wird zu einer eigenen Application-Instanz `<app>-<komponente>` mit Deployment, ServiceAccount, optionalem Service (`expose`) und optionalem PVC (`storage`). Felder: `image`, `command`, `args`, `ports`, `expose`, `env`, `resources`, `storage`, `bindings`. Komponentennamen: Kleinbuchstaben, max. 16 Zeichen. |
-| `components[].expose` | Gibt Container-Ports (per Name) als Service-Ports frei. Ohne `expose` entsteht kein Service. |
+| `components[].expose` | Gibt Container-Ports (per Name) als Service-Ports frei. Ohne `expose` entsteht kein Service. `type: http` erzeugt zusätzlich einen Ingress: die erste HTTP-Komponente unter `<app>.<namespace>.<APPS_DOMAIN>`, weitere unter `<app>-<komponente>.…` (siehe [Ingress & Routing](../deployment/ingress.md)). `type: tcp` nur clusterintern. |
 | `components[].bindings` | Verbindet eine Capability mit Umgebungsvariablen: `endpoint` und `credential` werden per `secretKeyRef` aus dem Secret des Claims (`<app>-<capability>-credentials`, Schlüssel `endpoint` und `api-key`) gesetzt. |
 
 ### Referenzen
@@ -143,12 +143,12 @@ spec:
 `apps/skip-api/deploy/render.py` erzeugt aus Template und Parametern:
 
 1. **Validierte Werte**: Defaults anwenden, Typen umwandeln (Formulare senden Strings), Enum-Werte, Muster und Grenzen prüfen, unbekannte Parameter ablehnen.
-2. **Je Komponente ein Application-Spec**: `app`/`component` (Gruppierung), `image`, `command`, `args`, `ports`, `servicePorts` (aus `expose`), `env` (Komponenten-`env` plus Bindings), `resources`, `storage.enabled`/`size` und `volumes`/`volumeMounts` (PVC `<instanz>`).
+2. **Je Komponente ein Application-Spec**: `app`/`component` (Gruppierung), `image`, `command`, `args`, `ports`, `servicePorts` (aus `expose`), `env` (Komponenten-`env` plus Bindings), `resources`, `storage.enabled`/`size` und `volumes`/`volumeMounts` (PVC `<instanz>`), `ingress.enabled`/`host`/`className`/`portName` für HTTP-Komponenten.
 3. **CapabilityClaims**: für jede aktive Capability ein Claim `<app>-<capability>` – Claims gehören zur App, nicht zu einer Komponente.
 
 Der Deploy-Service prüft erst alle Instanzen per Dry-Run, legt sie dann an und danach die Claims mit `ownerReferences` auf **alle** Instanzen der App. Schlägt ein Schritt fehl, werden bereits angelegte Instanzen wieder entfernt. Alle Instanzen tragen die Labels `platform.skip.de/app`, `platform.skip.de/component`, `platform.skip.de/template` und `platform.skip.de/owner`; die API (`GET /api/apps`) gruppiert sie zu einer App mit `components[]` und aggregiertem Status (`Failed` > `Deploying` > `Running`). Löschen entfernt alle Instanzen; Claims, Secrets und der virtuelle Gateway-Key verschwinden per Garbage Collection, sobald die letzte Instanz weg ist.
 
-Die Application-RGD nimmt Listen (`env`, `ports`, `volumes`, …) im Kubernetes-Format entgegen und reicht sie unverändert durch; Service und PVC entstehen nur bei Bedarf (`includeWhen`), leere Listen werden weggelassen. Bis ein Claim-Secret existiert, bleibt der Pod in `CreateContainerConfigError` und startet danach von selbst; Komponenten, die auf andere warten (z. B. eine Datenbank), starten nach einem Restart von selbst, weil die Services sofort angelegt werden.
+Die Application-RGD nimmt Listen (`env`, `ports`, `volumes`, …) im Kubernetes-Format entgegen und reicht sie unverändert durch; Service, PVC und Ingress entstehen nur bei Bedarf (`includeWhen`), leere Listen werden weggelassen. Die API liefert die öffentliche URL der App (`url`, erste HTTP-Komponente) und je Komponente (`components[].url`). Bis ein Claim-Secret existiert, bleibt der Pod in `CreateContainerConfigError` und startet danach von selbst; Komponenten, die auf andere warten (z. B. eine Datenbank), starten nach einem Restart von selbst, weil die Services sofort angelegt werden.
 
 ## Berechtigungen (vorbereitet)
 

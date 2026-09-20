@@ -10,7 +10,7 @@ from auth.entitlements import (
     parse_memory,
 )
 from deploy.errors import InvalidDeploymentError
-from deploy.render import coerce_values, render_application
+from deploy.render import AppsUrlSettings, coerce_values, render_application
 from templates.model import AppTemplate
 
 
@@ -131,9 +131,17 @@ def test_render_multiple_components_with_cross_references() -> None:
             "storage": {"size": "2Gi", "mountPath": "/var/lib/postgresql/data"},
         },
     ])
-    rendered = render_application(template, "shop", {"replicasLabel": 50}, namespace="team-data")
+    rendered = render_application(
+        template, "shop", {"replicasLabel": 50}, namespace="team-data",
+        urls=AppsUrlSettings(domain="apps.example.org", scheme="https", port="", ingress_class="nginx"),
+    )
     web, db = rendered.components
     assert (web.instance, db.instance) == ("shop-web", "shop-db")
+    assert web.url == "https://shop.team-data.apps.example.org" and db.url is None
+    assert web.spec["ingress"] == {
+        "enabled": True, "host": "shop.team-data.apps.example.org",
+        "className": "nginx", "portName": "web",
+    }
     env = {item["name"]: item["value"] for item in web.spec["env"]}
     assert env["DB"] == "postgres://shop-db:5432/x"
     assert env["APP"] == "shop@team-data"
@@ -177,3 +185,17 @@ def test_quantities_and_entitlement_checks() -> None:
     provider = StaticEntitlementProvider(limited)
     assert provider.for_user(AuthenticatedUser(username="root", groups=["skip-admins"])).max_apps is None
     assert provider.for_user(AuthenticatedUser(username="max")).max_apps == 1
+
+
+def test_render_second_http_component_gets_prefixed_host() -> None:
+    template = _template(components=[
+        {"name": "web", "image": "w", "ports": [{"name": "http", "containerPort": 80}],
+         "expose": [{"name": "web", "port": "http"}]},
+        {"name": "admin", "image": "a", "ports": [{"name": "http", "containerPort": 81}],
+         "expose": [{"name": "ui", "port": "http"}]},
+    ])
+    rendered = render_application(template, "shop", {}, namespace="ns", urls=AppsUrlSettings())
+    assert [c.url for c in rendered.components] == [
+        "http://shop.ns.apps.localhost:8080",
+        "http://shop-admin.ns.apps.localhost:8080",
+    ]
