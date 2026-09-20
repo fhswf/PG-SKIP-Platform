@@ -1,20 +1,14 @@
-apiVersion: skip.io/v1alpha1
+apiVersion: platform.skip.io/v1alpha1
 kind: AppTemplate
 
 metadata:
   name: jupyter-notebook
 
 spec:
-  # ------------------------------------------------------------
-  # Katalog Metadaten
-  # ------------------------------------------------------------
-
   displayName: Jupyter Notebook
   summary: Managed Jupyter Notebook environment
-  version: "1.0.0"
-
-  author:
-    name: Skip
+  version: 1.0.0
+  author: Skip Platform
 
   categories:
     - development
@@ -25,6 +19,7 @@ spec:
     - python
     - jupyter
     - notebook
+    - ai
 
   description:
     format: markdown
@@ -33,96 +28,114 @@ spec:
   logo:
     file: logo.svg
 
+  # ------------------------------------------------------------
+  # Nutzerkonfiguration: daraus erzeugt das Frontend das Formular.
+  # Enum-Werte duerfen beliebige Zusatzfelder tragen (z. B. image, cpu),
+  # die Komponenten ueber ${parameters.<name>.<feld>} referenzieren.
+  # ------------------------------------------------------------
+  parameters:
+    - name: variant
+      displayName: Variante
+      description: Vorinstallierte Python-Umgebung des Notebooks
+      type: enum
+      default: minimal
+      values:
+        - name: minimal
+          displayName: Minimal
+          image: quay.io/jupyter/minimal-notebook
+        - name: scipy
+          displayName: SciPy
+          image: quay.io/jupyter/scipy-notebook
+        - name: datascience
+          displayName: Data Science
+          image: quay.io/jupyter/datascience-notebook
+
+    - name: size
+      displayName: Größe
+      description: Rechenressourcen des Notebooks
+      type: enum
+      default: small
+      values:
+        - name: small
+          displayName: Small (1 CPU, 2 GiB)
+          cpu: "1"
+          memory: 2Gi
+        - name: medium
+          displayName: Medium (2 CPU, 4 GiB)
+          cpu: "2"
+          memory: 4Gi
+        - name: large
+          displayName: Large (4 CPU, 8 GiB)
+          cpu: "4"
+          memory: 8Gi
+
+    - name: storageSize
+      displayName: Speicher
+      description: Größe des persistenten Workspace-Volumes
+      type: string
+      pattern: "^[0-9]+(Mi|Gi)$"
+      default: 5Gi
+
+    - name: accessToken
+      displayName: Zugangs-Token
+      description: Token für die Anmeldung am Notebook (leer = ohne Anmeldung)
+      type: string
+      default: skip
+      advanced: true
+
+    - name: llmAccess
+      displayName: LLM-Zugang
+      description: Zugang zum LLM-Gateway der Plattform als OPENAI_* Umgebungsvariablen bereitstellen
+      type: boolean
+      default: false
 
   # ------------------------------------------------------------
-  # Nutzerkonfiguration
+  # Angeforderte Plattform-Capabilities (werden als CapabilityClaim angelegt)
   # ------------------------------------------------------------
-
-  configuration:
-    schema:
-      type: object
-      additionalProperties: false
-
-      required:
-        - variant
-
+  capabilities:
+    - name: llm
+      type: llm-access
+      class: standard
+      when: ${parameters.llmAccess}
       properties:
-
-        variant:
-          type: string
-          title: Variante
-          description: Jupyter Notebook Variante
-          enum:
-            - minimal
-            - scipy
-            - datascience
-          default: minimal
-
-        storageSize:
-          type: string
-          title: Speicher
-          description: Größe des persistenten Workspace-Volumes
-          pattern: "^[0-9]+(Mi|Gi)$"
-          default: 5Gi
-
-        cpu:
-          type: string
-          title: CPU
-          description: CPU Limit für das Notebook
-          enum:
-            - "500m"
-            - "1"
-            - "2"
-            - "4"
-          default: "1"
-
-        memory:
-          type: string
-          title: Arbeitsspeicher
-          enum:
-            - 1Gi
-            - 2Gi
-            - 4Gi
-            - 8Gi
-          default: 2Gi
-
+        models:
+          - mistral-small
+          - mistral-large
 
   # ------------------------------------------------------------
-  # Varianten
+  # Komponenten: werden auf die generische Application-RGD abgebildet
   # ------------------------------------------------------------
+  components:
+    - name: jupyter
+      image: ${parameters.variant.image}
 
-  variants:
+      ports:
+        - name: http
+          containerPort: 8888
 
-    minimal:
-      image: quay.io/jupyter/minimal-notebook
+      expose:
+        - name: notebook
+          type: http
+          port: http
 
-    scipy:
-      image: quay.io/jupyter/scipy-notebook
+      env:
+        - name: JUPYTER_TOKEN
+          value: ${parameters.accessToken}
 
-    datascience:
-      image: quay.io/jupyter/datascience-notebook
+      resources:
+        requests:
+          cpu: ${parameters.size.cpu}
+          memory: ${parameters.size.memory}
+        limits:
+          cpu: ${parameters.size.cpu}
+          memory: ${parameters.size.memory}
 
+      storage:
+        size: ${parameters.storageSize}
+        mountPath: /home/jovyan/work
 
-  # ------------------------------------------------------------
-  # Anwendung
-  # ------------------------------------------------------------
-
-  application:
-
-    image:
-      variantRef: ${config.variant}
-
-    port: 8888
-
-    resources:
-      requests:
-        cpu: ${config.cpu}
-        memory: ${config.memory}
-
-      limits:
-        cpu: ${config.cpu}
-        memory: ${config.memory}
-
-    storage:
-      size: ${config.storageSize}
-      mountPath: /home/jovyan/work
+      bindings:
+        - capability: llm
+          env:
+            endpoint: OPENAI_BASE_URL
+            credential: OPENAI_API_KEY

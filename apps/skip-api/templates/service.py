@@ -5,7 +5,15 @@ from typing import Any
 import yaml
 from pydantic import ValidationError
 
-from .dtos import LoadedTemplate, TemplateAsset, TemplateDetails, TemplateSummary
+from .dtos import (
+    CapabilityDto,
+    LoadedTemplate,
+    ParameterDto,
+    ParameterValueDto,
+    TemplateAsset,
+    TemplateDetails,
+    TemplateSummary,
+)
 from .errors import (
     DuplicateTemplateError,
     InvalidTemplateError,
@@ -13,7 +21,7 @@ from .errors import (
     TemplateError,
     TemplateNotFoundError,
 )
-from .model import AppTemplate
+from .model import API_VERSION, KIND, AppTemplate, Parameter
 
 
 class AbstractTemplateService(ABC):
@@ -24,6 +32,11 @@ class AbstractTemplateService(ABC):
 
     @abstractmethod
     def get(self, name: str) -> TemplateDetails:
+        raise NotImplementedError
+
+    @abstractmethod
+    def get_template(self, name: str) -> AppTemplate:
+        """Das geparste AppTemplate (fuer das Rendering beim Deploy)."""
         raise NotImplementedError
 
     @abstractmethod
@@ -94,14 +107,51 @@ class FileSystemTemplateService(AbstractTemplateService):
             summary=template.spec.summary,
             version=template.spec.version,
             author=template.spec.author,
+            categories=template.spec.categories,
             tags=template.spec.tags,
             logo_url=self._logo_url(template),
             description_markdown=self._load_description(loaded),
-            categories=template.spec.categories,
-            configuration_schema=self._get_configuration_schema(template),
-            variants=template.spec.variants,
-            application=template.spec.application,
+            parameters=[
+                ParameterDto(
+                    name=item.name,
+                    display_name=item.displayName,
+                    description=item.description,
+                    type=item.type,
+                    default=item.default,
+                    required=item.required,
+                    values=[
+                        ParameterValueDto(
+                            name=value.name,
+                            display_name=value.displayName,
+                            description=value.description,
+                        )
+                        for value in item.values
+                    ],
+                    pattern=item.pattern,
+                    minimum=item.minimum,
+                    maximum=item.maximum,
+                    advanced=item.advanced,
+                )
+                for item in template.spec.parameters
+            ],
+            capabilities=[
+                CapabilityDto(
+                    name=item.name,
+                    type=item.type,
+                    class_=item.class_,
+                    optional=item.when is not None,
+                )
+                for item in template.spec.capabilities
+            ],
+            components=[
+                item.model_dump(exclude_none=True) for item in template.spec.components
+            ],
+            configuration_schema=parameters_to_json_schema(template.spec.parameters),
+            form_hints=parameters_to_form_hints(template.spec.parameters),
         )
+
+    def get_template(self, name: str) -> AppTemplate:
+        return self._get_loaded(name).template
 
     def exists(self, name: str) -> bool:
         return name in self._templates
@@ -212,13 +262,13 @@ class FileSystemTemplateService(AbstractTemplateService):
         template: AppTemplate,
         template_file: Path,
     ) -> None:
-        if template.apiVersion != "skip.io/v1alpha1":
+        if template.apiVersion != API_VERSION:
             raise InvalidTemplateError(
                 f"{template_file}: unsupported apiVersion "
-                f"'{template.apiVersion}'"
+                f"'{template.apiVersion}' (expected '{API_VERSION}')"
             )
 
-        if template.kind != "AppTemplate":
+        if template.kind != KIND:
             raise InvalidTemplateError(
                 f"{template_file}: expected kind 'AppTemplate', "
                 f"got '{template.kind}'"
@@ -261,6 +311,7 @@ class FileSystemTemplateService(AbstractTemplateService):
             summary=template.spec.summary,
             version=template.spec.version,
             author=template.spec.author,
+            categories=template.spec.categories,
             tags=template.spec.tags,
             logo_url=self._logo_url(template),
         )
@@ -276,23 +327,6 @@ class FileSystemTemplateService(AbstractTemplateService):
             f"{self.api_base_path}/"
             f"{template.metadata.name}/logo"
         )
-
-    @staticmethod
-    def _get_configuration_schema(
-        template: AppTemplate,
-    ) -> dict[str, Any]:
-        schema = template.spec.configuration.get("schema")
-
-        if schema is None:
-            return {}
-
-        if not isinstance(schema, dict):
-            raise InvalidTemplateError(
-                f"Template '{template.metadata.name}' has an invalid "
-                f"configuration.schema"
-            )
-
-        return schema
 
     def _load_description(
         self,
@@ -400,3 +434,50 @@ class FileSystemTemplateService(AbstractTemplateService):
             ) from exc
 
         return path
+
+
+def parameters_to_json_schema(parameters: list[Parameter]) -> dict[str, Any]:
+    """JSON-Schema-Darstellung der Parameter (Formular-Generatoren, API-Kompatibilitaet)."""
+    properties: dict[str, Any] = {}
+    required: list[str] = []
+    for item in parameters:
+        schema: dict[str, Any] = {"title": item.displayName or item.name}
+        if item.description:
+            schema["description"] = item.description
+        if item.type == "enum":
+            schema["type"] = "string"
+            schema["enum"] = [value.name for value in item.values]
+            schema["x-enumLabels"] = {
+                value.name: value.displayName or value.name for value in item.values
+            }
+        elif item.type in ("integer", "number", "boolean"):
+            schema["type"] = item.type
+            if item.minimum is not None:
+                schema["minimum"] = item.minimum
+            if item.maximum is not None:
+                schema["maximum"] = item.maximum
+        else:
+            schema["type"] = "string"
+            if item.pattern:
+                schema["pattern"] = item.pattern
+        if item.default is not None:
+            schema["default"] = item.default
+        if item.required:
+            required.append(item.name)
+        properties[item.name] = schema
+    result: dict[str, Any] = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": properties,
+    }
+    if required:
+        result["required"] = required
+    return result
+
+
+def parameters_to_form_hints(parameters: list[Parameter]) -> dict[str, Any]:
+    return {
+        "order": [item.name for item in parameters],
+        "labels": {item.name: item.displayName or item.name for item in parameters},
+        "advanced": [item.name for item in parameters if item.advanced],
+    }

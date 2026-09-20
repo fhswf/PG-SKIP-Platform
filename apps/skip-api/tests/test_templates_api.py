@@ -45,8 +45,8 @@ def test_template_catalog_rest_api() -> None:
     assert logo.headers["content-type"].startswith("image/svg+xml")
 
 
-def test_template_routes_require_user_header() -> None:
+def test_template_routes_require_authentication() -> None:
     app = FastAPI()
     app.include_router(router)
     response = TestClient(app).get("/api/templates")
-    assert response.status_code == 422
+    assert response.status_code == 401

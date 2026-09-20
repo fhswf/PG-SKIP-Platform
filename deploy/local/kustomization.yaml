@@ -1,0 +1,32 @@
+# Lokales Overlay fuer den Skaffold-Dev-Loop (k3d). Die einzige Komposition in
+# diesem Repository; produktive Umgebungen komponiert das Infrastruktur-Repo.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: platform-system
+
+resources:
+  - namespace.yaml
+  - ../skip-api
+  - ../skip-web
+  - ../capability-operator
+  - ingress.yaml
+
+patches:
+  - path: api-reload-patch.yaml
+
+images:
+  - name: skip-api
+    newName: skip-api
+    newTag: dev
+  - name: skip-web
+    newName: skip-web
+    newTag: dev
+  - name: capability-operator
+    newName: capability-operator
+    newTag: dev
+
+secretGenerator:
+  - name: platform-env
+    envs:
+      - .env
