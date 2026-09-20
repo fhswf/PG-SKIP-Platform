@@ -15,6 +15,7 @@ class ComponentStatus(BaseModel):
     instance: str  # Name der Application-Instanz (= Service-/DNS-Name)
     phase: str | None = None
     message: str | None = None
+    url: str | None = None  # oeffentliche URL (Ingress), falls die Komponente HTTP freigibt
 
 
 class Deployment(BaseModel):
@@ -23,6 +24,7 @@ class Deployment(BaseModel):
     name: str
     phase: str | None = None
     message: str | None = None
+    url: str | None = None  # URL der ersten HTTP-Komponente
     components: list[ComponentStatus] = Field(default_factory=list)
     status: dict[str, Any] = Field(default_factory=dict)
     owner: str | None = None

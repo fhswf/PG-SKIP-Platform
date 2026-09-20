@@ -113,6 +113,7 @@ Es gibt keine Port-Forwards; alles läuft über den Traefik-Ingress (`deploy/loc
 - Web: `http://localhost:8080` (Login mit `akadmin`/`AdminPw` oder `max.mustermann`/`Start123!`)
 - API: `http://api.localhost:8080` (Swagger UI: `http://api.localhost:8080/docs`)
 - Authentik: `http://auth.localhost:8080` (Ingress der Dev-Fixture, siehe [Ingress & Routing](ingress.md))
+- Deployte Apps: `http://<app>.<namespace>.apps.localhost:8080` (Button **Öffnen** in der Deployments-Ansicht)
 
 Für CLI-Tools, die `*.localhost` nicht auflösen: `127.0.0.1 api.localhost` in `/etc/hosts` eintragen oder `curl -H 'Host: api.localhost' http://localhost:8080/healthz`.
 

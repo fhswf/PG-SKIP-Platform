@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from auth.dtos import AuthenticatedUser
 from deploy.dtos import DeployRequest
+from deploy.render import AppsUrlSettings
 from deploy.service import KubernetesDeployService
 from templates.service import FileSystemTemplateService
 
@@ -60,6 +61,7 @@ def _service(objects: CustomObjects) -> KubernetesDeployService:
     return KubernetesDeployService(
         template_service=FileSystemTemplateService(TEMPLATES),
         allowed_namespaces={"team-data"},
+        urls=AppsUrlSettings(domain="apps.localhost", port="8080"),
         custom_objects=lambda: objects,
         extensions=lambda: extensions,
     )
@@ -79,6 +81,7 @@ def test_deploy_renders_jupyter_from_enum_parameters() -> None:
 
     assert result.name == "my-notebook" and result.is_owner
     assert [c.instance for c in result.components] == ["my-notebook-jupyter"]
+    assert result.url == "http://my-notebook.team-data.apps.localhost:8080"
     dry_runs = [d for _, _, _, d in objects.created if d == "All"]
     assert dry_runs == ["All"]
     [manifest] = objects.applications()
@@ -100,8 +103,14 @@ def test_deploy_renders_jupyter_from_enum_parameters() -> None:
         {"name": "data", "persistentVolumeClaim": {"claimName": "my-notebook-jupyter"}}
     ]
     assert spec["volumeMounts"] == [{"name": "data", "mountPath": "/home/jovyan/work"}]
+    assert spec["ingress"] == {
+        "enabled": True,
+        "host": "my-notebook.team-data.apps.localhost",
+        "className": "traefik",
+        "portName": "notebook",
+    }
     # LLM-Zugang ist bei Jupyter optional und standardmaessig aus
-    assert spec["env"] == []
+    assert spec["env"] == [{"name": "JUPYTER_TOKEN", "value": "skip"}]
     assert objects.claims() == []
 
 
@@ -117,8 +126,14 @@ def test_deploy_open_webui_renders_two_components_and_shared_claim() -> None:
         DEVELOPER,
     )
     assert [c.instance for c in result.components] == ["my-webui-open-webui", "my-webui-postgres"]
+    # Nur die HTTP-Komponente bekommt eine URL; die Datenbank (tcp) nicht
+    assert [c.url for c in result.components] == [
+        "http://my-webui.team-data.apps.localhost:8080",
+        None,
+    ]
 
     web, db = objects.applications()
+    assert db["spec"]["ingress"] == {"enabled": False}
     env = {item["name"]: item for item in web["spec"]["env"]}
     assert env["ENABLE_OLLAMA_API"]["value"] == "false"
     # Referenz auf die Datenbank-Komponente: Service-DNS + Port
@@ -161,7 +176,7 @@ def test_deploy_jupyter_with_llm_access_binds_optional_capability() -> None:
     )
     [spec] = [m["spec"] for m in objects.applications()]
     names = [item["name"] for item in spec["env"]]
-    assert names == ["OPENAI_BASE_URL", "OPENAI_API_KEY"]
+    assert names == ["JUPYTER_TOKEN", "OPENAI_BASE_URL", "OPENAI_API_KEY"]
     assert objects.claims()[0]["metadata"]["name"] == "ai-notebook-llm"
 
 
@@ -182,6 +197,7 @@ def test_deploy_marimo_uses_size_defaults_and_list_groups_components() -> None:
 
     [listed] = service.list(DEVELOPER)
     assert listed.name == "my-marimo" and listed.template == "marimo"
+    assert listed.url == "http://my-marimo.team-data.apps.localhost:8080"
     assert listed.phase == "Deploying"
     assert [c.name for c in listed.components] == ["marimo"]
 

@@ -76,6 +76,13 @@ spec:
       pattern: "^[0-9]+(Mi|Gi)$"
       default: 5Gi
 
+    - name: accessToken
+      displayName: Zugangs-Token
+      description: Token für die Anmeldung am Notebook (leer = ohne Anmeldung)
+      type: string
+      default: skip
+      advanced: true
+
     - name: llmAccess
       displayName: LLM-Zugang
       description: Zugang zum LLM-Gateway der Plattform als OPENAI_* Umgebungsvariablen bereitstellen
@@ -110,6 +117,10 @@ spec:
         - name: notebook
           type: http
           port: http
+
+      env:
+        - name: JUPYTER_TOKEN
+          value: ${parameters.accessToken}
 
       resources:
         requests:

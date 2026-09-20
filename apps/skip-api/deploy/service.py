@@ -20,7 +20,13 @@ from .errors import (
     DeploymentNotFoundError,
     InvalidDeploymentError,
 )
-from .render import CLAIM_PLURAL, ClaimPlan, ComponentPlan, render_application
+from .render import (
+    CLAIM_PLURAL,
+    AppsUrlSettings,
+    ClaimPlan,
+    ComponentPlan,
+    render_application,
+)
 
 INSTANCE_GROUP = "kro.run"
 INSTANCE_KIND = "Application"
@@ -112,6 +118,7 @@ class KubernetesDeployService(AbstractDeployService):
         allowed_namespaces: set[str] | frozenset[str],
         authentik: AuthentikClient | None = None,
         entitlements: EntitlementProvider | None = None,
+        urls: AppsUrlSettings | None = None,
         custom_objects: Callable[[], client.CustomObjectsApi] = client.CustomObjectsApi,
         extensions: Callable[[], client.ApiextensionsV1Api] = client.ApiextensionsV1Api,
         core_api: Callable[[], client.CoreV1Api] = client.CoreV1Api,
@@ -120,6 +127,7 @@ class KubernetesDeployService(AbstractDeployService):
         self.allowed_namespaces = frozenset(allowed_namespaces)
         self._authentik = authentik
         self._entitlements = entitlements
+        self._urls = urls if urls is not None else AppsUrlSettings()
         self._custom_objects = custom_objects
         self._extensions = extensions
         self._core_api = core_api
@@ -132,7 +140,11 @@ class KubernetesDeployService(AbstractDeployService):
         self._validate_request(request, user)
         template = self.template_service.get_template(request.template)
         rendered = render_application(
-            template, request.name, request.values, namespace=request.namespace
+            template,
+            request.name,
+            request.values,
+            namespace=request.namespace,
+            urls=self._urls,
         )
         self._check_entitlements(user, rendered.components, template)
         if self._load_app(request.namespace, request.name):
@@ -192,8 +204,9 @@ class KubernetesDeployService(AbstractDeployService):
             name=request.name,
             owner=owner,
             is_owner=True,
+            url=next((plan.url for plan in rendered.components if plan.url), None),
             components=[
-                ComponentStatus(name=plan.name, instance=plan.instance)
+                ComponentStatus(name=plan.name, instance=plan.instance, url=plan.url)
                 for plan in rendered.components
             ],
         )
@@ -495,8 +508,13 @@ class KubernetesDeployService(AbstractDeployService):
                         f"{exc.reason} -- {exc.body}"
                     ) from exc
 
-    @classmethod
-    def _summarize(cls, name: str, instances: list[dict], is_owner: bool) -> Deployment:
+    def _url_of(self, instance: dict) -> str | None:
+        ingress = (instance.get("spec") or {}).get("ingress") or {}
+        if ingress.get("enabled") and ingress.get("host"):
+            return self._urls.url(ingress["host"])
+        return None
+
+    def _summarize(self, name: str, instances: list[dict], is_owner: bool) -> Deployment:
         """Fasst die Komponenten-Instanzen einer App zu einem Eintrag zusammen."""
         first = instances[0]
         components = [
@@ -504,7 +522,8 @@ class KubernetesDeployService(AbstractDeployService):
                 name=item["metadata"].get("labels", {}).get(COMPONENT_LABEL)
                 or item["metadata"]["name"],
                 instance=item["metadata"]["name"],
-                **cls._phase_of(item),
+                url=self._url_of(item),
+                **self._phase_of(item),
             )
             for item in instances
         ]
@@ -522,9 +541,10 @@ class KubernetesDeployService(AbstractDeployService):
             namespace=first["metadata"]["namespace"],
             phase=phase,
             message=message,
+            url=next((c.url for c in components if c.url), None),
             components=components,
             status={c.instance: (item.get("status") or {}) for c, item in zip(components, instances)},
-            owner=cls._owner_of(first) or None,
+            owner=self._owner_of(first) or None,
             is_owner=is_owner,
         )
 

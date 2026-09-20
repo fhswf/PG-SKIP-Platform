@@ -9,8 +9,10 @@ Pipeline: AppTemplate (templates/<name>/template.yaml)
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 from templates.model import AppTemplate, ComponentSpec, Parameter
@@ -63,10 +65,48 @@ class ClaimPlan:
 
 
 @dataclass(frozen=True)
+class AppsUrlSettings:
+    """Wie Apps von aussen erreichbar sind (Ingress-Host und daraus die URL)."""
+
+    domain: str = "apps.localhost"
+    ingress_class: str = "traefik"
+    scheme: str = "http"
+    port: str = "8080"  # leer = Standardport des Schemas
+
+    @classmethod
+    def from_env(cls) -> "AppsUrlSettings":
+        return cls(
+            domain=os.environ.get("APPS_DOMAIN", "apps.localhost").strip(),
+            ingress_class=os.environ.get("APPS_INGRESS_CLASS", "traefik").strip(),
+            scheme=os.environ.get("APPS_SCHEME", "http").strip() or "http",
+            port=os.environ.get("APPS_PUBLIC_PORT", "8080").strip(),
+        )
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.domain)
+
+    def host(self, app_name: str, namespace: str, component: str | None = None) -> str:
+        """`<app>.<namespace>.<domain>`; weitere HTTP-Komponenten `<app>-<komponente>.…`."""
+        prefix = app_name if component is None else f"{app_name}-{component}"
+        return f"{prefix}.{namespace}.{self.domain}"
+
+    def url(self, host: str) -> str:
+        port = f":{self.port}" if self.port else ""
+        return f"{self.scheme}://{host}{port}"
+
+
+@lru_cache
+def get_apps_url_settings() -> AppsUrlSettings:
+    return AppsUrlSettings.from_env()
+
+
+@dataclass(frozen=True)
 class ComponentPlan:
     name: str
     instance: str
     spec: dict[str, Any]
+    url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -251,9 +291,11 @@ def render_application(
     app_name: str,
     raw_values: dict[str, Any],
     namespace: str = "",
+    urls: AppsUrlSettings | None = None,
 ) -> RenderedApplication:
     """Erzeugt die Application-Instanzen (eine je Komponente) und die CapabilityClaims."""
     values = coerce_values(template, raw_values)
+    urls = urls if urls is not None else AppsUrlSettings()
     renderer = Renderer(template, values, app_name, namespace)
     spec = template.spec
 
@@ -273,11 +315,45 @@ def render_application(
         )
     active = {plan.capability: plan for plan in claims}
 
+    # Die erste HTTP-Komponente bekommt den App-Host, weitere `<app>-<komponente>`.
+    primary = next(
+        (c.name for c in spec.components if any(e.type == "http" for e in c.expose)),
+        None,
+    )
     components = [
         _render_component(component, renderer, app_name, active, declared)
         for component in spec.components
     ]
+    if urls.enabled and namespace:
+        components = [
+            _with_ingress(plan, component, app_name, namespace, urls, primary)
+            for plan, component in zip(components, spec.components)
+        ]
     return RenderedApplication(components=components, claims=claims, values=values)
+
+
+def _with_ingress(
+    plan: ComponentPlan,
+    component: ComponentSpec,
+    app_name: str,
+    namespace: str,
+    urls: AppsUrlSettings,
+    primary: str | None,
+) -> ComponentPlan:
+    expose = next((e for e in component.expose if e.type == "http"), None)
+    if expose is None:
+        return plan
+    host = urls.host(
+        app_name, namespace, None if component.name == primary else component.name
+    )
+    spec = dict(plan.spec)
+    spec["ingress"] = {
+        "enabled": True,
+        "host": host,
+        "className": urls.ingress_class,
+        "portName": expose.name,
+    }
+    return ComponentPlan(name=plan.name, instance=plan.instance, spec=spec, url=urls.url(host))
 
 
 def _render_component(
@@ -338,6 +414,7 @@ def _render_component(
         "storage": {"enabled": False},
         "volumes": [],
         "volumeMounts": [],
+        "ingress": {"enabled": False},
     }
     if component.resources is not None:
         resources = renderer.render(component.resources.model_dump(exclude_none=True))

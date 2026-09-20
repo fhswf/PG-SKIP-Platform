@@ -10,6 +10,7 @@
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import UserPlusIcon from '@lucide/svelte/icons/user-plus';
 	import XIcon from '@lucide/svelte/icons/x';
+	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -34,11 +35,6 @@
 		<Button href="/templates">+ Neues Deployment</Button>
 	</div>
 
-	{#if data.success}
-		<div class="mb-6 rounded-md border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">
-			✅ Applikation <strong>{data.success}</strong> wurde erfolgreich bereitgestellt und startet jetzt!
-		</div>
-	{/if}
 
 	{#if form?.error}
 		<div class="bg-destructive/10 text-destructive mb-6 rounded-md px-4 py-3 text-sm">
@@ -99,6 +95,19 @@
 							</Table.Cell>
 							<Table.Cell class="text-end">
 								<div class="flex items-center justify-end gap-2">
+									{#if dep.url}
+										<Button
+											variant={dep.phase === 'Running' ? 'default' : 'outline'}
+											size="sm"
+											href={dep.url}
+											target="_blank"
+											rel="noopener"
+											title={dep.url}
+										>
+											<ExternalLinkIcon class="mr-1 size-4" />
+											Öffnen
+										</Button>
+									{/if}
 									{#if dep.isOwner}
 										<Button
 											variant="outline"

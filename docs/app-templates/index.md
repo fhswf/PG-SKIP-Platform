@@ -25,6 +25,7 @@ Ein vollständiger Data-Science- und Analytics-Arbeitsplatz.
   - `variant` (Enum): Auswahl des Docker-Images (`minimal`, `scipy`, `datascience` → `quay.io/jupyter/*-notebook`).
   - `size` (Enum): `small` (1 CPU, 2 GiB), `medium` (2 CPU, 4 GiB), `large` (4 CPU, 8 GiB).
   - `storageSize` (String): Größe des persistenten Speicherplatzes unter `/home/jovyan/work` (Standard: `5Gi`).
+  - `accessToken` (String, erweitert): Token für die Jupyter-Anmeldung (`JUPYTER_TOKEN`, Standard `skip`, leer = ohne Anmeldung).
   - `llmAccess` (Boolean): Optionaler Zugang zum LLM-Gateway; setzt `OPENAI_BASE_URL` und `OPENAI_API_KEY` im Notebook (Standard: aus).
 - **Erzeugte Kubernetes-Ressourcen** (über die generische `Application`-RGD): `ServiceAccount`, `PersistentVolumeClaim`, `Deployment` mit den gewählten Ressourcenlimits und `Service`; mit `llmAccess` zusätzlich ein `CapabilityClaim`.
 
@@ -85,6 +86,6 @@ curl -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates
 
 Ob ein Template korrekt geparst wird, prüft auch `make test` – die Backend-Tests laden die echten Templates aus `templates/`.
 
-Beim Deploy übersetzt das Backend (`apps/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die `make bootstrap` aus `deploy/crds/` installiert, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Details im [Template-Modell](../architecture/template-model.md).
+Beim Deploy übersetzt das Backend (`apps/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die `make bootstrap` aus `deploy/crds/` installiert, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Komponenten mit `expose: type: http` bekommen einen Ingress und sind unter `http://<app>.<namespace>.apps.localhost:8080` erreichbar (siehe [Ingress & Routing](../deployment/ingress.md)). Details im [Template-Modell](../architecture/template-model.md).
 
 Wie ein eigenes Template entsteht, zeigt die [Anleitung zur Template-Erstellung](authoring.md).

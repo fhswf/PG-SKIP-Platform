@@ -74,6 +74,15 @@ spec:
       volumes: "[]Volume | default=[]"
       volumeMounts: "[]VolumeMount | default=[]"
 
+      # Oeffentliche URL der Komponente: enabled=true legt einen Ingress fuer
+      # `host` auf den Service-Port `portName` an. Host und Klasse setzt das
+      # Backend aus APPS_DOMAIN / APPS_INGRESS_CLASS (deploy/local/.env).
+      ingress:
+        enabled: boolean | default=false
+        host: string | default=""
+        className: string | default="traefik"
+        portName: string | default="http"
+
     # Optionale Zugriffe (`?` + orValue): availableReplicas fehlt, solange kein Pod
     # Ready war. Ohne Absicherung kann KRO weder Status berechnen noch loeschen.
     status:
@@ -135,6 +144,34 @@ spec:
           selector:
             app.kubernetes.io/instance: ${schema.metadata.name}
           ports: ${schema.spec.servicePorts}
+
+    - id: ingress
+      includeWhen:
+        - ${schema.spec.ingress.enabled}
+      template:
+        apiVersion: networking.k8s.io/v1
+        kind: Ingress
+        metadata:
+          name: ${schema.metadata.name}
+          labels:
+            app.kubernetes.io/name: ${schema.metadata.name}
+            app.kubernetes.io/instance: ${schema.metadata.name}
+            app.kubernetes.io/part-of: ${schema.spec.app}
+            app.kubernetes.io/component: ${schema.spec.component}
+            app.kubernetes.io/managed-by: kro
+        spec:
+          ingressClassName: ${schema.spec.ingress.className}
+          rules:
+            - host: ${schema.spec.ingress.host}
+              http:
+                paths:
+                  - path: /
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: ${schema.metadata.name}
+                        port:
+                          name: ${schema.spec.ingress.portName}
 
     # Das Deployment steht nach dem Service, damit KRO den Service sofort anlegt
     # und nicht erst, wenn readyWhen des Deployments erfuellt ist (Komponenten
