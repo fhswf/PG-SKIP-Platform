@@ -1,16 +1,18 @@
 # Beispiel: Open WebUI an LiteLLM binden
 
-Zeigt, wie eine Anwendung über einen `CapabilityClaim` LLM-Zugang bekommt,
-ohne den LiteLLM-Master-Key zu kennen:
+Zeigt von Hand, wie eine Anwendung über einen `CapabilityClaim` LLM-Zugang
+bekommt, ohne den LiteLLM-Master-Key zu kennen. Über die Plattform passiert
+dasselbe automatisch: `templates/openwebui/template.yaml` fordert die
+Capability an, und `skip-api` legt Claim und Bindings beim Deploy an.
 
 1. `capabilityclaim.yaml` fordert `llm-access` für die Modelle `mistral-small`
    und `mistral-large` an.
 2. Der `capability-operator` legt in LiteLLM einen virtuellen Key mit genau
    diesen Modellen an und schreibt ihn in das Secret
    `openwebui-llm-credentials` (Schlüssel `api-key`).
-3. `deployment.yaml` liest den Key aus dem Secret (`OPENAI_API_KEY`) und
-   spricht LiteLLM über dessen OpenAI-kompatible API an
-   (`OPENAI_API_BASE_URL`).
+3. `deployment.yaml` liest Key (`OPENAI_API_KEY`, Schlüssel `api-key`) und
+   Endpoint (`OPENAI_API_BASE_URL`, Schlüssel `endpoint`) aus dem Secret und
+   spricht LiteLLM über dessen OpenAI-kompatible API an.
 
 Das Secret gehört dem Claim (OwnerReference): Wird der Claim gelöscht,
 verschwinden Secret und LiteLLM-Key.

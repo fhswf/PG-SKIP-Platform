@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from kubernetes import config
 
+from auth.api import router as auth_router
 from deploy.api import router as deploy_router
 from templates.api import router as templates_router
 
@@ -22,10 +23,14 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="SKIP platform backend",
-    version="0.2.0",
-    description="Skip platform backend",
+    version="0.3.0",
+    description=(
+        "Skip platform backend: deploys KRO-managed application templates, "
+        "authenticates users via Authentik (OIDC) and manages app sharing."
+    ),
     lifespan=lifespan,
 )
+app.include_router(auth_router)
 app.include_router(templates_router)
 app.include_router(deploy_router)
 

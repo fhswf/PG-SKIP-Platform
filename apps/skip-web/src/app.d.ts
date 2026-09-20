@@ -3,8 +3,23 @@
 declare global {
 	namespace App {
 		// interface Error {}
-		// interface Locals {}
-		// interface PageData {}
+		interface Locals {
+			user: {
+				name: string;
+				email: string;
+				username: string;
+				groups: string[];
+			} | null;
+			token: string | null;
+		}
+		interface PageData {
+			user?: {
+				name: string;
+				email: string;
+				username: string;
+				groups: string[];
+			} | null;
+		}
 		// interface PageState {}
 		// interface Platform {}
 	}

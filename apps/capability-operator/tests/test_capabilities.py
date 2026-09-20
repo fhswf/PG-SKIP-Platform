@@ -15,8 +15,8 @@ def test_claim_from_example_body():
 
     assert claim.type == "llm-access"
     assert claim.name == "my-llm"
-    assert claim.namespace == "capability-test"
-    assert claim.properties["models"] == ["gpt-5"]
+    assert claim.namespace == "cap-test"
+    assert claim.properties["models"] == ["mistral-small"]
     assert claim.kind == "CapabilityClaim"
 
 

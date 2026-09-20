@@ -1,30 +1,35 @@
 import { API_URL } from '$env/static/private';
+import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 
-const headers = { 'X-User': 'developer@skip.de' };
+export const load: PageServerLoad = async ({ fetch, params, locals }) => {
+	const headers = getApiAuthHeaders(locals);
 
-export const load: PageServerLoad = async ({ fetch, params }) => {
-	const [templatesRes, schemaRes] = await Promise.all([
-		fetch(`${API_URL}/api/templates`, { headers }),
-		fetch(`${API_URL}/api/templates/${params.id}/schema`, { headers })
+	const [templateRes, nsRes] = await Promise.all([
+		fetch(`${API_URL}/api/templates/${encodeURIComponent(params.id)}`, { headers }),
+		fetch(`${API_URL}/api/namespaces`, { headers })
 	]);
 
-	if (!templatesRes.ok || !schemaRes.ok) {
+	if (!templateRes.ok) {
 		throw new Error(`Template '${params.id}' not found`);
 	}
 
-	const templates = await templatesRes.json();
-	const card = templates.find((item: { name: string }) => item.name === params.id);
-	if (!card) throw new Error(`Template '${params.id}' not found`);
-	const definition = await schemaRes.json();
-	const template = { ...card, formSchema: definition.schema, formHints: definition.formHints };
+	// Enthaelt parameters, capabilities, components sowie die JSON-Schema-Sicht.
+	const template = await templateRes.json();
 
-	return { template };
+	let allowedNamespaces: string[] = ['team-data'];
+	if (nsRes.ok) {
+		const nsData = await nsRes.json();
+		allowedNamespaces = nsData.namespaces || ['team-data'];
+	}
+
+	return { template, allowedNamespaces };
 };
 
 export const actions: Actions = {
-	deploy: async ({ fetch, request, params }) => {
+	deploy: async ({ fetch, request, params, locals }) => {
+		const headers = getApiAuthHeaders(locals);
 		const form = await request.formData();
 		const name = String(form.get('release_name') ?? '');
 		const namespace = String(form.get('namespace') ?? '');
@@ -42,6 +47,6 @@ export const actions: Actions = {
 			const body = await response.json().catch(() => ({}));
 			return fail(response.status, { error: body.detail ?? `Deployment failed (${response.status})` });
 		}
-		redirect(303, '/deployments');
+		redirect(303, `/deployments?success=${encodeURIComponent(name)}`);
 	}
 };

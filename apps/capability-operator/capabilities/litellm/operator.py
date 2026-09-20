@@ -15,6 +15,9 @@ from .client import LiteLLMClient, LiteLLMError
 
 CAPABILITY_TYPE = "llm-access"
 SECRET_KEY = "api-key"
+# Endpoint liegt zusaetzlich im Secret, damit Workloads Endpoint und Key ueber
+# dieselbe secretKeyRef beziehen koennen, ohne den Claim-Status zu lesen.
+ENDPOINT_KEY = "endpoint"
 MANAGED_BY = "skip-platform"
 
 logger = logging.getLogger(__name__)
@@ -40,13 +43,8 @@ class DesiredKey:
     secret_name: str
 
 
-# ---------------------------------------------------------------------------
-# Kubernetes-Hilfsfunktionen
-# ---------------------------------------------------------------------------
-
-
-def ensure_secret(*, owner: Claim, name: str, api_key: str) -> None:
-    """Erstellt oder aktualisiert das Secret mit dem rohen virtuellen Key.
+def ensure_secret(*, owner: Claim, name: str, api_key: str, endpoint: str) -> None:
+    """Erstellt oder aktualisiert das Secret mit dem rohen virtuellen Key und dem Endpoint.
 
     Das Secret gehört dem CapabilityClaim, damit die Garbage Collection es
     zusammen mit dem Claim entfernt.
@@ -71,7 +69,7 @@ def ensure_secret(*, owner: Claim, name: str, api_key: str) -> None:
             owner_references=[owner_reference],
         ),
         type="Opaque",
-        string_data={SECRET_KEY: api_key},
+        string_data={SECRET_KEY: api_key, ENDPOINT_KEY: endpoint},
     )
 
     try:
@@ -110,11 +108,6 @@ def build_key_alias(*, namespace: str, claim_name: str) -> str:
     return f"skip-{namespace}-{claim_name}"
 
 
-# ---------------------------------------------------------------------------
-# Capability
-# ---------------------------------------------------------------------------
-
-
 class LiteLLMCapability:
     """Stellt virtuelle LiteLLM-Keys für CapabilityClaims vom Typ `llm-access` bereit."""
 
@@ -141,8 +134,6 @@ class LiteLLMCapability:
             )
         return self._public_base_url
 
-    # -- Capability-Interface ------------------------------------------------
-
     def provision(self, claim: Claim) -> Binding:
         """Stellt sicher, dass:
 
@@ -164,12 +155,20 @@ class LiteLLMCapability:
             )
 
             # Normalfall: Wir kennen den rohen Key und gleichen nur die Policy ab.
+            # Das Secret wird trotzdem gepatcht, damit der Endpoint-Schluessel
+            # auch bei aelteren Secrets vorhanden und aktuell ist.
             if existing_key and self._sync_policy(claim, desired, existing_key):
+                ensure_secret(
+                    owner=claim,
+                    name=desired.secret_name,
+                    api_key=existing_key,
+                    endpoint=binding.endpoint,
+                )
                 return binding
 
             # Kein brauchbarer Key: entweder erster Lauf, Secret verloren oder
             # LiteLLM kennt den Key nicht mehr.
-            self._recreate_key(claim, desired)
+            self._recreate_key(claim, desired, endpoint=binding.endpoint)
         except (LiteLLMError, requests.RequestException, ApiException) as exc:
             raise TransientError(f"LiteLLM provisioning failed: {exc}") from exc
 
@@ -188,8 +187,6 @@ class LiteLLMCapability:
         logger.info(
             "Deleted LiteLLM virtual key for %s/%s", claim.namespace, claim.name
         )
-
-    # -- Reconcile-Schritte --------------------------------------------------
 
     @staticmethod
     def _desired_key(claim: Claim) -> DesiredKey:
@@ -237,7 +234,7 @@ class LiteLLMCapability:
 
         return False
 
-    def _recreate_key(self, claim: Claim, desired: DesiredKey) -> None:
+    def _recreate_key(self, claim: Claim, desired: DesiredKey, *, endpoint: str) -> None:
         """Legt Key und Secret neu an.
 
         Ein früherer Lauf könnte den LiteLLM-Key erzeugt haben, aber vor dem
@@ -256,7 +253,9 @@ class LiteLLMCapability:
             },
         )
 
-        ensure_secret(owner=claim, name=desired.secret_name, api_key=new_key)
+        ensure_secret(
+            owner=claim, name=desired.secret_name, api_key=new_key, endpoint=endpoint
+        )
 
         logger.info(
             "Created LiteLLM virtual key for %s/%s", claim.namespace, claim.name

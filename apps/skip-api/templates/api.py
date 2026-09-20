@@ -2,8 +2,10 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
+
+from auth.oidc import get_current_user
 
 from .dtos import TemplateDetails, TemplateSummary
 from .errors import (
@@ -12,10 +14,6 @@ from .errors import (
     TemplateNotFoundError,
 )
 from .service import FileSystemTemplateService
-
-
-def require_user(x_user: str = Header(...)) -> str:
-    return x_user
 
 
 @lru_cache
@@ -27,7 +25,7 @@ def get_template_service() -> FileSystemTemplateService:
 router = APIRouter(
     prefix="/api/templates",
     tags=["Templates"],
-    dependencies=[Depends(require_user)],
+    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -66,7 +64,7 @@ def template_schema(
         details = service.get(name)
     except TemplateNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return {"schema": details.configuration_schema, "formHints": {}}
+    return {"schema": details.configuration_schema, "formHints": details.form_hints}
 
 
 @router.get("/{name}/logo", response_class=FileResponse)

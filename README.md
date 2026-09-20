@@ -128,7 +128,18 @@ Das ist der Einstiegspunkt und fasst folgende Targets zusammen:
    Namespace `kro`, wendet die CRDs/ResourceGraphDefinitionen aus
    `deploy/crds/` an (Application-RGD, CapabilityClaim-CRD) und legt den
    lokalen Beispiel-Tenant `team-data` aus `deploy/local/bootstrap/` an.
-4. **`make dev`** – startet `skaffold dev` (siehe Abschnitt 5). Namespace
+4. **`make install-authentik`** – installiert Authentik (OIDC-Identity-Provider)
+   aus `deploy/local/dependencies/authentik/` in den Namespace `authentik`.
+   Secrets, OIDC-Client und API-Token kommen aus `.env`; ein Blueprint legt
+   Provider, Gruppen und die Testbenutzer `akadmin`/`AdminPw` und
+   `max.mustermann`/`Start123!` automatisch an.
+5. **`make install-litellm`** – installiert LiteLLM per Helm
+   (`oci://ghcr.io/berriai/litellm-helm`, Werte in
+   `deploy/local/dependencies/litellm/values.yaml`) in den Namespace `litellm`,
+   inklusive Standalone-Postgres für virtuelle Keys. Master-Key und
+   `MISTRAL_API_KEY` kommen aus `.env`. Ist `MISTRAL_API_KEY` leer, wird der
+   Schritt mit Hinweis übersprungen.
+6. **`make dev`** – startet `skaffold dev` (siehe Abschnitt 5). Namespace
    `platform-system`, RBAC und die drei Deployments kommen aus `deploy/local`.
 
 Der erste Lauf dauert einige Minuten (Images werden gebaut, Helm-Chart und
@@ -150,10 +161,12 @@ curl http://api.localhost:8080/healthz    # -> {"status":"ok"}
 | Frontend | http://localhost:8080 |
 | Backend API | http://api.localhost:8080 |
 | Swagger UI | http://api.localhost:8080/docs |
+| Authentik | http://auth.localhost:8080 (Login: `akadmin` / `AdminPw`) |
 
 Das Routing übernimmt Traefik (in k3d enthalten) über die Ingress-Regeln in
 `deploy/local/ingress.yaml`: Host `localhost` → `skip-web`,
-Host `api.localhost` → `platform-backend`.
+Host `api.localhost` → `platform-backend`; `auth.localhost` → `authentik-server`
+(Ingress der Dev-Fixture in `deploy/local/dependencies/authentik/ingress.yaml`).
 
 ---
 
@@ -167,11 +180,19 @@ Host `api.localhost` → `platform-backend`.
 | `LOG_LEVEL` | `debug` | Log-Level |
 | `API_URL` | `http://platform-backend` | Backend-URL aus Sicht des Frontend-Containers (Cluster-DNS) |
 | `ALLOWED_NAMESPACES` | `team-data` | Namespaces, in die das Backend deployen darf |
-| `LITELLM_BASE_URL` / `LITELLM_MASTER_KEY` | lokale Dummy-Werte | LLM-Gateway; nutzt der `capability-operator`, um virtuelle Keys anzulegen |
+| `LITELLM_BASE_URL` | `http://litellm.litellm.svc.cluster.local:4000` | Lokale LiteLLM-Fixture; nutzt der `capability-operator`, um virtuelle Keys anzulegen |
+| `LITELLM_MASTER_KEY` | `sk-local-dev` | Master-Key; wird beim `make install-litellm` auch an LiteLLM übergeben |
 | `LITELLM_API_KEY` | lokaler Dummy-Wert | Wird an das Frontend durchgereicht |
+| `AUTHENTIK_SECRET_KEY`, `AUTHENTIK_POSTGRES_PASSWORD` | lokale Dummy-Werte | Secrets der Authentik-Fixture (Secret `authentik-env`) |
+| `AUTHENTIK_API_URL`, `AUTHENTIK_API_TOKEN` | Cluster-DNS, Blueprint-Token | REST-API, über die `skip-api` App-Gruppen und Mitglieder verwaltet |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Ingress-URL, Blueprint-Werte | OIDC-Client `SKIP Platform` für `skip-web` (Login) und `skip-api` (Token-Prüfung) |
+| `OIDC_JWKS_URL`, `OIDC_TOKEN_URL` | Cluster-DNS | Serverseitige Endpunkte (JWKS für das Backend, Token-Tausch für das Frontend) |
+| `AUTH_DIRECT_REDIRECT` | `false` | `true` leitet direkt zu Authentik statt auf die SKIP-Login-Seite |
+| `MISTRAL_API_KEY` | leer | Provider-Key für die Modelle `mistral-small`/`mistral-large` der lokalen LiteLLM-Fixture (Pflicht für `make install-litellm`) |
 
-Lokal läuft kein LiteLLM; `CapabilityClaim`s bleiben dann bei
-`Ready=False/ProvisioningFailed`, bis ein erreichbares Gateway konfiguriert ist.
+Änderungen an `LITELLM_MASTER_KEY` oder `MISTRAL_API_KEY` erfordern
+`make install-litellm` erneut (aktualisiert Secret und Helm-Release);
+Änderungen an `AUTHENTIK_*`/`OIDC_CLIENT_*` entsprechend `make install-authentik`.
 
 Änderungen an `.env` greifen beim nächsten Skaffold-Deploy (Ctrl-C und
 `make dev`), da Kustomize das Secret neu generiert.
@@ -263,14 +284,17 @@ npm run test:e2e    # playwright (installiert Browser beim ersten Lauf)
 ## 7. Templates entwickeln
 
 Jedes Template liegt als Verzeichnis unter `templates/<name>/` mit
-`template.yaml` (Katalog-Metadaten, Konfigurations-Schema, Capabilities) und
-ggf. `rgd.yaml` (ResourceGraphDefinition) sowie `image/` (eigenes Docker-Image).
+`template.yaml` (AppTemplate: Katalog-Metadaten, `parameters`, `capabilities`,
+`components`) sowie optional `README.md`, `logo.svg` und `image/` (eigenes
+Docker-Image). Das Backend übersetzt es beim Deploy in die generische
+`Application`-RGD und in `CapabilityClaim`s; eine eigene RGD ist nicht nötig.
 Das Modell ist in [`docs/architecture/template-model.md`](docs/architecture/template-model.md)
 beschrieben.
 
 Da `templates/` in den Cluster gemountet ist, braucht das Backend für neue
 oder geänderte Templates keinen Neustart. Alle API-Endpunkte außer `/healthz`
-erwarten einen `X-User`-Header (die Web-UI setzt ihn automatisch):
+erwarten ein Authentik-Bearer-Token (setzt die Web-UI nach dem Login); lokal
+reicht alternativ der Header `X-User`:
 
 ```sh
 # Katalog neu einlesen und anzeigen
@@ -319,9 +343,11 @@ Häufig fehlt die `.env` (`make load-env`) oder ein in
 wurde nicht ausgeführt (CRDs fehlen) → `make bootstrap` nachholen.
 
 **CapabilityClaim bleibt `ProvisioningFailed`.**
-Erwartet ohne erreichbares LiteLLM. `kubectl logs -n platform-system
-deploy/capability-operator` zeigt die Ursache; `forbidden` deutet auf fehlende
-RBAC in `deploy/capability-operator/rbac.yaml`.
+Meist ist LiteLLM nicht installiert (`MISTRAL_API_KEY` in `.env` leer, dann hat
+`make install-litellm` übersprungen) oder noch nicht bereit (`kubectl get pods
+-n litellm`). `kubectl logs -n platform-system deploy/capability-operator`
+zeigt die Ursache; `forbidden` deutet auf fehlende RBAC in
+`deploy/capability-operator/rbac.yaml`.
 
 **Backend findet keine Templates.**
 Cluster wurde nicht aus dem Repo-Root erstellt, daher zeigt der Mount ins

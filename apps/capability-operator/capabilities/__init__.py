@@ -5,11 +5,6 @@ from typing import Any, Mapping, Protocol
 import kopf
 
 
-# ---------------------------------------------------------------------------
-# Fehler, die eine Capability an den Operator meldet
-# ---------------------------------------------------------------------------
-
-
 class CapabilityError(Exception):
     """Basisklasse für Fehler, die eine Capability beim Bereitstellen meldet."""
 
@@ -20,11 +15,6 @@ class TransientError(CapabilityError):
 
 class InvalidClaimError(CapabilityError):
     """Der Claim ist ungültig; ohne Änderung am Claim ist ein Retry sinnlos."""
-
-
-# ---------------------------------------------------------------------------
-# Datenobjekte zwischen Operator und Capability
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -78,11 +68,6 @@ class Binding:
             "endpoint": self.endpoint,
             "secretRef": {"name": self.secret_ref.name, "key": self.secret_ref.key},
         }
-
-
-# ---------------------------------------------------------------------------
-# Capability-Interface
-# ---------------------------------------------------------------------------
 
 
 class Capability(Protocol):

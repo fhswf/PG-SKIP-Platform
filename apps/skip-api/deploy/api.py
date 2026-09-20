@@ -1,12 +1,16 @@
-import os
 from functools import lru_cache
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 
+from auth.authentik import get_authentik_client
+from auth.dtos import AuthenticatedUser
+from auth.entitlements import EntitlementExceededError, get_entitlement_provider
+from auth.oidc import get_current_user
+from auth.service import configured_namespaces
 from templates.api import get_template_service
 from templates.errors import TemplateNotFoundError
 
-from .dtos import DeployRequest, Deployment
+from .dtos import AddMemberRequest, AppMembers, DeployRequest, Deployment
 from .errors import (
     DeploymentConflictError,
     DeploymentForbiddenError,
@@ -15,19 +19,24 @@ from .errors import (
 )
 from .service import KubernetesDeployService
 
-
-def require_user(x_user: str = Header(...)) -> str:
-    return x_user
+EXPECTED_ERRORS = (
+    EntitlementExceededError,
+    TemplateNotFoundError,
+    DeploymentNotFoundError,
+    DeploymentForbiddenError,
+    DeploymentConflictError,
+    InvalidDeploymentError,
+)
 
 
 @lru_cache
 def get_deploy_service() -> KubernetesDeployService:
-    allowed_namespaces = {
-        item.strip()
-        for item in os.environ.get("ALLOWED_NAMESPACES", "team-data").split(",")
-        if item.strip()
-    }
-    return KubernetesDeployService(get_template_service(), allowed_namespaces)
+    return KubernetesDeployService(
+        get_template_service(),
+        configured_namespaces(),
+        authentik=get_authentik_client(),
+        entitlements=get_entitlement_provider(),
+    )
 
 
 router = APIRouter(prefix="/api/apps", tags=["Applications"])
@@ -36,7 +45,7 @@ router = APIRouter(prefix="/api/apps", tags=["Applications"])
 def _translate_error(exc: Exception) -> HTTPException:
     if isinstance(exc, (TemplateNotFoundError, DeploymentNotFoundError)):
         return HTTPException(404, str(exc))
-    if isinstance(exc, DeploymentForbiddenError):
+    if isinstance(exc, (DeploymentForbiddenError, EntitlementExceededError)):
         return HTTPException(403, str(exc))
     if isinstance(exc, DeploymentConflictError):
         return HTTPException(409, str(exc))
@@ -46,23 +55,18 @@ def _translate_error(exc: Exception) -> HTTPException:
 @router.post("", status_code=201, response_model=Deployment)
 def deploy(
     request: DeployRequest,
-    user: str = Depends(require_user),
+    user: AuthenticatedUser = Depends(get_current_user),
     service: KubernetesDeployService = Depends(get_deploy_service),
 ) -> Deployment:
     try:
         return service.deploy(request, user)
-    except (
-        TemplateNotFoundError,
-        InvalidDeploymentError,
-        DeploymentForbiddenError,
-        DeploymentConflictError,
-    ) as exc:
+    except EXPECTED_ERRORS as exc:
         raise _translate_error(exc) from exc
 
 
 @router.get("", response_model=list[Deployment])
 def list_deployments(
-    user: str = Depends(require_user),
+    user: AuthenticatedUser = Depends(get_current_user),
     service: KubernetesDeployService = Depends(get_deploy_service),
 ) -> list[Deployment]:
     return service.list(user)
@@ -73,17 +77,12 @@ def deployment_status(
     template: str,
     namespace: str,
     name: str,
-    user: str = Depends(require_user),
+    user: AuthenticatedUser = Depends(get_current_user),
     service: KubernetesDeployService = Depends(get_deploy_service),
 ) -> Deployment:
     try:
         return service.get(template, namespace, name, user)
-    except (
-        TemplateNotFoundError,
-        DeploymentNotFoundError,
-        DeploymentForbiddenError,
-        InvalidDeploymentError,
-    ) as exc:
+    except EXPECTED_ERRORS as exc:
         raise _translate_error(exc) from exc
 
 
@@ -92,16 +91,60 @@ def delete_deployment(
     template: str,
     namespace: str,
     name: str,
-    user: str = Depends(require_user),
+    user: AuthenticatedUser = Depends(get_current_user),
     service: KubernetesDeployService = Depends(get_deploy_service),
 ) -> Response:
     try:
         service.delete(template, namespace, name, user)
-    except (
-        TemplateNotFoundError,
-        DeploymentNotFoundError,
-        DeploymentForbiddenError,
-        InvalidDeploymentError,
-    ) as exc:
+    except EXPECTED_ERRORS as exc:
         raise _translate_error(exc) from exc
     return Response(status_code=204)
+
+
+@router.get("/{template}/{namespace}/{name}/members", response_model=AppMembers)
+def list_members(
+    template: str,
+    namespace: str,
+    name: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    service: KubernetesDeployService = Depends(get_deploy_service),
+) -> AppMembers:
+    """Mitglieder der Authentik-Gruppe `app-<namespace>-<name>`."""
+    try:
+        return service.list_members(template, namespace, name, user)
+    except EXPECTED_ERRORS as exc:
+        raise _translate_error(exc) from exc
+
+
+@router.post("/{template}/{namespace}/{name}/members", response_model=AppMembers)
+def add_member(
+    template: str,
+    namespace: str,
+    name: str,
+    body: AddMemberRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    service: KubernetesDeployService = Depends(get_deploy_service),
+) -> AppMembers:
+    """App mit einem weiteren Benutzer teilen (nur Owner/Admin)."""
+    try:
+        return service.add_member(template, namespace, name, body.username, user)
+    except EXPECTED_ERRORS as exc:
+        raise _translate_error(exc) from exc
+
+
+@router.delete(
+    "/{template}/{namespace}/{name}/members/{username}", response_model=AppMembers
+)
+def remove_member(
+    template: str,
+    namespace: str,
+    name: str,
+    username: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    service: KubernetesDeployService = Depends(get_deploy_service),
+) -> AppMembers:
+    """Freigabe fuer einen Benutzer entziehen (nur Owner/Admin)."""
+    try:
+        return service.remove_member(template, namespace, name, username, user)
+    except EXPECTED_ERRORS as exc:
+        raise _translate_error(exc) from exc

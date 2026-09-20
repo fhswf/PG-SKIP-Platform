@@ -5,7 +5,7 @@ Capability-Typ einen Provisioner aufruft. Aktuell unterstützt:
 
 | `spec.type`  | Provisioner                              | Ergebnis                                       |
 | ------------ | ---------------------------------------- | ---------------------------------------------- |
-| `llm-access` | `capabilities.litellm.LiteLLMCapability` | Virtueller LiteLLM-Key als Secret im Namespace |
+| `llm-access` | `capabilities.litellm.LiteLLMCapability` | Virtueller LiteLLM-Key als Secret `<claim>-credentials` (Schlüssel `api-key` und `endpoint`) im Namespace |
 
 ## Aufbau
 
@@ -59,8 +59,12 @@ kubectl get secret my-llm-credentials -n capability-test -o jsonpath='{.data.api
 
 ### Anwendung an LiteLLM binden
 
-`examples/openwebui/` zeigt eine komplette Anbindung: Claim, Deployment und
-Service für Open WebUI, das den virtuellen Key aus dem Secret liest.
+Der normale Weg ist ein AppTemplate mit `capabilities` und `bindings`
+(`templates/openwebui/template.yaml`): `skip-api` legt den Claim beim Deploy an
+und verdrahtet `endpoint`/`api-key` aus dem Secret per `secretKeyRef`.
+
+`examples/openwebui/` zeigt dieselbe Anbindung von Hand: Claim, Deployment und
+Service für Open WebUI, das Endpoint und Key aus dem Secret liest.
 
 ```sh
 kubectl apply -k apps/capability-operator/examples/openwebui
