@@ -2,21 +2,23 @@
 	import LifeBuoyIcon from '@lucide/svelte/icons/life-buoy';
 	import SendIcon from '@lucide/svelte/icons/send';
 	import LayoutGridIcon from '@lucide/svelte/icons/layout-grid';
+	import RocketIcon from '@lucide/svelte/icons/rocket';
 	import ServerIcon from '@lucide/svelte/icons/server';
 	import LockIcon from '@lucide/svelte/icons/lock';
 
 	const data = {
-		user: {
-			name: 'Max Mustermann',
-			email: 'max@mustermann.de',
-			avatar: '/avatars/shadcn.jpg'
-		},
 		navPlatform: [
 			{
 				title: 'Templates',
 				url: '/templates',
 				icon: LayoutGridIcon,
 				isActive: true
+			},
+			{
+				title: 'Deployments',
+				url: '/deployments',
+				icon: RocketIcon,
+				isActive: false
 			}
 		],
 		navCluster: [
@@ -56,7 +58,11 @@
 	import CommandIcon from '@lucide/svelte/icons/command';
 	import type { ComponentProps } from 'svelte';
 
-	let { ref = $bindable(null), ...restProps }: ComponentProps<typeof Sidebar.Root> = $props();
+	interface Props extends ComponentProps<typeof Sidebar.Root> {
+		user?: App.Locals['user'];
+	}
+
+	let { ref = $bindable(null), user = null, ...restProps }: Props = $props();
 </script>
 
 <Sidebar.Root bind:ref variant="inset" {...restProps}>
@@ -65,15 +71,15 @@
 			<Sidebar.MenuItem>
 				<Sidebar.MenuButton size="lg">
 					{#snippet child({ props })}
-						<a href="##" {...props}>
+						<a href="/" {...props}>
 							<div
 								class="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground"
 							>
 								<CommandIcon class="size-4" />
 							</div>
 							<div class="grid flex-1 text-start text-sm leading-tight">
-								<span class="truncate font-medium">Skip GmbH</span>
-								<span class="truncate text-xs">Enterprise</span>
+								<span class="truncate font-medium">SKIP Platform</span>
+								<span class="truncate text-xs text-muted-foreground">Self-Service AI & Data</span>
 							</div>
 						</a>
 					{/snippet}
@@ -87,6 +93,6 @@
 		<NavSecondary items={data.navSecondary} class="mt-auto" />
 	</Sidebar.Content>
 	<Sidebar.Footer>
-		<NavUser user={data.user} />
+		<NavUser {user} />
 	</Sidebar.Footer>
 </Sidebar.Root>

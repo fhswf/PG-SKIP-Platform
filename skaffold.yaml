@@ -14,8 +14,6 @@ build:
         manual:
           - src: "apps/skip-api/**/*.py"
             dest: /app
-          - src: "packages/**/*.py"
-            dest: /app
     - image: skip-web
       context: apps/skip-web
       docker:
@@ -26,9 +24,14 @@ build:
             dest: /app
           - src: "static/**"
             dest: /app
+    # Kein Sync: Kopf laedt Code nicht neu; Skaffold baut das Image bei Aenderungen.
+    - image: capability-operator
+      context: .
+      docker:
+        dockerfile: apps/capability-operator/Dockerfile
 manifests:
   kustomize:
     paths:
-      - infra/deploy/overlays/local
+      - deploy/local
 deploy:
   kubectl: {}

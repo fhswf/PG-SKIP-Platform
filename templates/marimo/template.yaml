@@ -1,4 +1,4 @@
-apiVersion: skip.io/v1alpha1
+apiVersion: platform.skip.io/v1alpha1
 kind: AppTemplate
 
 metadata:
@@ -7,10 +7,8 @@ metadata:
 spec:
   displayName: Marimo Notebook
   summary: Managed reactive Marimo notebook environment
-  version: "0.1.0"
-
-  author:
-    name: Platform Team
+  version: 0.1.0
+  author: Platform Team
 
   categories:
     - development
@@ -26,53 +24,54 @@ spec:
     inline: |
       A reactive Marimo notebook with a persistent working directory.
 
-  configuration:
-    schema:
-      type: object
-      additionalProperties: false
+  parameters:
+    - name: size
+      displayName: Größe
+      description: Rechenressourcen des Notebooks
+      type: enum
+      default: small
+      values:
+        - name: small
+          displayName: Small (0.5 CPU, 1 GiB)
+          cpu: 500m
+          memory: 1Gi
+        - name: medium
+          displayName: Medium (1 CPU, 2 GiB)
+          cpu: "1"
+          memory: 2Gi
+        - name: large
+          displayName: Large (2 CPU, 4 GiB)
+          cpu: "2"
+          memory: 4Gi
 
-      properties:
-        storageSize:
-          type: string
-          title: Storage
-          description: Size of the persistent workspace volume
-          pattern: "^[0-9]+(Mi|Gi)$"
-          default: 1Gi
+    - name: storageSize
+      displayName: Speicher
+      description: Größe des persistenten Workspace-Volumes
+      type: string
+      pattern: "^[0-9]+(Mi|Gi)$"
+      default: 1Gi
 
-        cpu:
-          type: string
-          title: CPU
-          description: CPU limit for the notebook
-          enum:
-            - "250m"
-            - "500m"
-            - "1"
-            - "2"
-          default: "500m"
+  components:
+    - name: marimo
+      image: marimo:0.1.0
 
-        memory:
-          type: string
-          title: Memory
-          enum:
-            - 512Mi
-            - 1Gi
-            - 2Gi
-            - 4Gi
-          default: 1Gi
+      ports:
+        - name: http
+          containerPort: 2718
 
-  application:
-    image: marimo:0.1.0
-    port: 2718
+      expose:
+        - name: notebook
+          type: http
+          port: http
 
-    resources:
-      requests:
-        cpu: ${config.cpu}
-        memory: ${config.memory}
+      resources:
+        requests:
+          cpu: ${parameters.size.cpu}
+          memory: ${parameters.size.memory}
+        limits:
+          cpu: ${parameters.size.cpu}
+          memory: ${parameters.size.memory}
 
-      limits:
-        cpu: ${config.cpu}
-        memory: ${config.memory}
-
-    storage:
-      size: ${config.storageSize}
-      mountPath: /home/marimo/work
+      storage:
+        size: ${parameters.storageSize}
+        mountPath: /home/marimo/work

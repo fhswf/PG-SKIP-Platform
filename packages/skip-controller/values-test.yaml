@@ -1,8 +1,0 @@
-masterkey: sk-test-master-1234
-
-db:
-  deployStandalone: true
-
-
-proxy_config:
-  model_list: []

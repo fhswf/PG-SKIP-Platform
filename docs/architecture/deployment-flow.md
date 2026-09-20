@@ -6,26 +6,37 @@ Vom Klick im Formular bis zur laufenden App:
 
 1. **Formular absenden** — skip-web schickt `POST /api/apps` mit Template-Name,
    App-Name, Namespace und den Formularwerten.
-2. **Template auflösen** — die API liest den AppTemplate-Katalogeintrag und
-   ermittelt über dessen `templateRef` die von KRO generierte Instanz-CRD.
-3. **Capabilities auflösen** — für jeden Eintrag in `spec.capabilities` wird
-   die passende Capability-Ressource gesucht (`provides == uses`). Fehlt sie,
-   schlägt der Deploy mit 422 fehl.
-4. **Instanz-Spec bauen** — Formularwerte plus injizierte Felder:
-   generierte Token-Secrets (`spec.provisioning.tokenSecrets`) und
-   Capability-Bindings (`{baseUrl, apiKeySecretRef}`).
-5. **Validieren und anlegen** — erst ein Dry-Run gegen die Instanz-CRD
-   (Schema-Fehler → 422), dann das echte Create. Anschließend legt die API
-   die geplanten Secrets im App-Namespace an, jeweils mit `ownerReference`
-   auf die Instanz — Löschen der App räumt sie automatisch mit auf.
-6. **KRO übernimmt** — der Controller sieht die neue Instanz und erzeugt die
-   Ressourcen aus der RGD (Deployment, Service, PVC, …).
+2. **Template rendern** — die API liest das AppTemplate aus `templates/<name>/`,
+   validiert die Formularwerte gegen `spec.parameters` (Typen, Enum-Werte,
+   Muster; unbekannte Felder → 422) und setzt sie per `${parameters.…}` in die
+   Komponente ein (`apps/skip-api/deploy/render.py`).
+3. **Berechtigungen prüfen** — Namespace laut Authentik-Gruppen, Anzahl der
+   eigenen Apps, CPU/Memory-Limits und Capability-Klassen laut
+   `EntitlementProvider` (derzeit ein Mock, siehe Template-Modell).
+4. **Je Komponente ein Instanz-Spec bauen** — `image`, `command`/`args`,
+   `ports`, `servicePorts` (aus `expose`), `resources`, `storage`/`volumes` und
+   die `env`-Liste: Komponenten-Variablen (mit `${components.<name>.host}` für
+   andere Komponenten) plus Capability-Bindings als `secretKeyRef` auf
+   `<app>-<capability>-credentials` (`endpoint`, `api-key`).
+5. **Validieren und anlegen** — erst ein Dry-Run aller Instanzen gegen die
+   `Application`-CRD (Schema-Fehler → 422), dann die echten Creates
+   (`<app>-<komponente>`). Anschließend legt die API die `CapabilityClaim`s im
+   App-Namespace an, mit `ownerReferences` auf alle Instanzen — Löschen der App
+   räumt sie automatisch mit auf. Schlägt ein Schritt fehl, werden bereits
+   angelegte Instanzen wieder entfernt.
+6. **KRO und Operator übernehmen** — KRO erzeugt je Instanz ServiceAccount,
+   Service, PVC und Deployment aus der Application-RGD; der
+   `capability-operator` bearbeitet die Claims und legt die Secrets an, auf die
+   die Pods warten.
 
 ## Status
 
-Die App-Übersicht (`/apps`) fragt `GET /api/apps` ab. Die API leitet die
-Phase aus dem Instanz-Status ab, den KRO aus den erzeugten Ressourcen
-speist (z. B. `availableReplicas`):
+Die App-Übersicht (`/deployments`) fragt `GET /api/apps` ab. Die API gruppiert
+die Instanzen per Label `platform.skip.de/app` zu einer App mit `components[]`
+und leitet je Komponente die Phase aus dem Instanz-Status ab, den KRO aus den
+erzeugten Ressourcen speist (z. B. `availableReplicas`). Die App-Phase ist
+`Failed`, sobald eine Komponente fehlschlägt, `Running`, wenn alle laufen,
+sonst `Deploying`:
 
 | Phase | Bedeutung |
 | --- | --- |

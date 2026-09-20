@@ -1,168 +1,142 @@
 # Anleitung: Ein neues Template erstellen
 
-Das Erstellen eines neuen Anwendungs-Templates für SKIP ist vollständig deklarativ. Es ist kein Code im Backend oder Frontend erforderlich.
+Ein Template ist vollständig deklarativ: eine `template.yaml` im Format
+[AppTemplate](../architecture/template-model.md), optional eine `README.md`
+und ein Logo. Es ist kein Code im Backend oder Frontend nötig und keine eigene
+KRO-ResourceGraphDefinition – das Backend übersetzt das Template in eine
+Instanz der generischen `Application`-RGD.
 
-In dieser Anleitung erstellen wir beispielhaft ein Template für einen **PostgreSQL-Datenbank-Service**.
+In dieser Anleitung entsteht beispielhaft ein Template für **Streamlit**.
 
 ---
 
 ## 📝 Schritt 1: Verzeichnis anlegen
 
-Erstelle einen neuen Ordner unter `templates/`:
-
 ```bash
-mkdir -p templates/postgres
+mkdir -p templates/streamlit
 ```
 
 ---
 
-## ⚙️ Schritt 2: KRO ResourceGraphDefinition (`rgd.yaml`) erstellen
-
-Erstelle die Datei `templates/postgres/rgd.yaml`:
+## ⚙️ Schritt 2: `template.yaml` schreiben
 
 ```yaml
-apiVersion: kro.run/v1alpha1
-kind: ResourceGraphDefinition
-metadata:
-  name: postgres
-spec:
-  schema:
-    apiVersion: v1alpha1
-    kind: PostgresInstance
-    spec:
-      # Konfigurierbare Parameter
-      storageSize: string | default="2Gi"
-      databaseName: string | default="appdb"
-      # Vom Backend befüllte Secret-Referenz
-      passwordSecretRef:
-        name: string | required=true
-        key: string | default="password"
-    status:
-      availableReplicas: ${deployment.status.?availableReplicas.orValue(0)}
-
-  resources:
-    # 1. PVC für Datenbank-Dateien
-    - id: pvc
-      template:
-        apiVersion: v1
-        kind: PersistentVolumeClaim
-        metadata:
-          name: ${schema.metadata.name}-data
-        spec:
-          accessModes: [ReadWriteOnce]
-          resources:
-            requests:
-              storage: ${schema.spec.storageSize}
-
-    # 2. Deployment
-    - id: deployment
-      template:
-        apiVersion: apps/v1
-        kind: Deployment
-        metadata:
-          name: ${schema.metadata.name}
-        spec:
-          replicas: 1
-          selector:
-            matchLabels:
-              app: ${schema.metadata.name}
-          template:
-            metadata:
-              labels:
-                app: ${schema.metadata.name}
-            spec:
-              containers:
-                - name: postgres
-                  image: postgres:16-alpine
-                  ports:
-                    - containerPort: 5432
-                  env:
-                    - name: POSTGRES_DB
-                      value: ${schema.spec.databaseName}
-                    - name: POSTGRES_USER
-                      value: postgres
-                    - name: POSTGRES_PASSWORD
-                      valueFrom:
-                        secretKeyRef:
-                          name: ${schema.spec.passwordSecretRef.name}
-                          key: ${schema.spec.passwordSecretRef.key}
-                  volumeMounts:
-                    - name: data
-                      mountPath: /var/lib/postgresql/data
-              volumes:
-                - name: data
-                  persistentVolumeClaim:
-                    claimName: ${pvc.metadata.name}
-
-    # 3. Service
-    - id: service
-      template:
-        apiVersion: v1
-        kind: Service
-        metadata:
-          name: ${schema.metadata.name}
-        spec:
-          ports:
-            - port: 5432
-              targetPort: 5432
-          selector:
-            app: ${schema.metadata.name}
-```
-
----
-
-## 🎨 Schritt 3: AppTemplate Metadaten (`catalog.yaml`) erstellen
-
-Erstelle die Datei `templates/postgres/catalog.yaml`:
-
-```yaml
-apiVersion: platform.skip.de/v1alpha1
+apiVersion: platform.skip.io/v1alpha1
 kind: AppTemplate
+
 metadata:
-  name: postgres
+  name: streamlit
+
 spec:
-  displayName: PostgreSQL Database
-  summary: Dedizierte PostgreSQL 16 Datenbankinstanz mit persistentem Speicher
+  displayName: Streamlit App
+  summary: Interaktive Data-Apps mit Streamlit
   version: 0.1.0
-  author: Team Database
-  category: databases
-  tags: [sql, postgres, relational]
-  maturity: experimental
+  author: Team Data
 
-  # Zeigt auf den KRO Kind aus der rgd.yaml
-  templateRef:
-    apiVersion: kro.run/v1alpha1
-    kind: PostgresInstance
+  categories: [data-science]
+  tags: [python, streamlit, dashboard]
 
-  # UI-Formularsteuerung
-  formHints:
-    order: [databaseName, storageSize]
-    labels:
-      databaseName: Name der Initialen Datenbank
-      storageSize: Festplattenspeicher
-    advanced: [storageSize]
-    hidden: [passwordSecretRef]  # Backend erzeugt das Passwort automatisch
+  description:
+    format: markdown
+    inline: |
+      Eine Streamlit-Instanz mit persistentem Arbeitsverzeichnis.
 
-  # Automatisches Passwort-Secret erzeugen
-  provisioning:
-    tokenSecrets:
-      - specField: passwordSecretRef
-        key: password
-        lengthBytes: 32
+  # Nutzereingaben – daraus generiert das Frontend das Formular
+  parameters:
+    - name: size
+      displayName: Größe
+      type: enum
+      default: small
+      values:
+        - name: small
+          displayName: Small (0.5 CPU, 1 GiB)
+          cpu: 500m
+          memory: 1Gi
+        - name: medium
+          displayName: Medium (1 CPU, 2 GiB)
+          cpu: "1"
+          memory: 2Gi
+    - name: storageSize
+      displayName: Speicher
+      type: string
+      pattern: "^[0-9]+(Mi|Gi)$"
+      default: 1Gi
+    - name: llmAccess
+      displayName: LLM-Zugang
+      description: OPENAI_* Variablen für das Plattform-Gateway setzen
+      type: boolean
+      default: false
+
+  # Optionaler Plattformdienst
+  capabilities:
+    - name: llm
+      type: llm-access
+      class: standard
+      when: ${parameters.llmAccess}
+      properties:
+        models: [mistral-small]
+
+  # Die laufende Komponente
+  components:
+    - name: streamlit
+      image: ghcr.io/example/streamlit-app:1.0
+      ports:
+        - name: http
+          containerPort: 8501
+      expose:
+        - name: web
+          type: http
+          port: http
+      env:
+        - name: STREAMLIT_SERVER_HEADLESS
+          value: "true"
+      resources:
+        requests:
+          cpu: ${parameters.size.cpu}
+          memory: ${parameters.size.memory}
+        limits:
+          cpu: ${parameters.size.cpu}
+          memory: ${parameters.size.memory}
+      storage:
+        size: ${parameters.storageSize}
+        mountPath: /app/data
+      bindings:
+        - capability: llm
+          env:
+            endpoint: OPENAI_BASE_URL
+            credential: OPENAI_API_KEY
 ```
+
+Was passiert damit beim Deploy:
+
+- `parameters` werden validiert (Enum-Werte, Muster, Typen) und über `${parameters.…}` in die Komponente eingesetzt. Enum-Werte dürfen beliebige Zusatzfelder tragen (`cpu`, `memory`, `image`, …), die per `${parameters.size.cpu}` erreichbar sind.
+- Für jede aktive Capability legt das Backend einen `CapabilityClaim` `<app>-<capability>` an. Der `capability-operator` provisioniert den Dienst und schreibt `endpoint` und `api-key` in das Secret `<app>-<capability>-credentials`.
+- `bindings` verdrahten dieses Secret als Umgebungsvariablen (`secretKeyRef`), ohne dass das Template Secrets oder Endpunkte kennen muss.
+- Aus jeder Komponente entsteht eine `Application`-Instanz `<app>-<komponente>`; KRO erzeugt Deployment, ServiceAccount, einen Service (wenn `expose` gesetzt ist) und ein PVC (wenn `storage` gesetzt ist).
+
+!!! tip "Mehrere Komponenten"
+    Braucht die App z. B. eine Datenbank, wird sie als zweite Komponente ergänzt und über `${components.<name>.host}` (Service-DNS) und `${components.<name>.ports.<port>}` angesprochen. `templates/openwebui/template.yaml` zeigt das mit `open-webui` + `postgres`. Der Deploy-Status fasst alle Komponenten zusammen; Löschen entfernt alle.
+
+Optional: `README.md` (über `description.file`) und ein Logo (`logo.file`) im selben Verzeichnis ablegen, so wie `templates/jupyter/`.
 
 ---
 
-## 🚀 Schritt 4: Template registrieren und testen
+## 🚀 Schritt 3: Testen
 
-Wende das neue Template einfach mit dem `just`-Befehl an:
+`templates/` ist als Host-Volume in den k3d-Cluster gemountet und das Backend liest `template.yaml` direkt von dort. Es ist kein Apply-Schritt nötig, nur ein erneutes Einlesen des Katalogs:
 
 ```bash
-just templates
+curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload
+curl -s -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/streamlit | jq .parameters
 ```
 
-### Validierung:
-1. Öffne die Web-Oberfläche [http://localhost:5173](http://localhost:5173).
-2. Das neue Template **PostgreSQL Database** erscheint sofort im Katalog.
-3. Klicke darauf: Es werden nur die Felder *Name der Initialen Datenbank* und *Festplattenspeicher* angezeigt.
-4. Klicke auf **Deploy**: Das Backend generiert das Passwort-Secret, legt die `PostgresInstance`-CR an und KRO erstellt PVC, Deployment und Service.
+1. `make test` – die Backend-Tests laden alle Templates aus `templates/` und schlagen fehl, wenn eine `template.yaml` ungültig ist (z. B. ein Binding auf eine unbekannte Capability oder ein `expose` auf einen unbekannten Port).
+2. Web-UI unter [http://localhost:8080](http://localhost:8080) öffnen: Das Template erscheint im Katalog, das Formular zeigt die Parameter mit ihren `displayName`s.
+3. Deploy klicken und beobachten:
+
+```bash
+kubectl get applications.kro.run,claims -n team-data
+kubectl get all,pvc -n team-data -l app.kubernetes.io/part-of=<app-name>
+```
+
+Ohne LLM-Zugang startet der Pod sofort; mit `llmAccess: true` wartet er (`CreateContainerConfigError`), bis der Claim `Ready` ist und das Secret existiert, und startet dann von selbst.
