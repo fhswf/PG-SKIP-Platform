@@ -14,6 +14,7 @@ from auth.dtos import AuthenticatedUser
 from auth.oidc import get_current_user
 from storage.dtos import (
     FileInfo,
+    FolderCreateRequest,
     PresignedUrlResponse,
     ShareInfo,
     ShareRequest,
@@ -75,14 +76,27 @@ async def upload_file(
 
 @router.delete("/files", status_code=status.HTTP_204_NO_CONTENT)
 def delete_file(
-    path: str = Query(..., description="Relativer Pfad der Datei im Home-Verzeichnis"),
+    path: str = Query(..., description="Relativer Pfad der Datei oder des Ordners im Home-Verzeichnis"),
     user: AuthenticatedUser = Depends(get_current_user),
     service: StorageService = Depends(get_storage_service),
 ) -> Response:
-    """Loescht eine Datei im persoenlichen Home-Verzeichnis."""
+    """Loescht eine Datei oder einen Ordner im persoenlichen Home-Verzeichnis."""
     try:
         service.delete_user_file(user, path=path)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
+    except Exception as exc:
+        raise _translate_error(exc) from exc
+
+
+@router.post("/folders", response_model=FileInfo, status_code=status.HTTP_201_CREATED)
+def create_folder(
+    body: FolderCreateRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    service: StorageService = Depends(get_storage_service),
+) -> FileInfo:
+    """Erstellt einen neuen Unterordner im Home-Verzeichnis."""
+    try:
+        return service.create_user_folder(user, folder_name=body.name, parent=body.parent)
     except Exception as exc:
         raise _translate_error(exc) from exc
 

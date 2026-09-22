@@ -237,8 +237,36 @@ class StorageService:
             is_dir=False,
         )
 
+    def create_user_folder(
+        self, user: AuthenticatedUser, folder_name: str, parent: str = ""
+    ) -> FileInfo:
+        """Erstellt einen neuen Ordner im Home-Verzeichnis durch Anlegen eines .keep-Markers."""
+        if not self.is_configured:
+            raise StorageAccessDeniedError("Storage ist nicht konfiguriert")
+        base_prefix = self.home_prefix(user.username)
+        clean_name = folder_name.strip("/").replace("..", "")
+        clean_parent = parent.strip("/").replace("..", "")
+        rel_folder = f"{clean_parent}/{clean_name}" if clean_parent else clean_name
+        full_key = f"{base_prefix}{rel_folder}/.keep"
+
+        client = self._get_client()
+        client.put_object(
+            Bucket=self.bucket_name,
+            Key=full_key,
+            Body=b"",
+            ContentType="application/octet-stream",
+        )
+        logger.info("Ordner '%s' fuer Benutzer %s erstellt.", rel_folder, user.username)
+        return FileInfo(
+            key=rel_folder,
+            name=clean_name,
+            size_bytes=0,
+            last_modified=datetime.now(timezone.utc),
+            is_dir=True,
+        )
+
     def delete_user_file(self, user: AuthenticatedUser, path: str) -> bool:
-        """Loescht eine Datei im Home-Verzeichnis des Benutzers."""
+        """Loescht eine Datei oder einen Ordner im Home-Verzeichnis des Benutzers."""
         if not self.is_configured:
             raise StorageAccessDeniedError("Storage ist nicht konfiguriert")
         clean_path = path.strip("/")
@@ -251,8 +279,27 @@ class StorageService:
             full_key = f"{self.home_prefix(user.username)}{clean_path}"
 
         client = self._get_client()
-        client.delete_object(Bucket=self.bucket_name, Key=full_key)
-        logger.info("Datei '%s' geloescht durch %s.", full_key, user.username)
+        folder_prefix = full_key if full_key.endswith("/") else f"{full_key}/"
+        res = client.list_objects_v2(Bucket=self.bucket_name, Prefix=folder_prefix)
+        objects_to_delete = [
+            {"Key": item["Key"]}
+            for item in res.get("Contents", [])
+            if item.get("Key", "").startswith(folder_prefix)
+        ]
+        if objects_to_delete:
+            client.delete_objects(
+                Bucket=self.bucket_name,
+                Delete={"Objects": objects_to_delete},
+            )
+            # Auch den Ordner-Key selbst loeschen, falls vorhanden
+            try:
+                client.delete_object(Bucket=self.bucket_name, Key=full_key)
+            except Exception:
+                pass
+            logger.info("Ordner '%s' mit %d Objekten geloescht durch %s.", full_key, len(objects_to_delete), user.username)
+        else:
+            client.delete_object(Bucket=self.bucket_name, Key=full_key)
+            logger.info("Datei '%s' geloescht durch %s.", full_key, user.username)
         return True
 
     # ------------------------------------------------------------------

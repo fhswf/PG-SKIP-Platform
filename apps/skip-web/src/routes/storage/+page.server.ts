@@ -3,13 +3,14 @@ import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad, Actions } from './$types';
 import { fail, redirect } from '@sveltejs/kit';
 
-export const load: PageServerLoad = async ({ fetch, cookies, locals }) => {
+export const load: PageServerLoad = async ({ fetch, url, cookies, locals }) => {
 	const headers = getApiAuthHeaders(locals);
+	const currentFolder = url.searchParams.get('folder') ?? '';
 
 	const [overviewRes, filesRes, mySharesRes, sharedWithMeRes, usersRes, groupsRes] =
 		await Promise.all([
 			fetch(`${API_URL}/api/storage/overview`, { headers }),
-			fetch(`${API_URL}/api/storage/files`, { headers }),
+			fetch(`${API_URL}/api/storage/files?folder=${encodeURIComponent(currentFolder)}`, { headers }),
 			fetch(`${API_URL}/api/storage/shares/my`, { headers }),
 			fetch(`${API_URL}/api/storage/shares/shared-with-me`, { headers }),
 			fetch(`${API_URL}/api/users`, { headers }),
@@ -42,6 +43,7 @@ export const load: PageServerLoad = async ({ fetch, cookies, locals }) => {
 	return {
 		overview,
 		files,
+		currentFolder,
 		myShares,
 		sharedWithMe,
 		availableUsers: users,
@@ -83,6 +85,32 @@ export const actions: Actions = {
 		return { success: true, message: `Datei "${file.name}" erfolgreich hochgeladen.` };
 	},
 
+	createFolder: async ({ fetch, request, locals }) => {
+		const headers = getApiAuthHeaders(locals);
+		const form = await request.formData();
+		const name = String(form.get('name') ?? '').trim();
+		const parent = String(form.get('parent') ?? '').trim();
+
+		if (!name) {
+			return fail(400, { error: 'Bitte einen Ordnernamen eingeben.' });
+		}
+
+		const res = await fetch(`${API_URL}/api/storage/folders`, {
+			method: 'POST',
+			headers: { ...headers, 'Content-Type': 'application/json' },
+			body: JSON.stringify({ name, parent })
+		});
+
+		if (!res.ok) {
+			const body = await res.json().catch(() => ({}));
+			return fail(res.status, {
+				error: body.detail ?? `Ordner konnte nicht erstellt werden (${res.status})`
+			});
+		}
+
+		return { success: true, message: `Ordner "${name}" erfolgreich erstellt.` };
+	},
+
 	deleteFile: async ({ fetch, request, locals }) => {
 		const headers = getApiAuthHeaders(locals);
 		const form = await request.formData();
@@ -107,14 +135,14 @@ export const actions: Actions = {
 			});
 		}
 
-		return { success: true, message: 'Datei gelöscht.' };
+		return { success: true, message: 'Element gelöscht.' };
 	},
 
 	createShare: async ({ fetch, request, locals }) => {
 		const headers = getApiAuthHeaders(locals);
 		const form = await request.formData();
 		const path = String(form.get('path') ?? '');
-		const shareType = String(form.get('shareType') ?? 'user');
+		const shareType = String(form.get('shareType') ?? 'group');
 		const targetUser = String(form.get('targetUser') ?? '').trim();
 		const targetGroup = String(form.get('targetGroup') ?? '').trim();
 		const permission = String(form.get('permission') ?? 'read');

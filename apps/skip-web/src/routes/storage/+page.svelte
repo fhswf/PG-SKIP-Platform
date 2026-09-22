@@ -8,6 +8,7 @@
 	import { invalidateAll } from '$app/navigation';
 
 	import FolderIcon from '@lucide/svelte/icons/folder';
+	import FolderPlusIcon from '@lucide/svelte/icons/folder-plus';
 	import FileIcon from '@lucide/svelte/icons/file';
 	import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 	import DownloadIcon from '@lucide/svelte/icons/download';
@@ -17,13 +18,18 @@
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import UserIcon from '@lucide/svelte/icons/user';
 	import XIcon from '@lucide/svelte/icons/x';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let activeTab = $state<'home' | 'sharedWithMe' | 'myShares'>('home');
 	let isUploadOpen = $state(false);
-	let selectedFileForShare = $state<string | null>(null);
+	let isNewFolderOpen = $state(false);
+	let newFolderName = $state('');
+
+	let selectedItemForShare = $state<{ path: string; isDir: boolean } | null>(null);
 
 	let shareType = $state<'user' | 'group'>('group');
 	let targetUser = $state('');
@@ -52,6 +58,31 @@
 			return dateStr;
 		}
 	}
+
+	// Berechnet Breadcrumbs aus dem aktuellen Ordnerpfad (z. B. "ordner1/ordner2")
+	const breadcrumbs = $derived.by(() => {
+		const folder = data.currentFolder?.trim() || '';
+		if (!folder) return [];
+		const segments = folder.split('/').filter(Boolean);
+		let accumulated = '';
+		return segments.map((seg, i) => {
+			accumulated = accumulated ? `${accumulated}/${seg}` : seg;
+			return {
+				name: seg,
+				path: accumulated,
+				isLast: i === segments.length - 1
+			};
+		});
+	});
+
+	// Elternordner für "Eine Ebene nach oben"
+	const parentFolder = $derived.by(() => {
+		const folder = data.currentFolder?.trim() || '';
+		if (!folder) return null;
+		const segments = folder.split('/').filter(Boolean);
+		if (segments.length <= 1) return '';
+		return segments.slice(0, -1).join('/');
+	});
 </script>
 
 <svelte:head>
@@ -64,10 +95,14 @@
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">Dateien & Speicher</h1>
 			<p class="text-muted-foreground mt-1 text-sm">
-				Dein persönliches Home-Verzeichnis und geteilte Daten
+				Dein persönliches Home-Verzeichnis, Unterordner und geteilte Daten
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
+			<Button variant="outline" onclick={() => (isNewFolderOpen = true)} class="gap-2">
+				<FolderPlusIcon class="size-4" />
+				Neuer Ordner
+			</Button>
 			<Button onclick={() => (isUploadOpen = true)} class="gap-2">
 				<UploadIcon class="size-4" />
 				Datei hochladen
@@ -106,11 +141,11 @@
 
 		<Card.Root>
 			<Card.Header class="flex flex-row items-center justify-between pb-2">
-				<Card.Title class="text-sm font-medium">Eigene Dateien</Card.Title>
+				<Card.Title class="text-sm font-medium">Dateien im aktuellen Ordner</Card.Title>
 				<FileIcon class="text-muted-foreground size-4" />
 			</Card.Header>
 			<Card.Content>
-				<div class="text-2xl font-bold">{data.files.filter((f: any) => !f.is_dir).length}</div>
+				<div class="text-2xl font-bold">{data.files.length}</div>
 				<p class="text-muted-foreground mt-1 text-xs">
 					{data.myShares.length} aktive Freigabe(n)
 				</p>
@@ -119,7 +154,7 @@
 
 		<Card.Root>
 			<Card.Header class="flex flex-row items-center justify-between pb-2">
-				<Card.Title class="text-sm font-medium">Speicherbelegung</Card.Title>
+				<Card.Title class="text-sm font-medium">Gesamtspeicher</Card.Title>
 				<HardDriveIcon class="text-muted-foreground size-4" />
 			</Card.Header>
 			<Card.Content>
@@ -142,7 +177,7 @@
 			}`}
 			onclick={() => (activeTab = 'home')}
 		>
-			Mein Home-Verzeichnis ({data.files.filter((f: any) => !f.is_dir).length})
+			Mein Home-Verzeichnis
 		</button>
 		<button
 			type="button"
@@ -170,15 +205,68 @@
 
 	<!-- Tab 1: Mein Home-Verzeichnis -->
 	{#if activeTab === 'home'}
+		<!-- Breadcrumb-Navigation -->
+		<div class="mb-4 flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-4 py-2.5 text-sm">
+			<div class="flex items-center gap-1.5 flex-wrap">
+				<a
+					href="/storage"
+					class={`flex items-center gap-1.5 font-medium hover:text-foreground transition-colors ${
+						!data.currentFolder ? 'text-foreground' : 'text-muted-foreground'
+					}`}
+				>
+					<FolderIcon class="size-4 text-primary" />
+					<span>Home</span>
+				</a>
+
+				{#each breadcrumbs as b}
+					<ChevronRightIcon class="size-3.5 text-muted-foreground" />
+					{#if b.isLast}
+						<span class="font-medium text-foreground">{b.name}</span>
+					{:else}
+						<a
+							href={`/storage?folder=${encodeURIComponent(b.path)}`}
+							class="text-muted-foreground hover:text-foreground transition-colors"
+						>
+							{b.name}
+						</a>
+					{/if}
+				{/each}
+			</div>
+
+			{#if parentFolder !== null}
+				<Button
+					variant="ghost"
+					size="sm"
+					href={parentFolder ? `/storage?folder=${encodeURIComponent(parentFolder)}` : '/storage'}
+					class="gap-1.5 text-xs text-muted-foreground hover:text-foreground h-7 px-2"
+				>
+					<ArrowLeftIcon class="size-3.5" />
+					Eine Ebene hoch
+				</Button>
+			{/if}
+		</div>
+
 		{#if data.files.length === 0}
 			<Card.Root>
 				<Card.Content class="flex flex-col items-center justify-center py-16 text-center">
 					<FolderIcon class="text-muted-foreground/40 mb-3 size-12" />
-					<p class="text-muted-foreground text-sm">Noch keine Dateien im Home-Verzeichnis vorhanden.</p>
-					<Button onclick={() => (isUploadOpen = true)} class="mt-4 gap-2" variant="outline">
-						<UploadIcon class="size-4" />
-						Erste Datei hochladen
-					</Button>
+					<p class="text-muted-foreground text-sm">
+						{#if data.currentFolder}
+							Dieser Ordner ist noch leer.
+						{:else}
+							Noch keine Dateien oder Ordner im Home-Verzeichnis vorhanden.
+						{/if}
+					</p>
+					<div class="mt-4 flex gap-2">
+						<Button onclick={() => (isNewFolderOpen = true)} variant="outline" class="gap-2">
+							<FolderPlusIcon class="size-4" />
+							Ordner erstellen
+						</Button>
+						<Button onclick={() => (isUploadOpen = true)} class="gap-2">
+							<UploadIcon class="size-4" />
+							Datei hochladen
+						</Button>
+					</div>
 				</Card.Content>
 			</Card.Root>
 		{:else}
@@ -194,19 +282,25 @@
 					</Table.Header>
 					<Table.Body>
 						{#each data.files as file (file.key)}
-							<Table.Row>
+							<Table.Row class="hover:bg-muted/50 transition-colors">
 								<Table.Cell class="font-medium">
-									<div class="flex items-center gap-2">
-										{#if file.is_dir}
-											<FolderIcon class="text-amber-500 size-4" />
-										{:else}
+									{#if file.is_dir}
+										<a
+											href={`/storage?folder=${encodeURIComponent(file.key)}`}
+											class="flex items-center gap-2 hover:underline text-foreground group"
+										>
+											<FolderIcon class="text-amber-500 size-4 group-hover:scale-110 transition-transform" />
+											<span class="font-semibold">{file.name}</span>
+										</a>
+									{:else}
+										<div class="flex items-center gap-2">
 											<FileIcon class="text-muted-foreground size-4" />
-										{/if}
-										<span>{file.name}</span>
-									</div>
+											<span>{file.name}</span>
+										</div>
+									{/if}
 								</Table.Cell>
 								<Table.Cell class="text-muted-foreground text-sm font-mono">
-									{file.is_dir ? '-' : formatBytes(file.size_bytes)}
+									{file.is_dir ? 'Ordner' : formatBytes(file.size_bytes)}
 								</Table.Cell>
 								<Table.Cell class="text-muted-foreground text-sm">
 									{formatDate(file.last_modified)}
@@ -225,43 +319,46 @@
 												<DownloadIcon class="size-3.5" />
 												Download
 											</Button>
-											<Button
-												variant="outline"
-												size="sm"
-												onclick={() => {
-													selectedFileForShare = file.key;
-													shareType = 'group';
-													targetUser = '';
-													targetGroup = data.availableGroups[0] ?? '';
-												}}
-												title="Datei freigeben"
-												class="gap-1.5"
-											>
-												<Share2Icon class="size-3.5" />
-												Teilen
-											</Button>
-											<form
-												method="POST"
-												action="?/deleteFile"
-												use:enhance={() => {
-													return async ({ update }) => {
-														await update();
-														await invalidateAll();
-													};
-												}}
-											>
-												<input type="hidden" name="path" value={file.key} />
-												<Button
-													variant="ghost"
-													size="icon"
-													type="submit"
-													title="Datei löschen"
-													class="text-destructive hover:bg-destructive/10 size-8"
-												>
-													<Trash2Icon class="size-3.5" />
-												</Button>
-											</form>
 										{/if}
+
+										<!-- Freigeben: Funktioniert jetzt fuer DATEIEN und GANZE ORDNER -->
+										<Button
+											variant="outline"
+											size="sm"
+											onclick={() => {
+												selectedItemForShare = { path: file.key, isDir: file.is_dir };
+												shareType = 'group';
+												targetUser = '';
+												targetGroup = data.availableGroups[0] ?? '';
+											}}
+											title={file.is_dir ? 'Ganzen Ordner freigeben' : 'Datei freigeben'}
+											class="gap-1.5"
+										>
+											<Share2Icon class="size-3.5" />
+											Teilen
+										</Button>
+
+										<form
+											method="POST"
+											action="?/deleteFile"
+											use:enhance={() => {
+												return async ({ update }) => {
+													await update();
+													await invalidateAll();
+												};
+											}}
+										>
+											<input type="hidden" name="path" value={file.key} />
+											<Button
+												variant="ghost"
+												size="icon"
+												type="submit"
+												title={file.is_dir ? 'Ordner löschen' : 'Datei löschen'}
+												class="text-destructive hover:bg-destructive/10 size-8"
+											>
+												<Trash2Icon class="size-3.5" />
+											</Button>
+										</form>
 									</div>
 								</Table.Cell>
 							</Table.Row>
@@ -278,7 +375,7 @@
 			<Card.Root>
 				<Card.Content class="flex flex-col items-center justify-center py-16 text-center">
 					<UsersIcon class="text-muted-foreground/40 mb-3 size-12" />
-					<p class="text-muted-foreground text-sm">Aktuell sind keine Dateien mit dir oder deinen Gruppen geteilt.</p>
+					<p class="text-muted-foreground text-sm">Aktuell sind keine Dateien oder Ordner mit dir oder deinen Gruppen geteilt.</p>
 				</Card.Content>
 			</Card.Root>
 		{:else}
@@ -286,7 +383,7 @@
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head>Datei / Pfad</Table.Head>
+							<Table.Head>Objekt / Pfad</Table.Head>
 							<Table.Head>Besitzer</Table.Head>
 							<Table.Head>Freigegeben für</Table.Head>
 							<Table.Head>Berechtigung</Table.Head>
@@ -355,7 +452,7 @@
 			<Card.Root>
 				<Card.Content class="flex flex-col items-center justify-center py-16 text-center">
 					<Share2Icon class="text-muted-foreground/40 mb-3 size-12" />
-					<p class="text-muted-foreground text-sm">Du hast bisher keine Dateien freigegeben.</p>
+					<p class="text-muted-foreground text-sm">Du hast bisher keine Dateien oder Ordner freigegeben.</p>
 				</Card.Content>
 			</Card.Root>
 		{:else}
@@ -363,7 +460,7 @@
 				<Table.Root>
 					<Table.Header>
 						<Table.Row>
-							<Table.Head>Datei</Table.Head>
+							<Table.Head>Freigegebener Pfad</Table.Head>
 							<Table.Head>Freigegeben an</Table.Head>
 							<Table.Head>Berechtigung</Table.Head>
 							<Table.Head>Erstellt am</Table.Head>
@@ -433,7 +530,69 @@
 		{/if}
 	{/if}
 
-	<!-- Upload Modal -->
+	<!-- Modal: Neuer Ordner -->
+	{#if isNewFolderOpen}
+		<div class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+			<Card.Root class="w-full max-w-md shadow-2xl border-border">
+				<Card.Header class="flex flex-row items-center justify-between pb-3">
+					<div>
+						<Card.Title class="text-lg">Neuen Ordner erstellen</Card.Title>
+						<Card.Description class="text-xs">
+							{#if data.currentFolder}
+								Im Ordner: <span class="font-mono text-foreground font-semibold">{data.currentFolder}</span>
+							{:else}
+								Im Stammverzeichnis (Home)
+							{/if}
+						</Card.Description>
+					</div>
+					<Button variant="ghost" size="icon" class="size-8" onclick={() => (isNewFolderOpen = false)}>
+						<XIcon class="size-4" />
+					</Button>
+				</Card.Header>
+
+				<form
+					method="POST"
+					action="?/createFolder"
+					use:enhance={() => {
+						return async ({ update }) => {
+							await update();
+							isNewFolderOpen = false;
+							newFolderName = '';
+							await invalidateAll();
+						};
+					}}
+				>
+					<Card.Content class="space-y-4">
+						<input type="hidden" name="parent" value={data.currentFolder || ''} />
+						<div>
+							<label for="folder-name-input" class="text-sm font-medium mb-1.5 block">Ordnername</label>
+							<input
+								id="folder-name-input"
+								type="text"
+								name="name"
+								placeholder="z. B. forschungsdaten, messungen"
+								bind:value={newFolderName}
+								required
+								class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
+							/>
+						</div>
+					</Card.Content>
+
+					<Card.Footer class="border-t border-border/50 flex justify-end gap-2 py-3">
+						<Button variant="outline" size="sm" type="button" onclick={() => (isNewFolderOpen = false)}>
+							Abbrechen
+						</Button>
+						<Button size="sm" type="submit" class="gap-1.5">
+							<FolderPlusIcon class="size-3.5" />
+							Erstellen
+						</Button>
+					</Card.Footer>
+				</form>
+			</Card.Root>
+		</div>
+	{/if}
+
+	<!-- Modal: Datei hochladen -->
 	{#if isUploadOpen}
 		<div class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
 			<Card.Root class="w-full max-w-md shadow-2xl border-border">
@@ -441,7 +600,11 @@
 					<div>
 						<Card.Title class="text-lg">Datei hochladen</Card.Title>
 						<Card.Description class="text-xs">
-							Lade eine Datei direkt in dein Home-Verzeichnis
+							{#if data.currentFolder}
+								Zielordner: <span class="font-mono text-foreground font-semibold">{data.currentFolder}</span>
+							{:else}
+								Ziel: Stammverzeichnis (Home)
+							{/if}
 						</Card.Description>
 					</div>
 					<Button variant="ghost" size="icon" class="size-8" onclick={() => (isUploadOpen = false)}>
@@ -462,6 +625,7 @@
 					}}
 				>
 					<Card.Content class="space-y-4">
+						<input type="hidden" name="folder" value={data.currentFolder || ''} />
 						<div>
 							<label for="file-upload" class="text-sm font-medium mb-1.5 block">Datei auswählen</label>
 							<input
@@ -488,22 +652,24 @@
 		</div>
 	{/if}
 
-	<!-- Share Modal (Users & Groups) -->
-	{#if selectedFileForShare}
+	<!-- Modal: Freigeben (Fuer DATEIEN oder ORDNER) -->
+	{#if selectedItemForShare}
 		<div class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
 			<Card.Root class="w-full max-w-md shadow-2xl border-border">
 				<Card.Header class="flex flex-row items-center justify-between pb-3">
 					<div>
-						<Card.Title class="text-lg">Datei freigeben</Card.Title>
+						<Card.Title class="text-lg">
+							{selectedItemForShare.isDir ? 'Ordner freigeben' : 'Datei freigeben'}
+						</Card.Title>
 						<Card.Description class="text-xs font-mono">
-							{selectedFileForShare}
+							{selectedItemForShare.path}
 						</Card.Description>
 					</div>
 					<Button
 						variant="ghost"
 						size="icon"
 						class="size-8"
-						onclick={() => (selectedFileForShare = null)}
+						onclick={() => (selectedItemForShare = null)}
 					>
 						<XIcon class="size-4" />
 					</Button>
@@ -516,13 +682,13 @@
 					use:enhance={() => {
 						return async ({ update }) => {
 							await update();
-							selectedFileForShare = null;
+							selectedItemForShare = null;
 							await invalidateAll();
 						};
 					}}
 				>
 					<Card.Content class="space-y-4">
-						<input type="hidden" name="path" value={selectedFileForShare} />
+						<input type="hidden" name="path" value={selectedItemForShare.path} />
 						<input type="hidden" name="shareType" value={shareType} />
 
 						<!-- Share Type Selection (Group vs User) -->
@@ -632,17 +798,25 @@
 						<div class="rounded-md border border-border/50 bg-muted/40 p-3 text-xs text-muted-foreground flex gap-2 items-start">
 							<ShieldCheckIcon class="size-4 shrink-0 text-primary mt-0.5" />
 							<div>
-								{#if shareType === 'group'}
-									Alle Authentik-Benutzer, die der Gruppe <strong class="text-foreground">{targetGroup || '...'}</strong> angehören, erhalten sofort Zugriff auf diese Datei.
+								{#if selectedItemForShare.isDir}
+									{#if shareType === 'group'}
+										💡 Alle Mitglieder von <strong class="text-foreground">{targetGroup || '...'}</strong> erhalten automatisch Zugriff auf diesen Ordner und <strong>alle darin enthaltenen Dateien</strong>.
+									{:else}
+										💡 Der Benutzer <strong class="text-foreground">{targetUser || '...'}</strong> erhält Zugriff auf diesen Ordner und <strong>alle darin enthaltenen Dateien</strong>.
+									{/if}
 								{:else}
-									Der Benutzer <strong class="text-foreground">{targetUser || '...'}</strong> erhält sofortigen Zugriff auf diese Datei.
+									{#if shareType === 'group'}
+										Alle Authentik-Benutzer der Gruppe <strong class="text-foreground">{targetGroup || '...'}</strong> erhalten sofort Zugriff auf diese Datei.
+									{:else}
+										Der Benutzer <strong class="text-foreground">{targetUser || '...'}</strong> erhält sofortigen Zugriff auf diese Datei.
+									{/if}
 								{/if}
 							</div>
 						</div>
 					</Card.Content>
 
 					<Card.Footer class="border-t border-border/50 flex justify-end gap-2 py-3">
-						<Button variant="outline" size="sm" type="button" onclick={() => (selectedFileForShare = null)}>
+						<Button variant="outline" size="sm" type="button" onclick={() => (selectedItemForShare = null)}>
 							Abbrechen
 						</Button>
 						<Button size="sm" type="submit" class="gap-1.5">

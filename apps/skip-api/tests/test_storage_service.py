@@ -158,3 +158,44 @@ def test_upload_and_delete_user_file(storage_service, mock_s3):
         Bucket="skip-storage",
         Key="home/alice/report.pdf",
     )
+
+
+def test_create_user_folder(storage_service, mock_s3):
+    alice = AuthenticatedUser(username="alice", groups=[])
+    folder_info = storage_service.create_user_folder(alice, folder_name="experiments", parent="project-a")
+
+    assert folder_info.name == "experiments"
+    assert folder_info.key == "project-a/experiments"
+    assert folder_info.is_dir is True
+    mock_s3.put_object.assert_called_with(
+        Bucket="skip-storage",
+        Key="home/alice/project-a/experiments/.keep",
+        Body=b"",
+        ContentType="application/octet-stream",
+    )
+
+
+def test_delete_user_folder_recursively(storage_service, mock_s3):
+    alice = AuthenticatedUser(username="alice", groups=[])
+    # Mock list_objects_v2 to return nested folder files
+    mock_s3.list_objects_v2.return_value = {
+        "Contents": [
+            {"Key": "home/alice/project-a/file1.csv"},
+            {"Key": "home/alice/project-a/sub/file2.csv"},
+            {"Key": "home/alice/project-a/.keep"},
+        ]
+    }
+
+    deleted = storage_service.delete_user_file(alice, "project-a")
+    assert deleted is True
+    mock_s3.delete_objects.assert_called_with(
+        Bucket="skip-storage",
+        Delete={
+            "Objects": [
+                {"Key": "home/alice/project-a/file1.csv"},
+                {"Key": "home/alice/project-a/sub/file2.csv"},
+                {"Key": "home/alice/project-a/.keep"},
+            ]
+        },
+    )
+
