@@ -18,9 +18,9 @@ spec:
     spec:
       containers:
         - name: minio
-          image: quay.io/minio/minio:latest
+          image: pgsty/silo:latest
           command:
-            - minio
+            - silo
             - server
             - /data
             - --console-address

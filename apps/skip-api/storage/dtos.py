@@ -25,6 +25,13 @@ class FileInfo(BaseModel):
     is_dir: bool = False
 
 
+class FolderCreateRequest(BaseModel):
+    """Anfrage zum Erstellen eines neuen Ordners."""
+
+    name: str = Field(description="Name des neuen Ordners")
+    parent: str = Field(default="", description="Optionaler Elternordner")
+
+
 class ShareRequest(BaseModel):
     """Anfrage zum Freigeben einer Datei oder eines Ordners."""
 
