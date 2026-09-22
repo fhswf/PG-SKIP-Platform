@@ -8,6 +8,7 @@ from .dtos import (
     UserProfile,
     UserSearchResult,
     UserSummary,
+    GroupSearchResult,
 )
 from .oidc import get_current_user
 from .service import allowed_namespaces_for, configured_namespaces
@@ -49,3 +50,13 @@ def search_users(
     """Aktive Authentik-Benutzer fuer die Autovervollstaendigung beim Teilen."""
     users = authentik.search_users(query) if authentik else []
     return UserSearchResult(users=[UserSummary(**item) for item in users])
+
+
+@router.get("/groups", response_model=GroupSearchResult)
+def list_groups(
+    _: AuthenticatedUser = Depends(get_current_user),
+    authentik: AuthentikClient | None = Depends(get_authentik_client),
+) -> GroupSearchResult:
+    """Verfuegbare Authentik-Gruppen fuer Gruppenfreigaben."""
+    groups = authentik.list_groups() if authentik else []
+    return GroupSearchResult(groups=groups)

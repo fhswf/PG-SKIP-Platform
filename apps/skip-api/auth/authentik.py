@@ -183,6 +183,21 @@ class AuthentikClient:
             if user.get("is_active") and user.get("type") == "internal"
         ]
 
+    def list_groups(self) -> list[str]:
+        try:
+            with self._client() as client:
+                res = client.get("/core/groups/")
+                res.raise_for_status()
+        except httpx.HTTPError as exc:
+            logger.warning("Gruppensuche in Authentik fehlgeschlagen: %s", exc)
+            return []
+        results: list[str] = []
+        for g in res.json().get("results", []):
+            name = g.get("name", "")
+            if not name.startswith("app-") and not name.startswith("authentik"):
+                results.append(name)
+        return sorted(results)
+
 
 @lru_cache
 def get_authentik_client() -> AuthentikClient | None:

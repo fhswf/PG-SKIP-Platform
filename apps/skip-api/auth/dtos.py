@@ -38,3 +38,7 @@ class UserSummary(BaseModel):
 
 class UserSearchResult(BaseModel):
     users: list[UserSummary]
+
+
+class GroupSearchResult(BaseModel):
+    groups: list[str]
