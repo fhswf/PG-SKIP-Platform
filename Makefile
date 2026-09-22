@@ -13,6 +13,7 @@ LITELLM_CHART         := oci://ghcr.io/berriai/litellm-helm
 LITELLM_CHART_VERSION := 1.101.0
 LITELLM_VALUES        := $(LOCAL_DIR)/dependencies/litellm/values.yaml
 AUTHENTIK_DIR         := $(LOCAL_DIR)/dependencies/authentik
+MINIO_DIR             := $(LOCAL_DIR)/dependencies/minio
 
 PYTHON_APPS := apps/skip-api apps/capability-operator
 
@@ -23,7 +24,7 @@ PYTHON_APPS := apps/skip-api apps/capability-operator
 	docs-start docs-stop docs-clean \
 	create-cluster start-local restart-local stop-local delete-local \
 	init-local reset-local dev nuke load-env bootstrap install-litellm \
-	install-authentik status
+	install-authentik install-minio status
 
 help: ## Alle Targets auflisten
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -79,7 +80,7 @@ delete-local: ## Lokalen Cluster loeschen
 # Lokales Setup
 # ------------------------------------------
 
-init-local: create-cluster load-env bootstrap install-authentik install-litellm dev ## Cluster erstellen, bootstrappen, Authentik + LiteLLM installieren und Dev-Loop starten
+init-local: create-cluster load-env bootstrap install-authentik install-litellm install-minio dev ## Cluster erstellen, bootstrappen, Authentik, LiteLLM + MinIO installieren und Dev-Loop starten
 
 reset-local: delete-local init-local ## Cluster loeschen und komplett neu aufsetzen
 
@@ -139,6 +140,19 @@ install-authentik: load-env ## Authentik als lokale Dev-Fixture installieren (Na
 	kubectl -n authentik rollout status deploy/authentik-server --timeout=10m
 	@echo "--- Authentik erreichbar unter http://auth.localhost:8080 (akadmin / AdminPw, max.mustermann / Start123!) ---"
 
+# Lokale Dev-Fixture: MinIO als S3-kompatibler Objektspeicher fuer skip-api.
+# Liest MINIO_ROOT_* aus deploy/local/.env ins Secret minio-env.
+install-minio: load-env ## MinIO als lokale Dev-Fixture installieren (Namespace minio)
+	@set -a; . $(ENV_FILE); set +a; \
+	kubectl create namespace minio --dry-run=client -o yaml | kubectl apply -f - ; \
+	kubectl -n minio create secret generic minio-env \
+		--from-literal=MINIO_ROOT_USER="$${MINIO_ROOT_USER:-minioadmin}" \
+		--from-literal=MINIO_ROOT_PASSWORD="$${MINIO_ROOT_PASSWORD:-minioadmin123}" \
+		--dry-run=client -o yaml | kubectl apply -f - ;
+	kubectl apply -k $(MINIO_DIR)
+	kubectl -n minio rollout status deploy/minio --timeout=5m
+	@echo "--- MinIO erreichbar unter Console http://minio.localhost:8080, S3-API http://s3.localhost:8080 (minioadmin / minioadmin123) ---"
+
 # ------------------------------------------
 # Util
 # ------------------------------------------
@@ -148,4 +162,5 @@ status: ## KRO-Pods, ResourceGraphDefinitions und CapabilityClaims anzeigen
 	@echo "--- Resource Graph Definitions:"; kubectl get resourcegraphdefinitions
 	@echo "--- Authentik Pods:"; kubectl get pods -n authentik 2>/dev/null || echo "  (nicht installiert)"
 	@echo "--- LiteLLM Pods:"; kubectl get pods -n litellm 2>/dev/null || echo "  (nicht installiert)"
+	@echo "--- MinIO Pods:"; kubectl get pods -n minio 2>/dev/null || echo "  (nicht installiert)"
 	@echo "--- CapabilityClaims:"; kubectl get claims -A

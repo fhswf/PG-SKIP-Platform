@@ -120,5 +120,8 @@ export function getApiAuthHeaders(locals: App.Locals): Record<string, string> {
 	if (locals.token) {
 		return { Authorization: `Bearer ${locals.token}` };
 	}
+	if (locals.user?.username) {
+		return { 'X-User': locals.user.username };
+	}
 	return { 'X-User': 'developer@skip.de' };
 }

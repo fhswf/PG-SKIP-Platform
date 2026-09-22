@@ -39,14 +39,15 @@ graph LR
 [MinIO](https://min.io/) ist ein extrem performanter, Kubernetes-nativer S3-kompatibler Objektspeicher.
 
 ### Einsatzzweck in SKIP
+- **Benutzer-Home-Verzeichnis**: Jeder Benutzer erhält einen isolierten Bereich (`home/<username>/`) für persönliche Skripte, Notizbücher und Arbeitsdaten.
+- **Dateifreigabe (Sharing)**: Gezielte Freigabe von Dateien oder Ordnern an andere Benutzer oder Authentik-Gruppen über `/api/storage/shares`.
 - **Datensätze & Artefakte**: Speichern von Trainingsdaten, CSVs, Parquet-Dateien und Modellergebnissen aus Notebooks.
 - **Modell-Gewichte**: Persistierung von ML- und Deep-Learning-Modellen.
-- **Backups**: Zentrale Zwischenablage für exportierte Artefakte.
 
 ### Anbindung
-- **Betrieb**: MinIO wird vom Infrastruktur-Repository bereitgestellt (`StatefulSet`, Persistenz, Zugangsdaten, Domain). Endpunkt und Credentials kommen aus dessen Secret-Management, nicht aus diesem Repository.
-- **Nutzung**: Workloads sprechen MinIO über gängige S3-SDKs (z. B. `boto3`, `s3fs`) mit dem von der Infrastruktur vorgegebenen Endpunkt an.
-- **Status**: Es gibt derzeit keine Capability für Objektspeicher im `capability-operator` und keine lokale MinIO-Instanz im Dev-Cluster.
+- **Betrieb**: MinIO wird vom Infrastruktur-Repository bereitgestellt (`StatefulSet`, Persistenz, Zugangsdaten, Domain). Endpunkt und Credentials kommen aus dessen Secret-Management.
+- **Lokale Dev-Fixture**: Für lokale Tests steht eine Dev-Fixture unter `deploy/local/dependencies/minio/` bereit, die über `make install-minio` im Namespace `minio` gestartet wird (Console: [http://minio.localhost:8080](http://minio.localhost:8080), S3-API: `http://s3.localhost:8080`).
+- **Nutzung**: `skip-api` verwaltet Home-Präfixe und Freigaben über `/api/storage`. Workloads greifen über gängige S3-SDKs (z. B. `boto3`, `s3fs`) mit den bereitgestellten Umgebungsvariablen (`S3_ENDPOINT_URL`, `S3_BUCKET_NAME`) darauf zu.
 
 ---
 
