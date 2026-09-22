@@ -91,6 +91,124 @@ Die `!Env`-Werte kommen aus `deploy/local/.env`; `make install-authentik` schrei
 
 ---
 
+## 👤 Benutzerverwaltung & Bereitstellung
+
+!!! warning "Benutzeranlage ausschließlich über Authentik"
+    Neue Benutzerkonten können **nicht** über die SKIP-Plattform angelegt werden. Die Verwaltung von Identitäten (Neuanlage, Passwortvergabe, Passwort-Reset, 2-Faktor-Authentifizierung, Aktivierung/Sperrung) obliegt **ausschließlich dem Identity Provider Authentik** bzw. einem daran angebundenen Verzeichnisdienst (z. B. Active Directory, OpenLDAP, SAML/OIDC-Upstream).
+
+    **Zero-Password-Policy der Plattform:**
+    Das Plattform-Frontend (`skip-web`) und das Backend (`skip-api`) verarbeiten oder speichern zu keinem Zeitpunkt Benutzerpasswörter. Die Authentifizierung erfolgt vollständig out-of-band via OIDC-Redirect im Browser. Die Plattform erhält nach erfolgreichem Login lediglich ein kryptografisch signiertes JWT (Bearer-Token) mit den Identitätsdaten und Gruppenmitgliedschaften.
+
+### Neuen Benutzer in Authentik anlegen (Admin-UI)
+
+1. Öffne die Authentik Admin-Oberfläche: [http://auth.localhost:8080/if/admin/](http://auth.localhost:8080/if/admin/)
+2. Melde dich als Administrator an (lokale Umgebung: `akadmin` / `AdminPw`).
+3. Navigiere zu **Directory** $\rightarrow$ **Users** und klicke auf **Create**.
+4. Trage **Username** (z. B. `erika.musterfrau`), **Name** und **Email** ein.
+5. Klicke auf den neu angelegten Benutzer, wähle den Reiter **Password** und setze ein Initialpasswort.
+6. Optional: Weise den Benutzer unter **Groups** einer globalen Gruppe zu (z. B. `team-data` oder `skip-admins`).
+7. Der Benutzer kann sich nun sofort an der SKIP-Plattform anmelden und über die Autocomplete-Suche von Kollegen gefunden und in Apps oder Teams eingeladen werden.
+
+---
+
+## 👥 Gruppen-Konzepte: Globale Gruppen, App-Gruppen & Teams
+
+In der SKIP-Plattform existieren drei klar voneinander abgegrenzte Arten von Gruppen in Authentik:
+
+```mermaid
+graph TD
+    subgraph Authentik["Authentik Identity Provider"]
+        subgraph Global["1. Globale Gruppen"]
+            AdminGrp["skip-admins<br/>(Plattform-Administratoren)"]
+            TenantGrp["team-data<br/>(Feste Namespaces / Institute)"]
+        end
+        subgraph Apps["2. Dynamische App-Gruppen"]
+            AppGrp["app-user-max-jupyter<br/>(Lese- & Kollaborationszugriff)"]
+        end
+        subgraph Teams["3. Self-Service Teams"]
+            TeamGrp["team-ki-forschung<br/>(type: team, owner: max.mustermann)"]
+        end
+    end
+
+    AdminGrp -->|Vollzugriff| Platform["SKIP Plattform"]
+    TenantGrp -->|Zusätzlicher K8s-Namespace| Platform
+    AppGrp -->|Zugriff auf geteilte App| Platform
+    TeamGrp -->|Kollaboration & Speicherfreigaben| Platform
+```
+
+| Gruppentyp | Namensschema | Verwaltet durch | Zweck & Berechtigungen |
+| :--- | :--- | :--- | :--- |
+| **Globale Gruppen** | `skip-admins`, `team-data` | Authentik-Admin / Blueprint / LDAP | Plattformweite Rollen, Berechtigung für globale Kubernetes-Namespaces (`ALLOWED_NAMESPACES`). |
+| **App-Gruppen** | `app-<namespace>-<name>` | `skip-api` (automatisch beim Deploy) | Sharing einzelner App-Instanzen. Mitglieder sehen die App in ihrem Workspace. Löschung erfolgt mit App-Uninstall. |
+| **Self-Service Teams** | `team-<teamname>` | Benutzer via `skip-web` (`/teams`) | Selbstorganisierte Arbeitsgruppen für Institute, Vorlesungen oder Projekte. Werden für Speicher- und Workspace-Freigaben genutzt. |
+
+---
+
+## 🤝 Self-Service Teams
+
+Mit Self-Service Teams können normale Plattform-Nutzer eigenständig Arbeitsgruppen gründen und Kollegen zur Zusammenarbeit einladen, ohne dass ein Systemadministrator in Authentik eingreifen muss.
+
+### Architektur & Berechtigungsmodell
+
+1. **Gründung:**
+   - Jeder authentifizierte Benutzer kann über die Navigation **Teams** (`/teams`) ein neues Team erstellen (z. B. `team-ki-forschung`).
+   - Das Backend (`skip-api`) validiert den Namen und legt die Gruppe in Authentik an.
+   - Die Gruppe erhält in Authentik strukturierte Metadaten-Attribute:
+     ```json
+     {
+       "type": "team",
+       "owner": "max.mustermann"
+     }
+     ```
+   - Der Ersteller wird automatisch als erstes Mitglied in die Gruppe eingetragen.
+
+2. **Mitgliederverwaltung:**
+   - **Rollen:** Der Ersteller gilt als **Besitzer** (`Owner`). Alle anderen Mitglieder sind reguläre **Mitglieder**.
+   - **Rechte:** Nur der Besitzer des Teams (sowie Plattform-Administratoren der Gruppe `skip-admins`) darf weitere Mitglieder hinzufügen oder entfernen.
+   - **Benutzerauswahl:** Neue Mitglieder werden über die Autocomplete-Suche (`GET /api/users?query=...`) aus den in Authentik registrierten Benutzern ausgewählt.
+   - Reguläre Mitglieder können das Team jederzeit eigenständig verlassen.
+
+3. **Auflösung:**
+   - Nur der Besitzer oder ein `skip-admin` kann das Team löschen (`DELETE /api/teams/{name}`).
+   - Das Backend entfernt die Gruppe rückstandsfrei aus Authentik.
+
+### Ablauf: Team anlegen & Mitglieder einladen
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Benutzer (max.mustermann)
+    participant Web as skip-web (Frontend)
+    participant API as skip-api (Backend)
+    participant Auth as Authentik REST-API
+
+    User->>Web: Öffnet /teams und klickt "Neues Team"
+    Web->>API: POST /api/teams {name: "ki-forschung"} (Bearer Token)
+    API->>API: Validiert Token & Name (team-ki-forschung)
+    API->>Auth: POST /api/v3/core/groups/ {name: "team-ki-forschung", attributes: {type: "team", owner: "max.mustermann"}}
+    Auth-->>API: 201 Created (Group UUID)
+    API->>Auth: POST /api/v3/core/groups/{id}/users/add/ {pk: max_pk}
+    Auth-->>API: 200 OK
+    API-->>Web: 201 Created (TeamResponse)
+    Web-->>User: Team wird im Dashboard angezeigt
+
+    Note over User,Auth: Kollegin einladen
+    User->>Web: Wählt "Mitglied einladen" (Suche: "erika")
+    Web->>API: GET /api/users?query=erika
+    API->>Auth: GET /api/v3/core/users/?search=erika
+    Auth-->>API: User-Objekt (erika.musterfrau, pk: 42)
+    API-->>Web: Autocomplete-Treffer
+    User->>Web: Bestätigt Einladung
+    Web->>API: POST /api/teams/team-ki-forschung/members {username: "erika.musterfrau"}
+    API->>API: Prüft: Ist Aufrufer Owner oder skip-admin? (Ja)
+    API->>Auth: POST /api/v3/core/groups/{id}/users/add/ {pk: 42}
+    Auth-->>API: 200 OK
+    API-->>Web: 200 OK
+    Web-->>User: Mitglied erscheint in der Tabelle
+```
+
+---
+
 ## 👥 Rollen & Namespaces
 
 | Wer | Darf deployen nach | Sieht |
@@ -112,13 +230,19 @@ Die `!Env`-Werte kommen aus `deploy/local/.env`; `make install-authentik` schrei
 - `src/lib/server/auth.ts`: `createAuthorizationUrl`, `exchangeCode` (nutzt `OIDC_TOKEN_URL`, sonst den Issuer), `extractUserProfile`, `getApiAuthHeaders` (setzt `Authorization: Bearer`, ohne Token lokal `X-User`).
 - `src/routes/auth/{login,callback,logout}`: OIDC-Handshake; `src/routes/login`: SKIP-Login-Seite.
 - `src/routes/deploy/[id]`: Namespace-Auswahl aus `GET /api/namespaces`; `src/routes/deployments`: Owner/Mitglied-Badges und Freigabe-Dialog.
+- `src/routes/teams/`: Self-Service Teams Dashboard (`+page.svelte`), Anlage-Modal, Mitgliederverwaltung und Einladungs-Dialog (`+page.server.ts`).
+- `src/lib/components/app-sidebar.svelte`: Navigationsleiste mit direktem Link zu `/teams`.
 
-### Backend (`apps/skip-api/auth/`)
+### Backend (`apps/skip-api/`)
 
-- `oidc.py`: `get_current_user` (Bearer-JWT via JWKS, lokal `X-User`-Fallback), `OidcSettings` aus `OIDC_*`.
-- `authentik.py`: REST-Client (`create_app_group`, `add_user_to_app_group`, `remove_user_from_app_group`, `get_app_group_members`, `search_users`). Fehler werden geloggt, nicht durchgereicht – ohne Authentik funktioniert die Plattform, nur ohne Sharing.
-- `service.py`: `user_namespace_name`, `allowed_namespaces_for` (persönlich + Gruppen, Admins alles).
-- `api.py`: `GET /api/me`, `GET /api/namespaces`, `GET /api/users?query=`.
+- `auth/oidc.py`: `get_current_user` (Bearer-JWT via JWKS, lokal `X-User`-Fallback), `OidcSettings` aus `OIDC_*`.
+- `auth/authentik.py`: REST-Client mit erweiterten Methoden:
+  - App-Gruppen: `create_app_group`, `add_user_to_app_group`, `remove_user_from_app_group`, `get_app_group_members`.
+  - Self-Service Teams: `create_team`, `list_teams`, `get_team`, `add_user_to_team`, `remove_user_from_team`, `delete_team`.
+  - Benutzersuche: `search_users`, `get_user_by_username`.
+- `auth/service.py`: `user_namespace_name`, `allowed_namespaces_for` (persönlich + Gruppen, Admins alles).
+- `auth/api.py`: `GET /api/me`, `GET /api/namespaces`, `GET /api/users?query=`.
+- `teams/`: Dediziertes Modul für Self-Service Teams (`dtos.py`, `errors.py`, `service.py`, `api.py` mit Router unter `/api/teams`).
 - `deploy/service.py`: setzt die Zugriffsregeln um (Owner-Label, `skip-admins`, App-Gruppe) und bietet `list_members`/`add_member`/`remove_member`.
 
 ---
