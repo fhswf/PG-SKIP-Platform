@@ -49,6 +49,19 @@ Das Frontend der SKIP-Plattform (`apps/skip-web`) ist eine moderne Webanwendung,
   - Bestätigungsbanner nach erfolgreichem Start.
   - Uninstall-Button für Besitzer zum Löschen der Instanz inkl. Secrets und Authentik-Gruppen.
 
+### 5. Dateimanager & Home-Verzeichnis (`/storage`)
+- **Persönliches Home-Verzeichnis**: Vollwertiger S3-Dateimanager für das persönliche Benutzer-Präfix (`home/<username>/`).
+- **Dateiverwaltung**: Uploads via Presigned PUT-URLs (ohne Backend-Traffic), Downloads, Datei- und Ordnerlöschung sowie Anlegen neuer Unterordner.
+- **Hierarchische Navigation**: Breadcrumbs zur intuitiven Navigation in tief verschachtelten Unterordnern.
+- **Granulares Teilen**: Modal zur Freigabe von Ordnern oder Dateien an Kollegen (per Benutzername) oder Arbeitsgruppen (per Team/Gruppe).
+- **Kollaborations-Reiter**: Trennung zwischen *„Meine Dateien“* und *„Für mich freigegeben“*.
+
+### 6. Teams & Kollaboration (`/teams`)
+- **Self-Service Teams**: Ermöglicht das Gründen eigener Arbeitsgruppen (z. B. für Forschungsprojekte oder Lehrveranstaltungen).
+- **Übersichtskarten & Rollen**: Zeigt eigene Teams mit Owner-Badge sowie Teams an, in denen man als Mitglied mitwirkt.
+- **Mitgliederverwaltung**: Besitzer können über ein Autocomplete-Modal (`GET /api/users`) registrierte Plattformbenutzer einladen oder entfernen.
+- **Team-Auflösung**: Besitzer können Teams auflösen; Mitglieder können Gruppen selbstständig verlassen.
+
 ---
 
 ## 📁 Verzeichnisstruktur
@@ -63,6 +76,8 @@ apps/skip-web/
 │   │   ├── templates/            # Template-Katalog
 │   │   ├── deploy/[id]/          # Dynamisches Deployment-Formular
 │   │   ├── deployments/          # Deployments-Dashboard mit Sharing-Modal
+│   │   ├── storage/              # S3-Dateimanager, Breadcrumbs & Freigaben
+│   │   ├── teams/                # Self-Service Teams Dashboard & Mitgliederverwaltung
 │   │   └── auth/                 # OIDC Handshake (/login, /callback, /logout)
 │   ├── lib/
 │   │   ├── components/           # UI-Komponenten (Sidebar, NavUser, Cards, Tables)

@@ -6,6 +6,7 @@ from kubernetes import config
 from auth.api import router as auth_router
 from deploy.api import router as deploy_router
 from storage.api import router as storage_router
+from teams.api import router as teams_router
 from templates.api import router as templates_router
 
 
@@ -35,6 +36,7 @@ app.include_router(auth_router)
 app.include_router(templates_router)
 app.include_router(deploy_router)
 app.include_router(storage_router)
+app.include_router(teams_router)
 
 
 
