@@ -20,14 +20,38 @@ router = APIRouter(prefix="/api", tags=["Auth"])
 def me(
     user: AuthenticatedUser = Depends(get_current_user),
     entitlements: EntitlementProvider = Depends(get_entitlement_provider),
+    authentik: AuthentikClient | None = Depends(get_authentik_client),
 ) -> UserProfile:
     """Profil, Gruppen, erlaubte Namespaces und Berechtigungen des Benutzers."""
-    return UserProfile(
+    groups = list(user.groups)
+    if authentik and authentik.is_configured:
+        try:
+            if u := authentik.get_user(user.username):
+                live_groups = [
+                    g["name"]
+                    for g in u.get("groups_obj", [])
+                    if isinstance(g, dict) and "name" in g
+                ]
+                groups.extend(live_groups)
+        except Exception:
+            pass
+
+    unique_groups = list(dict.fromkeys(g for g in groups if isinstance(g, str) and g.strip()))
+
+    effective_user = AuthenticatedUser(
         username=user.username,
         email=user.email,
-        groups=user.groups,
-        allowed_namespaces=allowed_namespaces_for(user, configured_namespaces()),
-        entitlements=entitlements.for_user(user).to_dict(),
+        groups=unique_groups,
+        sub=user.sub,
+        raw_claims=user.raw_claims,
+    )
+
+    return UserProfile(
+        username=effective_user.username,
+        email=effective_user.email,
+        groups=effective_user.groups,
+        allowed_namespaces=allowed_namespaces_for(effective_user, configured_namespaces()),
+        entitlements=entitlements.for_user(effective_user).to_dict(),
     )
 
 

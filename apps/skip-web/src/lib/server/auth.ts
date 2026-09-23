@@ -108,9 +108,11 @@ export function extractUserProfile(tokens: {
 	let groups: string[] = [];
 
 	if (Array.isArray(payload.groups)) {
-		groups = payload.groups;
-	} else if (typeof payload.groups === 'string') {
-		groups = [payload.groups];
+		groups = Array.from(
+			new Set(payload.groups.filter((g): g is string => typeof g === 'string' && g.trim() !== ''))
+		);
+	} else if (typeof payload.groups === 'string' && payload.groups.trim() !== '') {
+		groups = [payload.groups.trim()];
 	}
 
 	return { name, email, username, groups };
