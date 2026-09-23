@@ -141,26 +141,26 @@
 
 		<Card.Root>
 			<Card.Header class="flex flex-row items-center justify-between pb-2">
-				<Card.Title class="text-sm font-medium">Dateien im aktuellen Ordner</Card.Title>
+				<Card.Title class="text-sm font-medium">Einträge im Ordner</Card.Title>
 				<FileIcon class="text-muted-foreground size-4" />
 			</Card.Header>
 			<Card.Content>
 				<div class="text-2xl font-bold">{data.files.length}</div>
 				<p class="text-muted-foreground mt-1 text-xs">
-					{data.myShares.length} aktive Freigabe(n)
+					{data.files.filter((f) => f.is_dir).length} Ordner, {data.files.filter((f) => !f.is_dir).length} Datei(en)
 				</p>
 			</Card.Content>
 		</Card.Root>
 
 		<Card.Root>
 			<Card.Header class="flex flex-row items-center justify-between pb-2">
-				<Card.Title class="text-sm font-medium">Gesamtspeicher</Card.Title>
+				<Card.Title class="text-sm font-medium">Belegter Speicher</Card.Title>
 				<HardDriveIcon class="text-muted-foreground size-4" />
 			</Card.Header>
 			<Card.Content>
 				<div class="text-2xl font-bold">{formatBytes(data.overview.total_size_bytes)}</div>
 				<p class="text-muted-foreground mt-1 text-xs">
-					Bucket: <span class="font-mono">{data.overview.bucket}</span>
+					{data.overview.total_files} Datei(en) insgesamt im Home-Verzeichnis
 				</p>
 			</Card.Content>
 		</Card.Root>
@@ -312,7 +312,6 @@
 												variant="ghost"
 												size="sm"
 												href={`/storage/download?path=${encodeURIComponent(data.overview.home_prefix + file.key)}`}
-												target="_blank"
 												title="Herunterladen"
 												class="gap-1.5"
 											>
@@ -431,7 +430,6 @@
 										variant="outline"
 										size="sm"
 										href={`/storage/download?path=${encodeURIComponent(`home/${share.owner}/${share.path}`)}`}
-										target="_blank"
 										class="gap-1.5"
 									>
 										<DownloadIcon class="size-3.5" />

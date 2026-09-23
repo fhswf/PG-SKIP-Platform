@@ -55,13 +55,14 @@ def user_from_claims(payload: dict[str, Any]) -> AuthenticatedUser:
         or payload.get("sub")
         or "unknown"
     )
-    groups = payload.get("groups", [])
-    if isinstance(groups, str):
-        groups = [groups]
+    raw_groups = payload.get("groups", [])
+    if isinstance(raw_groups, str):
+        raw_groups = [raw_groups]
+    groups = list(dict.fromkeys(g for g in raw_groups if isinstance(g, str) and g.strip()))
     return AuthenticatedUser(
         username=username,
         email=payload.get("email"),
-        groups=list(groups),
+        groups=groups,
         sub=payload.get("sub"),
         raw_claims=payload,
     )

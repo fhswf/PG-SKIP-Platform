@@ -81,8 +81,6 @@ class StorageService:
         return self._client
 
     def _get_presigned_client(self) -> Any:
-        if self._client is not None:
-            return self._client
         if not self.public_endpoint_url or self.public_endpoint_url == self.endpoint_url:
             return self._get_client()
         if self._presigned_client is not None:
@@ -140,9 +138,20 @@ class StorageService:
     def get_overview(self, user: AuthenticatedUser) -> StorageOverview:
         self.ensure_user_home(user.username)
         prefix = self.home_prefix(user.username)
-        files = self.list_user_files(user)
-        total_size = sum(f.size_bytes for f in files if not f.is_dir)
-        total_count = sum(1 for f in files if not f.is_dir)
+        total_size = 0
+        total_count = 0
+        if self.is_configured:
+            client = self._get_client()
+            try:
+                res = client.list_objects_v2(Bucket=self.bucket_name, Prefix=prefix)
+                for item in res.get("Contents", []):
+                    k = item.get("Key", "")
+                    if k == prefix or k.endswith("/") or k.endswith("/.keep") or k.endswith(".keep"):
+                        continue
+                    total_size += item.get("Size", 0)
+                    total_count += 1
+            except Exception as exc:
+                logger.error("Fehler beim Berechnen der Speicherbelegung fuer %s: %s", user.username, exc)
 
         return StorageOverview(
             username=user.username,
@@ -442,9 +451,14 @@ class StorageService:
 
         client = self._get_presigned_client()
         client_method = "put_object" if require_write else "get_object"
+        params: dict[str, Any] = {"Bucket": self.bucket_name, "Key": s3_key}
+        filename = s3_key.rstrip("/").split("/")[-1]
+        if not require_write and filename:
+            params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+
         url = client.generate_presigned_url(
             ClientMethod=client_method,
-            Params={"Bucket": self.bucket_name, "Key": s3_key},
+            Params=params,
             ExpiresIn=expires_in,
         )
 
