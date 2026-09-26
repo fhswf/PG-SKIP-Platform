@@ -58,8 +58,57 @@ Beispiel: das Notebook `my-notebook` im Namespace `user-max-mustermann` ist unte
 
 In einer produktiven Umgebung setzt das Infrastruktur-Repository eine echte Wildcard-Domain (`*.apps.example.org`) samt TLS; der Mechanismus bleibt derselbe.
 
-!!! warning "Apps sind nicht durch Authentik geschützt"
-    Der Ingress leitet direkt an die Komponente weiter. Ob die App selbst eine Anmeldung verlangt, bestimmt das Template (Jupyter: Parameter `accessToken`, Open WebUI: `WEBUI_AUTH=false`). Ein Forward-Auth über Authentik am Ingress ist ein sinnvoller nächster Schritt.
+## 🛡️ App-Absicherung via Traefik Forward-Auth & Authentik
+
+Alle über die Application-RGD erzeugten Ingress-Ressourcen der Plattform-Apps sind über Traefik Middleware-Annotations geschützt:
+
+```yaml
+annotations:
+  traefik.ingress.kubernetes.io/router.middlewares: authentik-authentik-forwardauth@kubernetescrd
+```
+
+Jeder eingehende Request an `*.apps.localhost:8080` wird vor dem Weiterleiten an den App-Pod durch die Traefik Forward-Auth-Middleware an den Authentik Outpost delegiert:
+
+1. **Unangemeldet**: Traefik erhält von Authentik ein `302 Found` und leitet den Browser zur Authentik-Anmeldeseite weiter. Nach erfolgreichem Login wird der Benutzer transparent an die ursprüngliche App-URL zurückgeleitet.
+2. **Angemeldet**: Authentik prüft über die Expression-Policy `skip-apps-access-policy`, ob der angemeldete Benutzer Zugriff auf die App im entsprechenden Namespace hat:
+   - **Eigener Namespace**: Jeder Benutzer hat vollen Zugriff auf Apps in seinem persönlichen Namespace (`user-<username>`, z. B. `user-max-mustermann`).
+   - **Team-Namespace**: Mitglieder einer Gruppe (z. B. `team-data`) haben Zugriff auf Apps in diesem Team-Namespace.
+   - **Geteilte Apps**: Benutzer in der Gruppe `app-<namespace>-<app>` haben Zugriff auf geteilte Instanzen.
+   - **Admins**: Mitglieder von `skip-admins` oder Superuser haben universellen Zugriff.
+3. **Nicht berechtigt**: Authentik verweigert den Zugriff mit `403 Forbidden`.
+
+### Sequenzdiagramm: Forward-Auth Ablauf
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as Benutzer (Browser)
+    participant Traefik as Traefik Ingress
+    participant Auth as Authentik (Outpost / IdP)
+    participant App as App-Pod (z.B. Jupyter)
+
+    Note over User,App: Fall 1: Nicht angemeldet
+    User->>Traefik: GET http://my-jupyter.user-max-mustermann.apps.localhost:8080/
+    Traefik->>Auth: Forward-Auth Request (X-Forwarded-Host, Headers)
+    Auth-->>Traefik: 302 Redirect to Authentik Login
+    Traefik-->>User: 302 Found (Location: http://auth.apps.localhost:8080/...)
+
+    Note over User,App: Fall 2: Login & Autorisierung
+    User->>Auth: Login mit Credentials
+    Auth-->>User: Set-Cookie (authentik_proxy session)
+    User->>Traefik: GET App-URL mit Session-Cookie
+    Traefik->>Auth: Forward-Auth Request mit Cookie
+    Auth->>Auth: Expression-Policy prüft Namespace & Gruppen
+    alt Zugriff gestattet (Owner / Team / App-Gruppe / Admin)
+        Auth-->>Traefik: 200 OK (inkl. X-authentik-* User-Header)
+        Traefik->>App: Weiterleitung des Requests an den Pod
+        App-->>Traefik: 200 OK (App Content)
+        Traefik-->>User: 200 OK (Jupyter / App geladen)
+    else Zugriff verweigert
+        Auth-->>Traefik: 403 Forbidden
+        Traefik-->>User: 403 Access Denied
+    end
+```
 
 ---
 

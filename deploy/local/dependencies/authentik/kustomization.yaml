@@ -17,6 +17,7 @@ resources:
   - server.yaml
   - worker.yaml
   - ingress.yaml
+  - forwardauth-middleware.yaml
 
 configMapGenerator:
   - name: authentik-blueprints

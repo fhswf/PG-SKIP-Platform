@@ -10,12 +10,12 @@ export interface UserProfile {
 }
 
 export function getAuthentikBaseUrl(): string {
-	const issuer = env.OIDC_ISSUER_URL || 'http://auth.localhost:8080/application/o/skip-platform/';
+	const issuer = env.OIDC_ISSUER_URL || 'http://auth.apps.localhost:8080/application/o/skip-platform/';
 	try {
 		const u = new URL(issuer);
 		return `${u.protocol}//${u.host}`;
 	} catch {
-		return 'http://auth.localhost:8080';
+		return 'http://auth.apps.localhost:8080';
 	}
 }
 

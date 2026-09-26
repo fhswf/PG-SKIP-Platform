@@ -19,3 +19,20 @@ spec:
                 name: authentik-server
                 port:
                   name: http
+    - host: auth.apps.localhost
+      http:
+        paths:
+          - path: /outpost.goauthentik.io/callback
+            pathType: Prefix
+            backend:
+              service:
+                name: authentik-server
+                port:
+                  name: forwardauth
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: authentik-server
+                port:
+                  name: http

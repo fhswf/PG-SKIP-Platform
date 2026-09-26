@@ -74,6 +74,10 @@ Inhalt des Blueprints:
 4. **Application `skip-platform`**, mit dem Provider verknüpft.
 5. **Benutzer**: `akadmin` und `max.mustermann` (Passwörter als `password_hash`).
 6. **API-Token `skip-backend-api-token`** für `skip-api`, Wert per `!Env` aus `AUTHENTIK_API_TOKEN`.
+7. **Proxy-Provider `SKIP Apps Provider`**: Für Traefik Forward-Auth (`mode: forward_domain`, `external_host: http://auth.apps.localhost:8080`, `cookie_domain: apps.localhost`).
+8. **Application `skip-apps`**: Bündelt den Apps-Proxy-Provider für alle deployten Apps unter `*.apps.localhost:8080`.
+9. **authentik Embedded Outpost**: Verknüpft den `SKIP Apps Provider` mit dem integrierten Outpost-Dienst.
+10. **Expression-Policy `skip-apps-access-policy`**: Autorisierungsprüfung für `*.apps.localhost:8080` (Erlaubt Zugriff für persönliche User-Namespaces, Team-Gruppen, geteilte App-Gruppen `app-<ns>-<prefix>` sowie `skip-admins`).
 
 Die `!Env`-Werte kommen aus `deploy/local/.env`; `make install-authentik` schreibt sie in das Secret `authentik-env`. Die Defaults im Blueprint entsprechen `.env.example`, damit alles auch ohne Anpassung zusammenpasst.
 

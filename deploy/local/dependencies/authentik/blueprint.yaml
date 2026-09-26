@@ -120,3 +120,108 @@ entries:
       description: "API-Token fuer skip-api (platform-backend)"
       expiring: false
     state: present
+
+  # 8. Proxy-Provider für Traefik Forward-Auth (*.apps.localhost)
+  # Es wird ein separates Provider fuer Traefik Forward-Auth konfiguriert, um
+  # Apps ueber Wildcard-Domains (z.B. appname.namespace.apps.localhost)
+  # authentik-gesteuert verfuegbar zu machen. Der Provider wird spaeter
+  # dem Embedded Outpost zugeordnet und ueber eine Policy an die Application
+  # gebunden, die wiederum von skip-web in der Navigationsleiste verlinkt wird.
+  - model: authentik_providers_proxy.proxyprovider
+    identifiers:
+      name: "SKIP Apps Provider"
+    attrs:
+      mode: forward_domain
+      external_host: "http://auth.apps.localhost:8080"
+      cookie_domain: "apps.localhost"
+      authorization_flow: !Find [authentik_flows.flow, [slug, "default-provider-authorization-implicit-consent"]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, "default-invalidation-flow"]]
+    state: present
+
+  # 9. Application für Plattform-Apps // Apps sind nur für angemeldete Benutzer verfügbar
+  - model: authentik_core.application
+    identifiers:
+      slug: skip-apps
+    attrs:
+      name: "SKIP Apps"
+      provider: !Find [authentik_providers_proxy.proxyprovider, [name, "SKIP Apps Provider"]]
+      open_in_new_tab: false
+    state: present
+
+  # 10. Provider dem Embedded Outpost zuweisen
+  - model: authentik_outposts.outpost
+    identifiers:
+      name: "authentik Embedded Outpost"
+    attrs:
+      config:
+        authentik_host: "http://auth.apps.localhost:8080"
+        authentik_host_browser: "http://auth.apps.localhost:8080"
+      providers:
+        - !Find [authentik_providers_proxy.proxyprovider, [name, "SKIP Apps Provider"]]
+    state: present
+
+  # 11. Expression-Policy zur rollenbasierten App-Zugriffsprüfung
+  - model: authentik_policies_expression.expressionpolicy
+    identifiers:
+      name: "skip-apps-access-policy"
+    attrs:
+      expression: |
+        user_groups = [g.name for g in request.user.groups.all()]
+        if request.user.is_superuser or "skip-admins" in user_groups:
+            return True
+
+        # 1. Host aus HTTP_X_FORWARDED_HOST (beim Traefik ForwardAuth Request)
+        host = request.http_request.META.get("HTTP_X_FORWARDED_HOST", "").split(":")[0]
+
+        # 2. Falls Host kein App-Host (z.B. beim OAuth2 /application/o/authorize/ Flow auf auth.apps.localhost),
+        # den Ziel-Host aus dem 'state'-Parameter extrahieren
+        if not host or host.startswith("auth.") or len(host.split(".")) < 4:
+            state = request.http_request.GET.get("state", "")
+            if state and "." in state:
+                try:
+                    import json, base64
+                    from urllib.parse import urlparse
+                    payload_b64 = state.split(".")[1]
+                    payload_b64 += "=" * ((4 - len(payload_b64) % 4) % 4)
+                    payload = json.loads(base64.urlsafe_b64decode(payload_b64))
+                    redirect_url = payload.get("redirect", "")
+                    if redirect_url:
+                        host = urlparse(redirect_url).netloc.split(":")[0]
+                except Exception:
+                    pass
+
+        parts = host.split(".")
+        if len(parts) >= 4:
+            prefix = parts[0]
+            namespace = parts[1]
+
+            # 1. Zugriff auf eigenen User-Namespace (z.B. user-max-mustermann)
+            clean_user = request.user.username.replace(".", "-").replace("_", "-")
+            if namespace == f"user-{clean_user}":
+                return True
+
+            # 2. Zugriff auf Teams, in denen der Benutzer Mitglied ist (z.B. team-data)
+            if namespace in user_groups or f"team-{namespace}" in user_groups:
+                return True
+
+            # 3. Spezifische App-Gruppenberechtigung (z.B. app-user-max-mustermann-my-jupyter-notebook)
+            if f"app-{namespace}-{prefix}" in user_groups:
+                return True
+            prefix_expected = f"app-{namespace}-"
+            for g in user_groups:
+                if g.startswith(prefix_expected):
+                    app_name = g[len(prefix_expected):]
+                    if prefix == app_name or prefix.startswith(f"{app_name}-"):
+                        return True
+
+        return False
+    state: present
+
+  # 12. Policy an Application binden
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      target: !Find [authentik_core.application, [slug, "skip-apps"]]
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, "skip-apps-access-policy"]]
+    state: present
+

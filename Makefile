@@ -135,6 +135,9 @@ install-authentik: load-env ## Authentik als lokale Dev-Fixture installieren (Na
 		--from-literal=OIDC_CLIENT_ID="$$OIDC_CLIENT_ID" \
 		--from-literal=OIDC_CLIENT_SECRET="$$OIDC_CLIENT_SECRET" \
 		--dry-run=client -o yaml | kubectl apply -f -
+	@echo "Warte auf Traefik-CRD middlewares.traefik.io..."
+	@for i in $$(seq 1 60); do kubectl get crd middlewares.traefik.io >/dev/null 2>&1 && break || sleep 1; done
+	kubectl wait --for=condition=Established crd/middlewares.traefik.io --timeout=60s
 	kubectl apply -k $(AUTHENTIK_DIR)
 	kubectl -n authentik rollout status deploy/authentik-server --timeout=10m
 	@echo "--- Authentik erreichbar unter http://auth.localhost:8080 (akadmin / AdminPw, max.mustermann / Start123!) ---"

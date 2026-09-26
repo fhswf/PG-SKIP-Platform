@@ -85,6 +85,72 @@ spec:
             - name: blueprints
               mountPath: /blueprints/custom/skip-platform.yaml
               subPath: blueprint.yaml
+        - name: forwardauth-helper
+          image: ghcr.io/goauthentik/server:2026.5.6
+          command: ["python3", "-c"]
+          args:
+            - |
+              import http.server, http.client, socketserver, urllib.parse
+
+              class Helper(http.server.BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      self.forward('GET')
+                  def do_HEAD(self):
+                      self.forward('HEAD')
+                  def do_POST(self):
+                      self.forward('POST')
+                  def do_PUT(self):
+                      self.forward('PUT')
+                  def do_DELETE(self):
+                      self.forward('DELETE')
+                  def do_PATCH(self):
+                      self.forward('PATCH')
+                  def do_OPTIONS(self):
+                      self.forward('OPTIONS')
+                  def forward(self, method):
+                      headers = {k: v for k, v in self.headers.items()}
+                      if self.path.startswith('/outpost.goauthentik.io/auth'):
+                          for h in ['X-Forwarded-Host', 'x-forwarded-host']:
+                              if h in headers:
+                                  headers[h] = headers[h].split(':')[0]
+                      content_len = int(self.headers.get('Content-Length', 0))
+                      body = self.rfile.read(content_len) if content_len > 0 else None
+                      conn = http.client.HTTPConnection('127.0.0.1', 9000)
+                      conn.request(method, self.path, body=body, headers=headers)
+                      resp = conn.getresponse()
+                      self.send_response(resp.status)
+                      for k, v in resp.getheaders():
+                          if k.lower() in ('transfer-encoding', 'content-length'):
+                              continue
+                          if k.lower() == 'location':
+                              u = urllib.parse.urlparse(v)
+                              if "apps.localhost" in u.netloc and ":" not in u.netloc:
+                                  v = urllib.parse.urlunparse((u.scheme, f"{u.netloc}:8080", u.path, u.params, u.query, u.fragment))
+                          self.send_header(k, v)
+                      resp_body = resp.read() if method != 'HEAD' else b''
+                      self.send_header('Content-Length', str(len(resp_body)))
+                      self.end_headers()
+                      if resp_body:
+                          self.wfile.write(resp_body)
+                      conn.close()
+
+                  def log_message(self, format, *args):
+                      pass
+
+              socketserver.TCPServer.allow_reuse_address = True
+              with socketserver.ThreadingTCPServer(('0.0.0.0', 9001), Helper) as httpd:
+                  httpd.daemon_threads = True
+                  httpd.serve_forever()
+          ports:
+            - name: forwardauth
+              containerPort: 9001
+          readinessProbe:
+            tcpSocket:
+              port: 9001
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
       volumes:
         - name: dshm
           emptyDir:
@@ -111,3 +177,6 @@ spec:
     - name: http
       port: 9000
       targetPort: http
+    - name: forwardauth
+      port: 9001
+      targetPort: forwardauth
