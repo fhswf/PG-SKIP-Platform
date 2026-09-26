@@ -1,4 +1,6 @@
 import { env } from '$env/dynamic/private';
+import http from 'node:http';
+import https from 'node:https';
 
 export interface UserProfile {
 	name: string;
@@ -7,7 +9,7 @@ export interface UserProfile {
 	groups: string[];
 }
 
-function getAuthentikBaseUrl(): string {
+export function getAuthentikBaseUrl(): string {
 	const issuer = env.OIDC_ISSUER_URL || 'http://auth.localhost:8080/application/o/skip-platform/';
 	try {
 		const u = new URL(issuer);
@@ -33,10 +35,71 @@ export function createAuthorizationUrl(origin: string, state: string): string {
 	return `${baseUrl}/application/o/authorize/?${params.toString()}`;
 }
 
-export function createLogoutUrl(origin: string): string {
+export function createLogoutUrl(origin: string, idToken?: string): string {
 	const baseUrl = getAuthentikBaseUrl();
 	const postLogoutRedirect = encodeURIComponent(`${origin}/login`);
-	return `${baseUrl}/if/flow/default-invalidation-flow/?next=${postLogoutRedirect}`;
+	let url = `${baseUrl}/application/o/skip-platform/end-session/?post_logout_redirect_uri=${postLogoutRedirect}`;
+	if (idToken) {
+		url += `&id_token_hint=${encodeURIComponent(idToken)}`;
+	}
+	return url;
+}
+
+function postForm<T = any>(
+	urlString: string,
+	formData: Record<string, string>,
+	hostHeader?: string
+): Promise<T> {
+	const url = new URL(urlString);
+	const body = new URLSearchParams(formData).toString();
+	const isHttps = url.protocol === 'https:';
+	const client = isHttps ? https : http;
+
+	return new Promise((resolve, reject) => {
+		const headers: Record<string, string | number> = {
+			'Content-Type': 'application/x-www-form-urlencoded',
+			'Content-Length': Buffer.byteLength(body)
+		};
+		if (hostHeader) {
+			headers['Host'] = hostHeader;
+		}
+
+		const req = client.request(
+			{
+				protocol: url.protocol,
+				hostname: url.hostname,
+				port: url.port ? Number(url.port) : isHttps ? 443 : 80,
+				path: `${url.pathname}${url.search}`,
+				method: 'POST',
+				headers
+			},
+			(res) => {
+				let data = '';
+				res.setEncoding('utf8');
+				res.on('data', (chunk) => {
+					data += chunk;
+				});
+				res.on('end', () => {
+					if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+						try {
+							resolve(JSON.parse(data));
+						} catch (e) {
+							reject(new Error(`Failed to parse token response: ${data}`));
+						}
+					} else {
+						reject(new Error(`Token exchange failed (${res.statusCode}): ${data}`));
+					}
+				});
+			}
+		);
+
+		req.on('error', (err) => {
+			reject(err);
+		});
+
+		req.write(body);
+		req.end();
+	});
 }
 
 export async function exchangeCode(
@@ -44,33 +107,39 @@ export async function exchangeCode(
 	origin: string
 ): Promise<{ access_token: string; id_token?: string; expires_in?: number }> {
 	const clientId = env.OIDC_CLIENT_ID || 'kTR1jMV4yE1AauRard9rMBoD0yBs1yQN8TEczVjh';
-	const clientSecret = env.OIDC_CLIENT_SECRET || 'K32Ch9QIxp6RKZ4cqgMnSUgT2axdO25iHGYT8INefiYHCN7F1a8sWSC0yQwvnYin845sxVDNIPhkVjNysbRY4FQ1omGiEv5kuWESQJmgzuleYTtYMzfGN5XK7t7P2wbs';
+	const clientSecret =
+		env.OIDC_CLIENT_SECRET ||
+		'K32Ch9QIxp6RKZ4cqgMnSUgT2axdO25iHGYT8INefiYHCN7F1a8sWSC0yQwvnYin845sxVDNIPhkVjNysbRY4FQ1omGiEv5kuWESQJmgzuleYTtYMzfGN5XK7t7P2wbs';
 	const redirectUri = env.OIDC_REDIRECT_URI || `${origin}/auth/callback`;
 
 	// Der Token-Endpunkt wird serverseitig aufgerufen: im Cluster ueber die
 	// interne Service-URL (OIDC_TOKEN_URL aus platform-env), sonst ueber den Ingress.
 	const tokenUrl = env.OIDC_TOKEN_URL || `${getAuthentikBaseUrl()}/application/o/token/`;
 
-	const body = new URLSearchParams({
-		grant_type: 'authorization_code',
-		code,
-		client_id: clientId,
-		client_secret: clientSecret,
-		redirect_uri: redirectUri
-	});
-
-	const response = await fetch(tokenUrl, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-		body
-	});
-
-	if (!response.ok) {
-		const err = await response.text();
-		throw new Error(`Token exchange failed (${response.status}): ${err}`);
+	// Wichtig: Beim Aufruf über die interne Cluster-URL muss der Host-Header der öffentlichen
+	// Authentik-URL übergeben werden (z. B. auth.localhost:8080), damit Authentik den Token-Issuer
+	// ("iss") auf die öffentliche URL setzt und die OIDC RP-Initiated Logout-Validierung
+	// (EndSessionView) mit id_token_hint nicht fehlschlägt.
+	const publicBaseUrl = getAuthentikBaseUrl();
+	let hostHeader: string | undefined;
+	try {
+		const u = new URL(publicBaseUrl);
+		hostHeader = u.host;
+	} catch {
+		hostHeader = undefined;
 	}
 
-	return await response.json();
+	return await postForm(
+		tokenUrl,
+		{
+			grant_type: 'authorization_code',
+			code,
+			client_id: clientId,
+			client_secret: clientSecret,
+			redirect_uri: redirectUri
+		},
+		hostHeader
+	);
 }
 
 export function decodeJwtPayload(token: string): Record<string, any> {

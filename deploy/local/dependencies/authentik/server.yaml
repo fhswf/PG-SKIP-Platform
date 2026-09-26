@@ -40,6 +40,8 @@ spec:
                   key: AUTHENTIK_SECRET_KEY
             - name: AUTHENTIK_ERROR_REPORTING__ENABLED
               value: "false"
+            - name: AUTHENTIK_BOOTSTRAP_PASSWORD
+              value: "AdminPw"
             # Vom Blueprint (blueprint.yaml) per !Env gelesen
             - name: AUTHENTIK_API_TOKEN
               valueFrom:

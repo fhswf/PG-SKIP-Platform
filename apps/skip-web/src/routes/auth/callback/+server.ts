@@ -39,6 +39,16 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 			secure: false,
 			maxAge: tokens.expires_in || 3600 * 8
 		});
+
+		if (tokens.id_token) {
+			cookies.set('skip_id_token', tokens.id_token, {
+				path: '/',
+				httpOnly: true,
+				sameSite: 'lax',
+				secure: false,
+				maxAge: tokens.expires_in || 3600 * 8
+			});
+		}
 	} catch (err: any) {
 		console.error('OIDC Callback Fehler:', err);
 		throw error(500, `Token-Austausch fehlgeschlagen: ${err.message}`);

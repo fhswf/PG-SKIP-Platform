@@ -15,6 +15,17 @@ spec:
       labels:
         app.kubernetes.io/name: authentik-worker
     spec:
+      initContainers:
+        - name: wait-for-server
+          image: ghcr.io/goauthentik/server:2026.5.6
+          command:
+            - /bin/sh
+            - -c
+            - |
+              until python3 -c "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://authentik-server:9000/-/health/ready/').getcode() == 200 else 1)" 2>/dev/null; do
+                echo "Waiting for authentik-server to be ready..."
+                sleep 3
+              done
       containers:
         - name: worker
           image: ghcr.io/goauthentik/server:2026.5.6
@@ -40,6 +51,8 @@ spec:
                   key: AUTHENTIK_SECRET_KEY
             - name: AUTHENTIK_ERROR_REPORTING__ENABLED
               value: "false"
+            - name: AUTHENTIK_BOOTSTRAP_PASSWORD
+              value: "AdminPw"
             # Vom Blueprint (blueprint.yaml) per !Env gelesen
             - name: AUTHENTIK_API_TOKEN
               valueFrom:
