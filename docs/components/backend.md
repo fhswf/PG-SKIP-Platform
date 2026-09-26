@@ -20,6 +20,13 @@ Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine asynchrone **FastAPI**
 5. **Multi-Tenancy & Autorisierung**:
    - Asymmetrische JWT-Token-Validierung (RS256) gegen Authentik JWKS.
    - Schutz von Apps: Nur Owner, berechtigte Gruppenmitglieder oder `skip-admins` können Apps einsehen oder verwalten.
+6. **S3-Speicher & Presigned URLs (`storage/`)**:
+   - Isolierung des persönlichen Benutzerbereichs (`home/<username>/`).
+   - Erzeugung von AWS SigV4 Presigned URLs für direkte Browser-Uploads und Downloads ohne Backend-Bottleneck.
+   - S3-basiertes Freigabesystem (`_shares/<id>.json`) für Dateien und Ordner.
+7. **Self-Service Teams (`teams/`)**:
+   - Erstellung und Verwaltung von kollaborativen Arbeitsgruppen (`team-<name>`) über die Authentik REST-API.
+   - Autorisierungsprüfung (nur Owner/Admins dürfen Mitglieder einladen oder das Team löschen).
 
 ---
 
@@ -28,19 +35,30 @@ Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine asynchrone **FastAPI**
 ### Verzeichnisstruktur
 ```
 apps/skip-api/
-├── main.py              # FastAPI-App, bindet die Router ein
+├── main.py              # FastAPI-App, bindet Router ein (apps, auth, storage, teams)
 ├── auth/                # Authentifizierung & Autorisierung
 │   ├── oidc.py          #   PyJWT/JWKS-Validierung, Dependency get_current_user (lokal: X-User)
-│   ├── authentik.py     #   REST-Client für die Authentik v3 API (App-Gruppen, Mitglieder)
+│   ├── authentik.py     #   REST-Client für Authentik v3 API (App-Gruppen, Teams, Users)
 │   ├── service.py       #   Namespace-Regeln (user-<name>, Gruppen, skip-admins)
 │   ├── entitlements.py  #   Berechtigungen (max. Apps, CPU/RAM, Capability-Klassen) - Mock
 │   └── api.py           #   /api/me, /api/namespaces, /api/users
+├── storage/             # S3-Objektspeicher & Presigned URLs
+│   ├── s3.py            #   Boto3 Client & SigV4 Presigned URL Generierung
+│   ├── dtos.py          #   Pydantic Modelle für Dateien, Ordner und Shares
+│   ├── errors.py        #   Storage-spezifische Ausnahmen (FileNotFound, PermissionDenied)
+│   ├── service.py       #   Home-Isolation, Pfadvalidierung & Freigabeprüfung
+│   └── api.py           #   /api/storage: Files, Upload/Download URLs, Shares
+├── teams/               # Self-Service Teams
+│   ├── dtos.py          #   Pydantic Modelle (TeamResponse, Member, TeamCreateRequest)
+│   ├── errors.py        #   TeamNotFound, TeamAlreadyExists, PermissionDenied
+│   ├── service.py       #   Geschäftslogik & Berechtigungsprüfung (Owner vs. Member)
+│   └── api.py           #   /api/teams: Teams anlegen, listen, Mitglieder verwalten
 ├── templates/           # Template-Katalog (Dateisystem) + /api/templates
 ├── deploy/              # /api/apps: render.py uebersetzt AppTemplate -> Application + Claims,
 │                        #   service.py legt Instanzen an, prueft Zugriff/Berechtigungen, Sharing
-├── tests/               # pytest
+├── tests/               # Pytest Unit- & Integrationstests
 ├── Dockerfile           # Python 3.13-slim Containerfile
-└── pyproject.toml       # Paketdefinition & Abhängigkeiten (fastapi, kubernetes, httpx, PyJWT)
+└── pyproject.toml       # Paketdefinition & Abhängigkeiten (fastapi, kubernetes, boto3, httpx, PyJWT)
 ```
 
 ### Kubernetes API Integration
@@ -77,6 +95,17 @@ Verwendete Kubernetes-APIs:
 | `POST` | `/api/apps/{template}/{ns}/{name}/members` | Neuen Benutzer zur App-Gruppe hinzufügen (Sharing) |
 | `DELETE` | `/api/apps/{template}/{ns}/{name}/members/{user}` | Benutzer aus der App-Gruppe entfernen |
 | `GET` | `/api/users` | Autocomplete-Suche nach aktiven Benutzern in Authentik |
+| `GET` | `/api/storage/files` | Dateien & Ordner im Home-Verzeichnis oder geteilten Pfaden auflisten |
+| `POST` | `/api/storage/upload-url` | Presigned S3-PUT-URL für direkten Browser-Upload anfordern |
+| `GET` | `/api/storage/download-url` | Presigned S3-GET-URL für sicheren Dateidownload anfordern |
+| `POST` | `/api/storage/shares` | Datei oder Ordner für Benutzer oder Teams freigeben |
+| `GET` | `/api/storage/shares` | Liste aller für den Benutzer freigegebenen Objekte abrufen |
+| `GET` | `/api/teams` | Liste aller Teams, in denen der Benutzer Mitglied oder Owner ist |
+| `POST` | `/api/teams` | Neues Self-Service Team gründen (erstellt Authentik-Gruppe `team-*`) |
+| `GET` | `/api/teams/{team_name}` | Details und Mitgliederliste eines Teams abrufen |
+| `DELETE` | `/api/teams/{team_name}` | Team auflösen und Gruppe aus Authentik entfernen (nur Owner/Admin) |
+| `POST` | `/api/teams/{team_name}/members` | Kollegen über Authentik-Username ins Team einladen (nur Owner/Admin) |
+| `DELETE` | `/api/teams/{team_name}/members/{user}` | Mitglied aus dem Team entfernen |
 
 ---
 

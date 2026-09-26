@@ -3,6 +3,8 @@
 	import SendIcon from '@lucide/svelte/icons/send';
 	import LayoutGridIcon from '@lucide/svelte/icons/layout-grid';
 	import RocketIcon from '@lucide/svelte/icons/rocket';
+	import FolderIcon from '@lucide/svelte/icons/folder';
+	import UsersIcon from '@lucide/svelte/icons/users';
 	import ServerIcon from '@lucide/svelte/icons/server';
 	import LockIcon from '@lucide/svelte/icons/lock';
 
@@ -18,6 +20,18 @@
 				title: 'Deployments',
 				url: '/deployments',
 				icon: RocketIcon,
+				isActive: false
+			},
+			{
+				title: 'Dateien',
+				url: '/storage',
+				icon: FolderIcon,
+				isActive: false
+			},
+			{
+				title: 'Teams',
+				url: '/teams',
+				icon: UsersIcon,
 				isActive: false
 			}
 		],

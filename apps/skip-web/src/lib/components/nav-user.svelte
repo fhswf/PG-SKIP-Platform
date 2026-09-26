@@ -94,7 +94,7 @@
 								<span>Gruppen:</span>
 							</div>
 							<div class="mt-1 flex flex-wrap gap-1">
-								{#each user.groups as group}
+								{#each Array.from(new Set(user.groups)) as group}
 									<span class="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">
 										{group}
 									</span>
