@@ -78,6 +78,7 @@ nav:
   - Templates:
       - Katalog & Vorlagen: app-templates/index.md
       - Eigenes Template erstellen: app-templates/authoring.md
+      - Templates aus Git-Repositories: app-templates/sources.md
   - Werkzeuge & Tools:
       - Toolchain Übersicht: tools/index.md
       - Entwickler-Befehle (Cheatsheet): tools/commands-guide.md

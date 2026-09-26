@@ -84,6 +84,8 @@ curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/re
 curl -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates
 ```
 
+Im Cluster (ohne lokales Overlay) liest das Backend die Quellen aus der ConfigMap `template-sources`, z. B. Unterordner von GitHub-Repositories. Siehe [Templates aus Git-Repositories](sources.md).
+
 Ob ein Template korrekt geparst wird, prüft auch `make test` – die Backend-Tests laden die echten Templates aus `templates/`.
 
 Beim Deploy übersetzt das Backend (`apps/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die `make bootstrap` aus `deploy/crds/` installiert, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Komponenten mit `expose: type: http` bekommen einen Ingress und sind unter `http://<app>.<namespace>.apps.localhost:8080` erreichbar (siehe [Ingress & Routing](../deployment/ingress.md)). Details im [Template-Modell](../architecture/template-model.md).

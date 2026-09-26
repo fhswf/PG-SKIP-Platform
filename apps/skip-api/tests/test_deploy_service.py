@@ -59,7 +59,7 @@ def _service(objects: CustomObjects) -> KubernetesDeployService:
         list_custom_resource_definition=lambda: SimpleNamespace(items=[crd])
     )
     return KubernetesDeployService(
-        template_service=FileSystemTemplateService(TEMPLATES),
+        template_service=FileSystemTemplateService.from_root(TEMPLATES),
         allowed_namespaces={"team-data"},
         urls=AppsUrlSettings(domain="apps.localhost", port="8080"),
         custom_objects=lambda: objects,

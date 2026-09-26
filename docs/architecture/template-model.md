@@ -6,7 +6,8 @@ Plattform-Capabilities und die Komponenten, aus denen die App besteht. Templates
 sind Verzeichnisse unter `templates/<name>/`; die einzige Pflichtdatei ist
 `template.yaml` (`platform.skip.io/v1alpha1`, `kind: AppTemplate`).
 
-Ein AppTemplate ist **keine CRD**. Das Backend liest es aus dem Dateisystem und
+Ein AppTemplate ist **keine CRD**. Das Backend liest es aus dem Dateisystem (lokal
+oder als Snapshot eines Git-Repos, siehe [Template-Quellen](../app-templates/sources.md)) und
 übersetzt es beim Deploy in **eine Instanz der generischen Application-RGD je
 Komponente** (`deploy/crds/application-rgd.yaml`) plus **CapabilityClaims** für
 die App.
