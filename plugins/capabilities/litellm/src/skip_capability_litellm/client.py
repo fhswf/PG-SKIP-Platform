@@ -47,6 +47,22 @@ class LiteLLMClient:
             master_key=master_key,
         )
 
+    def check_connection(self) -> None:
+        """Prüft, ob LiteLLM erreichbar ist und den Master-Key akzeptiert.
+
+        GET /key/list
+
+        Die Key-Verwaltung braucht Proxy, Datenbank und einen gültigen
+        Master-Key; eine minimale Abfrage deckt alle drei ab.
+        """
+        response = self.session.get(
+            f"{self.base_url}/key/list",
+            params={"page": 1, "size": 1},
+            timeout=self.timeout,
+        )
+
+        self._raise_for_status(response)
+
     def generate_key(
         self,
         *,

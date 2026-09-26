@@ -15,7 +15,7 @@ LITELLM_VALUES        := $(LOCAL_DIR)/dependencies/litellm/values.yaml
 AUTHENTIK_DIR         := $(LOCAL_DIR)/dependencies/authentik
 MINIO_DIR             := $(LOCAL_DIR)/dependencies/minio
 
-PYTHON_APPS := apps/skip-api apps/capability-operator
+PYTHON_APPS := apps/skip-api apps/capability-operator packages/skip-capability-sdk plugins/capabilities
 
 .DEFAULT_GOAL := help
 
@@ -33,10 +33,10 @@ help: ## Alle Targets auflisten
 # Code-Qualitaet
 # ------------------------------------------
 
-lint: ## ruff ueber alle Python-Apps
-	uv run --group dev ruff check apps
+lint: ## ruff ueber alle Python-Apps, Pakete und Plugins
+	uv run --group dev ruff check apps packages plugins
 
-test: ## pytest fuer skip-api und capability-operator
+test: ## pytest fuer Apps, Pakete und Capability-Plugins
 	uv run --group dev pytest $(PYTHON_APPS)
 
 check: lint test ## Lint + Tests

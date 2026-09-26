@@ -5,6 +5,8 @@ on:
     paths:
       - "apps/skip-api/**"
       - "apps/capability-operator/**"
+      - "packages/**"
+      - "plugins/**"
       - "templates/**"   # skip-api-Tests laden die echten Templates
       - "pyproject.toml"
       - "uv.lock"
@@ -32,7 +34,7 @@ jobs:
         run: uv sync --all-packages --group dev --frozen
 
       - name: Lint
-        run: uv run ruff check apps
+        run: uv run ruff check apps packages plugins
 
       - name: Test
-        run: uv run pytest apps/skip-api apps/capability-operator
+        run: uv run pytest apps/skip-api apps/capability-operator packages/skip-capability-sdk plugins/capabilities

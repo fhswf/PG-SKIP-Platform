@@ -5,7 +5,8 @@ Der Capability-Operator (`apps/capability-operator/`) ist ein
 (`platform.skip.io/v1alpha1`) bearbeitet. Eine Anwendung fordert damit einen
 Plattform-Service an, zum Beispiel Zugang zum LLM-Gateway; der Operator legt
 die nötigen externen Ressourcen an und schreibt Endpunkt und Secret-Referenz
-nach `.status.binding`.
+nach `.status.binding`. Die eigentlichen Dienste implementieren Plugins unter
+`plugins/capabilities/` gegen die Schnittstelle in `packages/skip-capability-sdk/`.
 
 Deployment und RBAC liegen unter `deploy/capability-operator/`, die CRD unter
 `deploy/crds/capabilityclaims-crd.yaml` (angewendet durch `make bootstrap`).

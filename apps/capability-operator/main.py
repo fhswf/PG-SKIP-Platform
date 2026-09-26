@@ -2,14 +2,14 @@ import os
 
 import kopf
 
-from capabilities import (
-    Capability,
-    Claim,
-    InvalidClaimError,
-    TransientError,
-    ready_condition,
+from skip_capability_sdk import Capability, Claim, InvalidClaimError, TransientError
+
+from capability_operator.conditions import ready_condition
+from capability_operator.plugins import (
+    enabled_plugins,
+    initialize_capability,
+    load_capabilities,
 )
-from capabilities.litellm import CAPABILITY_TYPE as LITELLM, LiteLLMCapability
 
 GROUP = os.environ.get("API_GROUP", "platform.skip.io")
 VERSION = os.environ.get("API_VERSION", "v1alpha1")
@@ -19,7 +19,43 @@ RETRY_DELAY_SECONDS = 10
 
 
 # Registry der unterstützten Capabilities, Schlüssel ist `spec.type` des Claims.
-capabilities: dict[str, Capability] = {LITELLM: LiteLLMCapability()}
+# Wird beim Start aus den installierten Plugins befüllt.
+capabilities: dict[str, Capability] = {}
+
+# Typen, deren `initialize` erfolgreich war. Schlägt die Initialisierung beim
+# Start fehl, wird sie vor dem nächsten provision/cleanup erneut versucht.
+initialized: set[str] = set()
+
+
+def ensure_initialized(capability_type: str) -> None:
+    """Initialisiert die Capability einmalig; wirft `TransientError` bei Fehlschlag."""
+    if capability_type in initialized:
+        return
+
+    initialize_capability(capability_type, capabilities[capability_type])
+    initialized.add(capability_type)
+
+
+@kopf.on.startup()
+def load_capability_plugins(logger: kopf.Logger, **_):
+    capabilities.update(load_capabilities(enabled=enabled_plugins()))
+
+    if not capabilities:
+        logger.warning("No capability plugins loaded; every claim will be unsupported")
+        return
+
+    logger.info("Serving capability types: %s", ", ".join(sorted(capabilities)))
+
+    # Ein nicht erreichbarer Service soll den Operator nicht blockieren: die
+    # Plugins bleiben registriert und werden beim nächsten Claim erneut
+    # initialisiert.
+    for capability_type in sorted(capabilities):
+        try:
+            ensure_initialized(capability_type)
+        except TransientError as exc:
+            logger.warning("%s; retrying on the next claim", exc)
+        else:
+            logger.info("Initialized capability %r", capability_type)
 
 
 def set_ready(patch: kopf.Patch, *, status: str, reason: str, message: str) -> None:
@@ -54,6 +90,14 @@ def reconcile_capability_claim(
         raise kopf.PermanentError(f"unsupported capability type {claim.type!r}")
 
     try:
+        ensure_initialized(claim.type)
+    except TransientError as exc:
+        set_ready(
+            patch, status="False", reason="CapabilityUnavailable", message=str(exc)
+        )
+        raise kopf.TemporaryError(str(exc), delay=RETRY_DELAY_SECONDS) from exc
+
+    try:
         binding = capability.provision(claim)
     except InvalidClaimError as exc:
         set_ready(patch, status="False", reason="InvalidClaim", message=str(exc))
@@ -83,6 +127,7 @@ def cleanup_capability_claim(body: kopf.Body, namespace: str | None, **_):
         return
 
     try:
+        ensure_initialized(claim.type)
         capability.cleanup(claim)
     except TransientError as exc:
         # Kopf behält seinen Finalizer und versucht das Löschen erneut.

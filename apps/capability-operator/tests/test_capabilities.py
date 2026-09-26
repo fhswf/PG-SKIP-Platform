@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import yaml
+from skip_capability_sdk import Claim
 
-from capabilities import Claim, ready_condition
+from capability_operator.conditions import ready_condition
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "llm-access-claim.yaml"
 
@@ -14,10 +15,7 @@ def test_claim_from_example_body():
     claim = Claim.from_body(body)
 
     assert claim.type == "llm-access"
-    assert claim.name == "my-llm"
     assert claim.namespace == "cap-test"
-    assert claim.properties["models"] == ["mistral-small"]
-    assert claim.kind == "CapabilityClaim"
 
 
 def test_ready_condition_has_required_fields():

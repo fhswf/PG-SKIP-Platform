@@ -4,19 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "capability-operator"
-version = "0.1.0"
+version = "0.2.0"
 description = "Kopf-Operator, der CapabilityClaims (platform.skip.io) provisioniert"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "kopf>=1.44.6",
-    "kubernetes>=36.0.3",
-    "requests>=2.32",
+    "skip-capability-sdk",
 ]
 
-# Nur das Paket `capabilities` wird installiert. `main.py` wird per Pfad
+# Capability-Plugins aus plugins/capabilities/. Welche im Image landen,
+# entscheidet das Dockerfile ueber `--extra`; der Operator findet sie beim
+# Start ueber die Entry-Point-Gruppe `skip.capabilities`.
+[project.optional-dependencies]
+litellm = ["skip-capability-litellm"]
+all = ["capability-operator[litellm]"]
+
+# Nur das Paket `capability_operator` wird installiert. `main.py` wird per Pfad
 # gestartet, weil ein Modul `main` mit apps/skip-api/main.py im gemeinsamen
 # Workspace-venv kollidieren wuerde.
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["capabilities*"]
+include = ["capability_operator*"]
