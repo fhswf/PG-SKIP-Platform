@@ -9,6 +9,9 @@ spec:
       containers:
         - name: backend
           env:
+            # Lokal direkt aus dem gemounteten templates/ statt aus GitHub
+            - name: TEMPLATE_SOURCES_FILE
+              value: ""
             - name: TEMPLATES_DIR
               value: /templates
           volumeMounts:

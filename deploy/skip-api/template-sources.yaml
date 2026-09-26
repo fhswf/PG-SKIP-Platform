@@ -1,0 +1,18 @@
+# Quellen des Template-Katalogs (siehe docs/app-templates/sources.md).
+# Produktive Umgebungen ersetzen diese ConfigMap im Infrastruktur-Repo und
+# pinnen `ref` auf einen Tag oder Commit-SHA. Private Repos brauchen
+# GITHUB_TEMPLATES_TOKEN im Secret platform-env.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: template-sources
+  labels:
+    app.kubernetes.io/part-of: skip-platform
+data:
+  template-sources.yaml: |
+    sources:
+      - name: skip
+        type: github
+        repository: fhswf/PG-SKIP-Platform
+        ref: main
+        path: templates

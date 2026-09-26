@@ -23,3 +23,7 @@ class TemplateAssetNotFoundError(TemplateError):
         )
         self.template_name = template_name
         self.asset = asset
+
+
+class TemplateSourceError(TemplateError):
+    pass

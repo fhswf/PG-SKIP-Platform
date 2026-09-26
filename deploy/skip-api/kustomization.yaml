@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - rbac.yaml
   - deployment.yaml
+  - template-sources.yaml
   - service.yaml
