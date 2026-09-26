@@ -1,4 +1,8 @@
+from __future__ import annotations
+
+import logging
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -12,16 +16,19 @@ from .dtos import (
     ParameterValueDto,
     TemplateAsset,
     TemplateDetails,
+    TemplateReloadResult,
     TemplateSummary,
 )
 from .errors import (
-    DuplicateTemplateError,
     InvalidTemplateError,
     TemplateAssetNotFoundError,
     TemplateError,
     TemplateNotFoundError,
 )
 from .model import API_VERSION, KIND, AppTemplate, Parameter
+from .sources import LocalTemplateLoader, TemplateLoader
+
+logger = logging.getLogger(__name__)
 
 
 class AbstractTemplateService(ABC):
@@ -52,7 +59,7 @@ class AbstractTemplateService(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def reload(self) -> None:
+    def reload(self) -> TemplateReloadResult:
         raise NotImplementedError
 
 
@@ -75,20 +82,28 @@ class FileSystemTemplateService(AbstractTemplateService):
 
     def __init__(
         self,
-        root: str | Path,
+        loaders: Sequence[TemplateLoader],
         api_base_path: str = "/api/templates",
     ):
-        self.root = Path(root).resolve()
+        self.loaders = list(loaders)
         self.api_base_path = api_base_path.rstrip("/")
 
         self._templates: dict[str, LoadedTemplate] = {}
 
         self.reload()
 
+    @classmethod
+    def from_root(
+        cls,
+        root: str | Path,
+        api_base_path: str = "/api/templates",
+    ) -> "FileSystemTemplateService":
+        return cls([LocalTemplateLoader("local", root)], api_base_path)
+
 
     def list(self) -> list[TemplateSummary]:
         result = [
-            self._to_summary(loaded.template)
+            self._to_summary(loaded)
             for loaded in self._templates.values()
         ]
 
@@ -110,6 +125,8 @@ class FileSystemTemplateService(AbstractTemplateService):
             categories=template.spec.categories,
             tags=template.spec.tags,
             logo_url=self._logo_url(template),
+            source=loaded.source,
+            revision=loaded.revision,
             description_markdown=self._load_description(loaded),
             parameters=[
                 ParameterDto(
@@ -181,38 +198,69 @@ class FileSystemTemplateService(AbstractTemplateService):
             asset=asset,
         )
 
-    def reload(self) -> None:
-        if not self.root.exists():
-            raise TemplateError(
-                f"Template directory does not exist: {self.root}"
-            )
+    def reload(self) -> TemplateReloadResult:
+        """Liest alle Quellen neu ein.
 
-        if not self.root.is_dir():
-            raise TemplateError(
-                f"Template root is not a directory: {self.root}"
-            )
-
+        Fehler einer Quelle oder eines einzelnen Templates ueberspringen nur
+        diese; bei doppelten Namen gewinnt die zuerst konfigurierte Quelle.
+        """
         templates: dict[str, LoadedTemplate] = {}
+        errors: list[str] = []
 
-        for template_file in sorted(
-            self.root.glob(f"*/{self.TEMPLATE_FILE}")
-        ):
-            loaded = self._load_template(template_file)
+        for loader in self.loaders:
+            try:
+                snapshot = loader.fetch()
+            except TemplateError as exc:
+                errors.append(f"Source '{loader.source}': {exc}")
+                continue
 
-            name = loaded.template.metadata.name
+            for template_file in self._discover(snapshot.root):
+                try:
+                    loaded = self._load_template(
+                        template_file,
+                        source=loader.source,
+                        revision=snapshot.revision,
+                    )
+                except TemplateError as exc:
+                    errors.append(f"Source '{loader.source}': {exc}")
+                    continue
 
-            if name in templates:
-                raise DuplicateTemplateError(
-                    f"Duplicate template name '{name}'"
-                )
+                name = loaded.template.metadata.name
 
-            templates[name] = loaded
+                if name in templates:
+                    errors.append(
+                        f"Source '{loader.source}': duplicate template name "
+                        f"'{name}' ignored (already provided by source "
+                        f"'{templates[name].source}')"
+                    )
+                    continue
+
+                templates[name] = loaded
+
+        for error in errors:
+            logger.warning("Template reload: %s", error)
 
         self._templates = templates
+
+        return TemplateReloadResult(
+            templates=len(templates),
+            errors=errors,
+        )
+
+    def _discover(self, root: Path) -> list[Path]:
+        # Ein Ordner mit template.yaml ist ein einzelnes Template,
+        # sonst eine Sammlung von Template-Unterordnern.
+        single = root / self.TEMPLATE_FILE
+        if single.is_file():
+            return [single]
+
+        return sorted(root.glob(f"*/{self.TEMPLATE_FILE}"))
 
     def _load_template(
         self,
         template_file: Path,
+        source: str = "local",
+        revision: str | None = None,
     ) -> LoadedTemplate:
         try:
             raw = yaml.safe_load(
@@ -255,6 +303,8 @@ class FileSystemTemplateService(AbstractTemplateService):
         return LoadedTemplate(
             template=template,
             directory=template_file.parent.resolve(),
+            source=source,
+            revision=revision,
         )
 
     def _validate_template(
@@ -303,8 +353,10 @@ class FileSystemTemplateService(AbstractTemplateService):
 
     def _to_summary(
         self,
-        template: AppTemplate,
+        loaded: LoadedTemplate,
     ) -> TemplateSummary:
+        template = loaded.template
+
         return TemplateSummary(
             name=template.metadata.name,
             display_name=template.spec.displayName,
@@ -314,6 +366,8 @@ class FileSystemTemplateService(AbstractTemplateService):
             categories=template.spec.categories,
             tags=template.spec.tags,
             logo_url=self._logo_url(template),
+            source=loaded.source,
+            revision=loaded.revision,
         )
 
     def _logo_url(

@@ -1,25 +1,25 @@
-import os
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 from auth.oidc import get_current_user
 
-from .dtos import TemplateDetails, TemplateSummary
+from .dtos import TemplateDetails, TemplateReloadResult, TemplateSummary
 from .errors import (
     InvalidTemplateError,
     TemplateAssetNotFoundError,
     TemplateNotFoundError,
 )
-from .service import FileSystemTemplateService
+from .service import AbstractTemplateService, FileSystemTemplateService
+from .sources import load_template_loaders_from_env
 
 
 @lru_cache
-def get_template_service() -> FileSystemTemplateService:
+def get_template_service() -> AbstractTemplateService:
     default_root = Path(__file__).resolve().parents[3] / "templates"
-    return FileSystemTemplateService(os.environ.get("TEMPLATES_DIR", default_root))
+    return FileSystemTemplateService(load_template_loaders_from_env(default_root))
 
 
 router = APIRouter(
@@ -31,23 +31,22 @@ router = APIRouter(
 
 @router.get("", response_model=list[TemplateSummary])
 def list_templates(
-    service: FileSystemTemplateService = Depends(get_template_service),
+    service: AbstractTemplateService = Depends(get_template_service),
 ) -> list[TemplateSummary]:
     return service.list()
 
 
-@router.post("/reload", status_code=204)
+@router.post("/reload", response_model=TemplateReloadResult)
 def reload_templates(
-    service: FileSystemTemplateService = Depends(get_template_service),
-) -> Response:
-    service.reload()
-    return Response(status_code=204)
+    service: AbstractTemplateService = Depends(get_template_service),
+) -> TemplateReloadResult:
+    return service.reload()
 
 
 @router.get("/{name}", response_model=TemplateDetails)
 def template_details(
     name: str,
-    service: FileSystemTemplateService = Depends(get_template_service),
+    service: AbstractTemplateService = Depends(get_template_service),
 ) -> TemplateDetails:
     try:
         return service.get(name)
@@ -58,7 +57,7 @@ def template_details(
 @router.get("/{name}/schema")
 def template_schema(
     name: str,
-    service: FileSystemTemplateService = Depends(get_template_service),
+    service: AbstractTemplateService = Depends(get_template_service),
 ) -> dict:
     try:
         details = service.get(name)
@@ -70,7 +69,7 @@ def template_schema(
 @router.get("/{name}/logo", response_class=FileResponse)
 def template_logo(
     name: str,
-    service: FileSystemTemplateService = Depends(get_template_service),
+    service: AbstractTemplateService = Depends(get_template_service),
 ) -> FileResponse:
     try:
         asset = service.get_logo(name)
@@ -85,7 +84,7 @@ def template_logo(
 def template_asset(
     name: str,
     asset_path: str,
-    service: FileSystemTemplateService = Depends(get_template_service),
+    service: AbstractTemplateService = Depends(get_template_service),
 ) -> FileResponse:
     try:
         asset = service.get_asset(name, asset_path)

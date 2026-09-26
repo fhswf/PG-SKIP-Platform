@@ -14,7 +14,7 @@ def test_template_catalog_rest_api() -> None:
     app = FastAPI()
     app.include_router(router)
     app.dependency_overrides[get_template_service] = lambda: (
-        FileSystemTemplateService(TEMPLATES)
+        FileSystemTemplateService.from_root(TEMPLATES)
     )
     client = TestClient(app)
     headers = {"X-User": "developer@skip.de"}

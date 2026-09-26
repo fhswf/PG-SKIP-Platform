@@ -21,6 +21,14 @@ class TemplateSummary(ApiModel):
     categories: list[str] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
     logo_url: str | None = None
+    # Herkunft: Name der Template-Quelle und ggf. Commit-SHA
+    source: str | None = None
+    revision: str | None = None
+
+
+class TemplateReloadResult(ApiModel):
+    templates: int
+    errors: list[str] = Field(default_factory=list)
 
 
 class ParameterValueDto(ApiModel):
@@ -70,3 +78,5 @@ class TemplateAsset:
 class LoadedTemplate:
     template: AppTemplate
     directory: Path
+    source: str = "local"
+    revision: str | None = None

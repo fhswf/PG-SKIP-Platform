@@ -43,6 +43,16 @@ spec:
           env:
             - name: ALLOWED_NAMESPACES
               value: team-data
+            - name: TEMPLATE_SOURCES_FILE
+              value: /etc/skip/template-sources.yaml
+            - name: TEMPLATES_CACHE_DIR
+              value: /var/cache/skip/templates
+          volumeMounts:
+            - name: template-sources
+              mountPath: /etc/skip
+              readOnly: true
+            - name: template-cache
+              mountPath: /var/cache/skip/templates
           startupProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 2
@@ -58,3 +68,10 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {memory: 512Mi}
+      volumes:
+        - name: template-sources
+          configMap:
+            name: template-sources
+        - name: template-cache
+          emptyDir:
+            sizeLimit: 512Mi
