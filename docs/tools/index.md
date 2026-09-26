@@ -75,7 +75,7 @@ graph LR
 
 ### 6. [`uv`](https://github.com/astral-sh/uv) – Python Paket- und Workspace-Manager
 - **Zweck**: Extrem schneller Python-Paketmanager (in Rust geschrieben).
-- **Einsatz**: Verwaltet den Workspace im Repository-Root (Members: `apps/skip-api`, `apps/capability-operator`), die `dev`-Gruppe (pytest, ruff, httpx) und die `docs`-Gruppe (mkdocs). Einrichtung mit `uv sync --all-groups`.
+- **Einsatz**: Verwaltet den Workspace im Repository-Root (Members: `apps/skip-api`, `apps/capability-operator`, `packages/skip-capability-sdk`, `plugins/capabilities/*`), die `dev`-Gruppe (pytest, ruff, httpx) und die `docs`-Gruppe (mkdocs). Einrichtung mit `uv sync --all-groups`.
 
 ### 7. SvelteKit & Tailwind CSS – Frontend-Tooling
 - **SvelteKit 2 / Svelte 5**: Modernes, reaktives Web-Framework mit nativer TypeScript-Unterstützung.
@@ -84,7 +84,7 @@ graph LR
 
 ### 8. Shared Services (Infrastruktur-Repository)
 - **MinIO**: S3-kompatibler Objektspeicher.
-- **LiteLLM**: OpenAI-kompatibles LLM-Gateway; der `capability-operator` legt darüber virtuelle Keys für `CapabilityClaim`s an.
+- **LiteLLM**: OpenAI-kompatibles LLM-Gateway; der `capability-operator` legt darüber mit dem Plugin `plugins/capabilities/litellm` virtuelle Keys für `CapabilityClaim`s an.
 - **Zuständigkeit**: Beide Dienste werden nicht von diesem Repository deployt, sondern vom Infrastruktur-Repository betrieben (siehe [Repository-Grenze](../architecture/repository-boundary.md)). Wie die Plattform sie anbindet, beschreibt [Shared Services](../components/services.md).
 
 ### 9. Material for MkDocs – Dokumentation

@@ -1,29 +1,69 @@
 # Capability-Operator
 
 Kopf-Operator, der `CapabilityClaim`-Ressourcen bearbeitet und pro
-Capability-Typ einen Provisioner aufruft. Aktuell unterstützt:
+Capability-Typ (`spec.type`) ein Plugin aufruft. Die Plugins liegen unter
+`plugins/capabilities/` und werden beim Start über Python-Entry-Points geladen.
+Aktuell ausgeliefert:
 
-| `spec.type`  | Provisioner                              | Ergebnis                                       |
-| ------------ | ---------------------------------------- | ---------------------------------------------- |
-| `llm-access` | `capabilities.litellm.LiteLLMCapability` | Virtueller LiteLLM-Key als Secret `<claim>-credentials` (Schlüssel `api-key` und `endpoint`) im Namespace |
+| `spec.type`  | Plugin                          | Ergebnis                                       |
+| ------------ | ------------------------------- | ---------------------------------------------- |
+| `llm-access` | `plugins/capabilities/litellm` | Virtueller LiteLLM-Key als Secret `<claim>-credentials` (Schlüssel `api-key` und `endpoint`) im Namespace |
 
 ## Aufbau
 
 ```
 apps/capability-operator/
-├── main.py                 Kopf-Handler: Registry, Statusschreiben, Fehler-Mapping
-├── capabilities/
-│   ├── __init__.py         Capability-Protocol, Claim, Binding, Fehlertypen
-│   └── litellm/            Provisioner fuer `llm-access` + LiteLLM-HTTP-Client
-├── examples/               Beispiel-Claim und Open-WebUI-Beispiel
+├── main.py                     Kopf-Handler: Plugins laden, Statusschreiben, Fehler-Mapping
+├── capability_operator/
+│   ├── plugins.py              Lädt Plugins aus der Entry-Point-Gruppe `skip.capabilities`
+│   └── conditions.py           Ready-Condition fuer den Claim-Status
+├── examples/                   Beispiel-Claim und Open-WebUI-Beispiel
 └── tests/
+packages/skip-capability-sdk/   Schnittstelle: Capability-Protocol, Claim, Binding, Fehlertypen
+plugins/capabilities/<name>/    Ein Paket pro Capability (z. B. `litellm`)
 ```
 
-Eine Capability implementiert `provision(claim) -> Binding` und
-`cleanup(claim)`. `provision` ist idempotent und wird bei create, update und
-resume gleichermaßen aufgerufen. Sie wirft `InvalidClaimError` (kein Retry)
-oder `TransientError` (Retry); `main.py` übersetzt beides in Kopf-Fehler und
-schreibt die `Ready`-Condition.
+Eine Capability implementiert `initialize()`, `provision(claim) -> Binding` und
+`cleanup(claim)` (`skip_capability_sdk.Capability`). `provision` ist idempotent
+und wird bei create, update und resume gleichermaßen aufgerufen. Sie wirft
+`InvalidClaimError` (kein Retry) oder `TransientError` (Retry); `main.py`
+übersetzt beides in Kopf-Fehler und schreibt die `Ready`-Condition.
+
+Beim Start lädt der Operator alle installierten Entry Points der Gruppe
+`skip.capabilities`; der Name des Entry Points ist der `spec.type`, das Ziel
+wird ohne Argumente instanziiert. Ein Plugin, das nicht geladen werden kann,
+wird protokolliert und übersprungen. Claims mit unbekanntem Typ erhalten
+`Ready=False` mit Grund `UnsupportedCapability`.
+
+Direkt nach dem Laden ruft der Operator `initialize()` jedes Plugins auf. Dort
+prüft ein Plugin seine Konfiguration und die Erreichbarkeit des externen
+Service (LiteLLM etwa Verbindung und Master-Key). Schlägt das fehl, bleibt das
+Plugin registriert: Der Operator startet trotzdem und wiederholt
+`initialize()` vor jedem `provision`/`cleanup`, bis es gelingt. Betroffene
+Claims erhalten solange `Ready=False` mit Grund `CapabilityUnavailable` und
+werden erneut versucht.
+
+## Neues Capability-Plugin anlegen
+
+1. Paket `plugins/capabilities/<name>/` mit `src/skip_capability_<name>/`
+   anlegen (Vorlage: `plugins/capabilities/litellm`). Es hängt von
+   `skip-capability-sdk` ab, nicht vom Operator oder von `kopf`.
+2. Eine Klasse mit `initialize`/`provision`/`cleanup` implementieren, die ohne
+   Argumente instanziierbar ist (Konfiguration aus Umgebungsvariablen, lazy
+   lesen). `initialize` prüft Abhängigkeiten und wirft bei Problemen eine
+   `CapabilityError`; braucht das Plugin nichts, bleibt es leer.
+3. In der `pyproject.toml` des Plugins registrieren:
+
+   ```toml
+   [project.entry-points."skip.capabilities"]
+   my-type = "skip_capability_<name>:MyCapability"
+   ```
+
+4. In der Root-`pyproject.toml` unter `[tool.uv.sources]` eintragen
+   (`plugins/capabilities/*` ist bereits Workspace-Member) und in
+   `apps/capability-operator/pyproject.toml` als Extra aufnehmen
+   (`<name> = ["skip-capability-<name>"]`, plus in `all`), damit es im Image
+   landet. Danach `uv lock`.
 
 ## CRD installieren
 
@@ -38,12 +78,13 @@ kubectl wait --for=condition=Established crd/capabilityclaims.platform.skip.io -
 ## Operator lokal starten (ohne Cluster-Deployment)
 
 ```sh
+# Konfiguration der Plugins, z. B. fuer llm-access (siehe Plugin-README)
 export LITELLM_MASTER_KEY=sk-...
 export LITELLM_BASE_URL=http://localhost:4000          # intern, für den Operator
 export LITELLM_PUBLIC_BASE_URL=https://llm.example.org # optional, landet in .status.binding.endpoint
 
 # aus dem Repo-Root
-uv run --package capability-operator kopf run apps/capability-operator/main.py --standalone --verbose
+uv run --package capability-operator --extra all kopf run apps/capability-operator/main.py --standalone --verbose
 ```
 
 Ohne In-Cluster-Konfiguration verwendet der Operator die lokale Kubeconfig.
@@ -76,7 +117,7 @@ Details in `apps/capability-operator/examples/openwebui/README.md`.
 ## Tests
 
 ```sh
-uv run --group dev pytest apps/capability-operator
+uv run --group dev pytest apps/capability-operator packages/skip-capability-sdk plugins/capabilities
 ```
 
 ## Konfiguration
@@ -85,6 +126,7 @@ uv run --group dev pytest apps/capability-operator
 | ------------------------- | ------------------------------------ | ------------------------------------------- |
 | `API_GROUP`               | `platform.skip.io`                   | API-Gruppe der CRD                          |
 | `API_VERSION`             | `v1alpha1`                           | Version der CRD                             |
-| `LITELLM_MASTER_KEY`      | –                                    | Master-Key des LiteLLM-Proxys (Pflicht)     |
-| `LITELLM_BASE_URL`        | `http://litellm.platform.svc:4000`   | URL, über die der Operator LiteLLM erreicht |
-| `LITELLM_PUBLIC_BASE_URL` | Wert von `LITELLM_BASE_URL`          | Endpunkt, der Anwendungen mitgeteilt wird   |
+| `CAPABILITY_PLUGINS`      | – (alle installierten)               | Kommagetrennte Liste der zu ladenden Plugins (Entry-Point-Namen) |
+
+Plugin-spezifische Variablen stehen in der README des jeweiligen Plugins, z. B.
+`LITELLM_*` in `plugins/capabilities/litellm/README.md`.

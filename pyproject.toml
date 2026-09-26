@@ -1,11 +1,15 @@
 [tool.uv.sources]
 skip-api = { workspace = true }
 capability-operator = { workspace = true }
+skip-capability-sdk = { workspace = true }
+skip-capability-litellm = { workspace = true }
 
 [tool.uv.workspace]
 members = [
     "apps/skip-api",
     "apps/capability-operator",
+    "packages/skip-capability-sdk",
+    "plugins/capabilities/*",
 ]
 exclude = []
 
@@ -25,6 +29,5 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = [
   "apps/skip-api",
-  "apps/capability-operator",
 ]
 
