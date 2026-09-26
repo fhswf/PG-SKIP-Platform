@@ -9,7 +9,13 @@ import requests
 from kubernetes import client, config
 from kubernetes.client import ApiException
 
-from capabilities import Binding, Claim, InvalidClaimError, SecretRef, TransientError
+from skip_capability_sdk import (
+    Binding,
+    Claim,
+    InvalidClaimError,
+    SecretRef,
+    TransientError,
+)
 
 from .client import LiteLLMClient, LiteLLMError
 
@@ -134,6 +140,15 @@ class LiteLLMCapability:
             )
         return self._public_base_url
 
+    def initialize(self) -> None:
+        """Prüft beim Start, ob LiteLLM mit dem konfigurierten Master-Key erreichbar ist."""
+        try:
+            self.litellm.check_connection()
+        except (LiteLLMError, requests.RequestException) as exc:
+            raise TransientError(f"Cannot connect to LiteLLM: {exc}") from exc
+
+        logger.info("Connected to LiteLLM at %s", self.litellm.base_url)
+
     def provision(self, claim: Claim) -> Binding:
         """Stellt sicher, dass:
 
@@ -234,13 +249,10 @@ class LiteLLMCapability:
 
         return False
 
-    def _recreate_key(self, claim: Claim, desired: DesiredKey, *, endpoint: str) -> None:
-        """Legt Key und Secret neu an.
-
-        Ein früherer Lauf könnte den LiteLLM-Key erzeugt haben, aber vor dem
-        Schreiben des Secrets abgestürzt sein. Der Alias gehört exklusiv
-        diesem Claim, daher wird ein eventuell verwaister Key zuerst entfernt.
-        """
+    def _recreate_key(
+        self, claim: Claim, desired: DesiredKey, *, endpoint: str
+    ) -> None:
+        """Legt Key und Secret neu an."""
         self.litellm.delete_key_by_alias(key_alias=desired.alias)
 
         new_key = self.litellm.generate_key(

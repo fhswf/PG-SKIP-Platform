@@ -56,7 +56,11 @@ PG-SKIP-Platform/
 ├── apps/
 │   ├── skip-api/              Backend (Python/FastAPI) – legt App-Instanzen im Cluster an
 │   ├── skip-web/              Frontend (TypeScript/SvelteKit)
-│   └── capability-operator/   Kopf-Operator: provisioniert CapabilityClaims (z. B. LiteLLM-Keys)
+│   └── capability-operator/   Kopf-Operator: provisioniert CapabilityClaims über Plugins
+├── packages/
+│   └── skip-capability-sdk/   Schnittstelle für Capability-Plugins (Claim, Binding, Capability)
+├── plugins/
+│   └── capabilities/          Capability-Plugins, z. B. `litellm` (`llm-access`)
 ├── templates/                 App-Templates (jupyter, marimo, openwebui, …) – wird in den Cluster gemountet
 ├── deploy/
 │   ├── skip-api/              Umgebungsneutrale Manifeste + RBAC (Kustomize-Komponente)
@@ -68,7 +72,7 @@ PG-SKIP-Platform/
 ├── .github/workflows/         Image-Builds, Python-CI, Template-CI, Docs-Deployment
 ├── skaffold.yaml              Dev-Loop: baut die drei Images und deployt `deploy/local`
 ├── Makefile                   Alle Kommandos (`make help`)
-└── pyproject.toml             uv-Workspace-Root (Members: apps/skip-api, apps/capability-operator)
+└── pyproject.toml             uv-Workspace-Root (Members: apps/*, packages/skip-capability-sdk, plugins/capabilities/*)
 ```
 
 Faustregel: `apps/<name>/` enthält Quellcode und Dockerfile einer Komponente,
@@ -96,7 +100,8 @@ cd PG-SKIP-Platform
 uv sync --all-groups
 ```
 
-Legt `.venv/` an und installiert `skip-api`, `capability-operator` sowie die
+Legt `.venv/` an und installiert `skip-api`, `capability-operator`, das
+Capability-SDK und die Capability-Plugins sowie die
 `dev`- (pytest, ruff, httpx) und `docs`-Gruppe (mkdocs). Das ist für Tests, Linting und
 IDE-Support auf dem Host nötig; im Cluster baut Skaffold ein eigenes Image.
 
@@ -263,8 +268,8 @@ kubectl get claims -A
 Python (aus dem Repo-Root, entspricht der CI in `.github/workflows/python-ci.yaml`):
 
 ```sh
-make lint      # ruff check apps
-make test      # pytest apps/skip-api apps/capability-operator
+make lint      # ruff check apps packages plugins
+make test      # pytest über Apps, SDK und Capability-Plugins
 make check     # beides
 uv run --group dev ruff format apps
 ```
@@ -376,3 +381,4 @@ k3d und Skaffold brauchen einen laufenden Docker-Daemon (`docker info`).
 - [Template-Modell](docs/architecture/template-model.md)
 - [Plattform- vs. Infrastruktur-Repository](docs/architecture/repository-boundary.md)
 - [Capability-Operator](apps/capability-operator/README.md)
+- [Capability-Plugin LiteLLM](plugins/capabilities/litellm/README.md)

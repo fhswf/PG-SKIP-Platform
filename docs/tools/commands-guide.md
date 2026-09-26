@@ -30,7 +30,7 @@ graph LR
 | `make status` | Zeigt KRO-Pods, RGDs und CapabilityClaims auf einen Blick | Zur schnellen Funktionsprüfung |
 | `make render` | Rendert das lokale Kustomize-Overlay (`kubectl kustomize deploy/local`) | Fehlersuche bei Skaffold-/Kustomize-Fehlern |
 | `make lint` | `ruff check apps` | Vor dem Commit |
-| `make test` | `pytest apps/skip-api apps/capability-operator` (lädt die echten Templates) | Vor dem Commit, nach Template-Änderungen |
+| `make test` | `pytest` über Apps, `packages/skip-capability-sdk` und `plugins/capabilities` (lädt die echten Templates) | Vor dem Commit, nach Template-Änderungen |
 | `make check` | `lint` + `test` (entspricht der Python-CI) | Vor dem Push |
 | `make stop-local` | Pausiert den k3d-Cluster (spart Akku & RAM) | Am Feierabend |
 | `make start-local` | Setzt den pausierten k3d-Cluster fort (danach `make dev`) | Am nächsten Tag |
@@ -104,7 +104,7 @@ curl http://api.localhost:8080/healthz
 
 ## 3. 🐍 `uv` – Python Paket- & Workspace-Manager
 
-[`uv`](https://github.com/astral-sh/uv) ist ein extrem schneller Python-Paketmanager. Er verwaltet den Workspace im Repository-Root mit den Members `apps/skip-api` und `apps/capability-operator` sowie die Dependency-Gruppen `dev` (pytest, ruff, httpx) und `docs` (mkdocs).
+[`uv`](https://github.com/astral-sh/uv) ist ein extrem schneller Python-Paketmanager. Er verwaltet den Workspace im Repository-Root mit den Members `apps/skip-api`, `apps/capability-operator`, `packages/skip-capability-sdk` und `plugins/capabilities/*` sowie die Dependency-Gruppen `dev` (pytest, ruff, httpx) und `docs` (mkdocs).
 
 ### 📦 Workspace- & Abhängigkeitsverwaltung
 
@@ -132,7 +132,7 @@ Mit `uv run` führst du Befehle in der isolierten virtuellen Umgebung aus, ohne 
 ```bash
 # Lint und Tests (entspricht make lint / make test)
 uv run --group dev ruff check apps
-uv run --group dev pytest apps/skip-api apps/capability-operator
+uv run --group dev pytest apps/skip-api apps/capability-operator packages/skip-capability-sdk plugins/capabilities
 
 # Code formatieren
 uv run --group dev ruff format apps

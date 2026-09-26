@@ -1,8 +1,7 @@
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any, Mapping, Protocol
 
-import kopf
+ENTRY_POINT_GROUP = "skip.capabilities"
 
 
 class CapabilityError(Exception):
@@ -29,7 +28,7 @@ class Claim:
     spec: Mapping[str, Any]
 
     @classmethod
-    def from_body(cls, body: kopf.Body) -> "Claim":
+    def from_body(cls, body: Mapping[str, Any]) -> "Claim":
         meta = body["metadata"]
 
         return cls(
@@ -71,19 +70,14 @@ class Binding:
 
 
 class Capability(Protocol):
-    """Ein Plattform-Service, der für einen CapabilityClaim bereitgestellt werden kann.
+    """Ein Plattform-Service, der für einen CapabilityClaim bereitgestellt werden kann."""
 
-    `provision` muss idempotent sein: Es wird bei create, update und resume
-    aufgerufen und soll aus dem beobachteten Zustand den gewünschten
-    herstellen, egal welches Ereignis den Aufruf ausgelöst hat.
-    """
+    def initialize(self) -> None:
+        """Bereitet die Capability vor und prüft ihre Abhängigkeiten."""
+        ...
 
     def provision(self, claim: Claim) -> Binding:
-        """Bringt den externen Service in Einklang mit dem Claim.
-
-        Wirft `InvalidClaimError` bei ungültigem Spec und `TransientError`,
-        wenn der Versuch später wiederholt werden soll.
-        """
+        """Bringt den externen Service in Einklang mit dem Claim."""
         ...
 
     def cleanup(self, claim: Claim) -> None:
@@ -91,24 +85,13 @@ class Capability(Protocol):
         ...
 
 
-def ready_condition(*, status: str, reason: str, message: str = "") -> dict[str, str]:
-    """Erzeugt eine Ready-Condition mit allen Pflichtfeldern der CRD."""
-    return {
-        "type": "Ready",
-        "status": status,
-        "reason": reason,
-        "message": message,
-        "lastTransitionTime": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-    }
-
-
 __all__ = [
     "Binding",
     "Capability",
     "CapabilityError",
     "Claim",
+    "ENTRY_POINT_GROUP",
     "InvalidClaimError",
     "SecretRef",
     "TransientError",
-    "ready_condition",
 ]
