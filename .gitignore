@@ -7,3 +7,5 @@ __pycache__/
 skaffold
 .env.secret
 deploy/local/.env
+
+keys/
