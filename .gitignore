@@ -9,3 +9,4 @@ skaffold
 deploy/local/.env
 
 keys/
+kubeconfig
