@@ -1,0 +1,47 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: authentik
+  namespace: kube-system   # HelmChart CRD muss in kube-system liegen
+spec:
+  repo: https://charts.goauthentik.io
+  chart: authentik
+  targetNamespace: authentik
+  version: "2026.8.3"      # Verwaltet ueber versions.yml / make versions-sync
+  valuesContent: |-
+    # Secrets (AUTHENTIK_SECRET_KEY, AUTHENTIK_POSTGRESQL__PASSWORD,
+    # AUTHENTIK_BOOTSTRAP_PASSWORD, AUTHENTIK_BOOTSTRAP_TOKEN) kommen aus dem
+    # Secret "authentik-secret" - NICHT hier im Klartext eintragen.
+    global:
+      envFrom:
+        - secretRef:
+            name: authentik-secret
+
+    authentik:
+      postgresql:
+        host: authentik-postgres.authentik.svc.cluster.local
+        name: authentik
+        user: authentik
+        port: 5432
+
+    # Externe PostgreSQL (siehe postgres.yaml), keine Bitnami-Subchart.
+    postgresql:
+      enabled: false
+
+    server:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+
+    worker:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
