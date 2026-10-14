@@ -84,7 +84,7 @@ test: check-env
 # ArgoCD + GitOps-Applications installieren
 argocd-bootstrap:
 	@echo "ArgoCD installieren"
-	KUBECONFIG=./kubeconfig helm upgrade --install argocd ./charts/argocd/ \
+	KUBECONFIG=./kubeconfig helm upgrade --install argocd ./deploy/charts/argocd/ \
 		--namespace argocd \
 		--create-namespace \
 		--set-file argo-cd.configs.credentialTemplates.github-ssh.sshPrivateKey=./keys/argocd-github-key
@@ -92,13 +92,13 @@ argocd-bootstrap:
 
 	@echo "Warte bis ArgoCD bereit ist..."
 	KUBECONFIG=./kubeconfig kubectl wait --for=condition=available \
-	  deployment/argocd-server -n argocd --timeout=300s
-	KUBECONFIG=./kubeconfig kubectl apply -f argocd/
+	  deployment/argocd-server deployment/argocd-repo-server -n argocd --timeout=300s
+	KUBECONFIG=./kubeconfig kubectl apply -f deploy/argocd/root-app.yaml
 
 	@echo "Warte, bis die ArgoCD-Application synchronisiert ist..."
 	KUBECONFIG=./kubeconfig kubectl wait \
 	  --for=jsonpath='{.status.sync.status}'=Synced \
-	  application/core-apps -n argocd --timeout=300s
+	  application/root -n argocd --timeout=300s
 
 	KUBECONFIG=./kubeconfig kubectl rollout restart \
 	  deployment/argocd-server -n argocd
