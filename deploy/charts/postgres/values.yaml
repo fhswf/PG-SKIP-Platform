@@ -14,7 +14,8 @@ databases:
 
 storage:
   size: 10Gi
-  storageClassName: local-path
+  # Leer = Default-StorageClass des Clusters.
+  storageClassName: ""
 
 resources:
   requests:

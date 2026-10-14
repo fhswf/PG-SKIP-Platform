@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export KUBECONFIG=./kubeconfig
 
 
-APPS=(postgres authentik litellm silo)
+APPS=(traefik postgres authentik litellm silo)
 
 fail() { echo "FEHLER: $*" >&2; exit 1; }
 step() { echo ""; echo ">> $*"; }

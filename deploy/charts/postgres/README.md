@@ -1,7 +1,7 @@
 # PostgreSQL (gemeinsam)
 
-Eine PostgreSQL-Instanz fuer alle Dienste der Plattform (StatefulSet, 10Gi
-`local-path`). Pro Dienst gibt es eine eigene Datenbank und einen eigenen
+Eine PostgreSQL-Instanz fuer alle Dienste der Plattform (StatefulSet, 10Gi,
+Default-StorageClass des Clusters). Pro Dienst gibt es eine eigene Datenbank und einen eigenen
 Benutzer (gleicher Name), angelegt vom Job `postgres-provision` nach jedem
 Sync (idempotent, setzt auch Passwoerter neu).
 
