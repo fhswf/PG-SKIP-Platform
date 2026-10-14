@@ -1,0 +1,74 @@
+apiVersion: platform.skip.io/v1alpha1
+kind: AppTemplate
+
+metadata:
+  name: identity-demo
+
+spec:
+  displayName: Identity Demo
+  summary: Demo-Anwendung mit interner Rollentrennung (Entwickler, Nutzer, Beobachter) via Authentik OIDC
+  version: 1.0.0
+  author: SKIP Platform
+
+  categories:
+    - development
+    - security
+
+  tags:
+    - identity
+    - oidc
+    - authentik
+    - rbac
+
+  description:
+    format: markdown
+    file: README.md
+
+  logo:
+    file: logo.svg
+
+  roles:
+    - name: developer
+      displayName: Entwickler
+      description: Vollzugriff auf alle Bereiche, System-Konfiguration und Live-Debugging
+    - name: user
+      displayName: Nutzer
+      description: Darf anwendungsspezifische Anpassungen vornehmen und Workflows bearbeiten
+    - name: viewer
+      displayName: Beobachter
+      description: Sieht nur die Ergebnisse, Auswertungen und Berichte
+
+  defaultRole: viewer
+
+  capabilities:
+    - name: auth
+      type: identity
+
+  components:
+    - name: web
+      image: identity-demo:0.1.0
+
+      ports:
+        - name: http
+          containerPort: 8000
+
+      expose:
+        - name: web
+          type: http
+          port: http
+
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+
+      bindings:
+        - capability: auth
+          env:
+            issuer: OIDC_ISSUER
+            clientId: OIDC_CLIENT_ID
+            clientSecret: OIDC_CLIENT_SECRET
+            redirectUri: OIDC_REDIRECT_URI

@@ -154,7 +154,7 @@ def test_deploy_open_webui_renders_two_components_and_shared_claim() -> None:
     assert claim["metadata"]["name"] == "my-webui-llm"
     assert claim["spec"] == {
         "type": "llm-access",
-        "properties": {"models": ["mistral-small", "mistral-large"]},
+        "properties": {"models": ["nemotron_super", "gpt-5.4-mini", "gpt-5.4"]},
     }
     # Der Claim gehoert allen Komponenten-Instanzen der App
     assert [ref["name"] for ref in claim["metadata"]["ownerReferences"]] == [
@@ -216,3 +216,38 @@ def test_deploy_rejects_duplicate_app_name() -> None:
     service.deploy(request, DEVELOPER)
     with pytest.raises(DeploymentConflictError):
         service.deploy(request, DEVELOPER)
+
+
+def test_deploy_and_sharing_with_roles() -> None:
+    from unittest.mock import MagicMock
+
+    objects = CustomObjects()
+    mock_authentik = MagicMock()
+    mock_authentik.setup_app_groups.return_value = True
+    mock_authentik.set_user_role.return_value = True
+    mock_authentik.get_app_members_with_roles.return_value = [
+        {"username": "developer@skip.de", "name": "Dev", "email": "d@skip.de", "role": "developer"},
+        {"username": "alice", "name": "Alice", "email": "a@skip.de", "role": "viewer"},
+    ]
+
+    service = _service(objects)
+    service._authentik = mock_authentik
+
+    request = DeployRequest(template="marimo", name="shared-app", namespace="team-data")
+    service.deploy(request, DEVELOPER)
+
+    # Prüfe, dass setup_app_groups mit Default-Rollen und dem Owner aufgerufen wurde
+    mock_authentik.setup_app_groups.assert_called_once_with(
+        "team-data", "shared-app", ["developer", "user", "viewer"], "developer@skip.de"
+    )
+
+    # Füge ein Mitglied mit Rolle hinzu
+    members = service.add_member("marimo", "team-data", "shared-app", "alice", DEVELOPER, role="viewer")
+    mock_authentik.set_user_role.assert_called_once_with(
+        "team-data", "shared-app", "alice", "viewer", ["developer", "user", "viewer"]
+    )
+    assert len(members.members) == 2
+    assert members.members[0].role == "developer"
+    assert members.members[1].role == "viewer"
+    assert members.roles == ["developer", "user", "viewer"]
+    assert members.default_role == "viewer"

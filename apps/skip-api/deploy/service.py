@@ -81,6 +81,7 @@ class AbstractDeployService(ABC):
         name: str,
         username: str,
         user: AuthenticatedUser,
+        role: str | None = None,
     ) -> AppMembers:
         raise NotImplementedError
 
@@ -194,9 +195,10 @@ class KubernetesDeployService(AbstractDeployService):
             ) from exc
 
         if self._authentik:
-            # Gruppe app-<ns>-<name> anlegen und den Ersteller eintragen.
-            self._authentik.add_user_to_app_group(
-                request.namespace, request.name, user.username
+            # Gruppen anlegen (Elterngruppe + Rollenkinder) und Ersteller mit hoechster Rolle eintragen.
+            roles = [r.name for r in template.spec.effective_roles()]
+            self._authentik.setup_app_groups(
+                request.namespace, request.name, roles, user.username
             )
         return Deployment(
             template=request.template,
@@ -248,7 +250,11 @@ class KubernetesDeployService(AbstractDeployService):
         for instance in instances:
             self._delete_instance(instance, version, plural)
         if self._authentik:
-            self._authentik.delete_app_group(namespace, name)
+            template_name = instances[0]["metadata"].get("labels", {}).get(TEMPLATE_LABEL, "")
+            roles = None
+            if template_name and self.template_service.exists(template_name):
+                roles = [r.name for r in self.template_service.get_template(template_name).spec.effective_roles()]
+            self._authentik.delete_app_group(namespace, name, roles)
 
     # ------------------------------------------------------------------
     # Sharing (Authentik-Gruppen)
@@ -268,13 +274,22 @@ class KubernetesDeployService(AbstractDeployService):
         name: str,
         username: str,
         user: AuthenticatedUser,
+        role: str | None = None,
     ) -> AppMembers:
         instance = self._require_app(namespace, name)[0]
         self._require_access(instance, user, owner=True)
         authentik = self._require_authentik()
-        if not authentik.add_user_to_app_group(namespace, name, username):
+        tpl = self.template_service.get_template(template) if self.template_service.exists(template) else None
+        roles = [r.name for r in tpl.spec.effective_roles()] if tpl else ["developer", "user", "viewer"]
+        default_role = tpl.spec.default_role_name() if tpl else "viewer"
+        target_role = role or default_role
+        if target_role not in roles:
             raise InvalidDeploymentError(
-                f"Benutzer '{username}' konnte nicht hinzugefuegt werden"
+                f"Ungueltige Rolle '{target_role}'. Erlaubt: {', '.join(roles)}"
+            )
+        if not authentik.set_user_role(namespace, name, username, target_role, roles):
+            raise InvalidDeploymentError(
+                f"Benutzer '{username}' konnte nicht mit Rolle '{target_role}' hinzugefuegt werden"
             )
         return self._members(instance, is_owner=True)
 
@@ -293,7 +308,9 @@ class KubernetesDeployService(AbstractDeployService):
                 "Der Besitzer der App kann nicht als Mitglied entfernt werden"
             )
         authentik = self._require_authentik()
-        if not authentik.remove_user_from_app_group(namespace, name, username):
+        tpl = self.template_service.get_template(template) if self.template_service.exists(template) else None
+        roles = [r.name for r in tpl.spec.effective_roles()] if tpl else ["developer", "user", "viewer"]
+        if not authentik.remove_user_from_app(namespace, name, username, roles):
             raise InvalidDeploymentError(
                 f"Benutzer '{username}' konnte nicht entfernt werden"
             )
@@ -315,7 +332,8 @@ class KubernetesDeployService(AbstractDeployService):
             return True
         namespace = instance["metadata"]["namespace"]
         name = self._app_name_of(instance)
-        if app_group_name(namespace, name) in user.groups:
+        grp = app_group_name(namespace, name)
+        if grp in user.groups or any(g.startswith(f"{grp}:") for g in user.groups):
             return False
         # Token kann veraltet sein (Freigabe nach dem Login) -> live nachfragen.
         if self._authentik and self._authentik.is_member(namespace, name, user.username):
@@ -357,8 +375,17 @@ class KubernetesDeployService(AbstractDeployService):
     def _members(self, instance: dict, is_owner: bool) -> AppMembers:
         namespace = instance["metadata"]["namespace"]
         name = self._app_name_of(instance)
+        template_name = instance["metadata"].get("labels", {}).get(TEMPLATE_LABEL, "")
+        if template_name and self.template_service.exists(template_name):
+            tpl = self.template_service.get_template(template_name)
+            roles = [r.name for r in tpl.spec.effective_roles()]
+            default_role = tpl.spec.default_role_name()
+        else:
+            roles = ["developer", "user", "viewer"]
+            default_role = "viewer"
+
         members = (
-            self._authentik.get_app_group_members(namespace, name)
+            self._authentik.get_app_members_with_roles(namespace, name, roles)
             if self._authentik
             else []
         )
@@ -368,6 +395,8 @@ class KubernetesDeployService(AbstractDeployService):
             owner=self._owner_of(instance) or None,
             is_owner=is_owner,
             members=[AppMember(**member) for member in members],
+            roles=roles,
+            default_role=default_role,
         )
 
     # ------------------------------------------------------------------

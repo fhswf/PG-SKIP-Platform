@@ -14,14 +14,20 @@ environmentSecrets:
 
 proxy_config:
   model_list:
-    - model_name: mistral-small
+    - model_name: nemotron_super
       litellm_params:
-        model: mistral/mistral-small-latest
-        api_key: os.environ/MISTRAL_API_KEY
-    - model_name: mistral-large
+        model: openrouter/nvidia/nemotron-3-super-120b-a12b:free
+        api_key: os.environ/OPENROUTER_API_KEY
+    - model_name: gpt-5.4-mini
       litellm_params:
-        model: mistral/mistral-large-latest
-        api_key: os.environ/MISTRAL_API_KEY
+        model: openai/gpt-5.4-mini
+        api_base: https://hub.ki.fh-swf.de/v1
+        api_key: os.environ/UNI_API_KEY
+    - model_name: gpt-5.4
+      litellm_params:
+        model: openai/gpt-5.4
+        api_base: https://hub.ki.fh-swf.de/v1
+        api_key: os.environ/UNI_API_KEY
   general_settings:
     master_key: os.environ/PROXY_MASTER_KEY
 

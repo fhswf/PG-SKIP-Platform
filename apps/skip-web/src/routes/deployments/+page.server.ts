@@ -20,7 +20,21 @@ export const load: PageServerLoad = async ({ fetch, url, cookies, locals }) => {
 	const deployments = depRes.ok ? await depRes.json() : [];
 	const users = usersRes.ok ? (await usersRes.json()).users || [] : [];
 
-	return { deployments, availableUsers: users, success };
+	// Lade Mitglieder & Rollen für freigebbare Apps
+	const membersByApp: Record<string, { namespace: string; name: string; owner?: string; isOwner?: boolean; members: Array<{ username: string; name?: string; email?: string; role?: string }>; roles: string[]; defaultRole?: string }> = {};
+	await Promise.all(
+		deployments.filter((d: any) => d.isOwner).map(async (d: any) => {
+			const mRes = await fetch(
+				`${API_URL}/api/apps/${encodeURIComponent(d.template)}/${encodeURIComponent(d.namespace)}/${encodeURIComponent(d.name)}/members`,
+				{ headers }
+			);
+			if (mRes.ok) {
+				membersByApp[`${d.namespace}/${d.name}`] = await mRes.json();
+			}
+		})
+	);
+
+	return { deployments, availableUsers: users, membersByApp, success };
 };
 
 export const actions: Actions = {
@@ -47,13 +61,14 @@ export const actions: Actions = {
 		const namespace = String(form.get('namespace') ?? '');
 		const name = String(form.get('name') ?? '');
 		const username = String(form.get('username') ?? '');
+		const role = form.get('role') ? String(form.get('role')) : undefined;
 
 		const response = await fetch(
 			`${API_URL}/api/apps/${encodeURIComponent(template)}/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/members`,
 			{
 				method: 'POST',
 				headers: { ...headers, 'Content-Type': 'application/json' },
-				body: JSON.stringify({ username })
+				body: JSON.stringify({ username, role })
 			}
 		);
 		if (!response.ok) {

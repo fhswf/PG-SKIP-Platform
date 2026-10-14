@@ -29,6 +29,20 @@ entries:
         }
     state: present
 
+  # 2b. Scope-Mapping: App-Rollen / Entitlements in den Token schreiben
+  - model: authentik_providers_oauth2.scopemapping
+    identifiers:
+      name: "Scope: roles"
+      scope_name: "roles"
+    attrs:
+      description: "Maps application roles/entitlements to token"
+      expression: |
+        roles = [e.name for e in request.user.app_entitlements(provider.application)]
+        return {
+            "roles": roles,
+        }
+    state: present
+
   # 3. OAuth2/OpenID-Provider
   - model: authentik_providers_oauth2.oauth2provider
     identifiers:
@@ -166,7 +180,7 @@ entries:
       name: "skip-apps-access-policy"
     attrs:
       expression: |
-        user_groups = [g.name for g in request.user.groups.all()]
+        user_groups = [g.name for g in (request.user.all_groups() if hasattr(request.user, "all_groups") else request.user.groups.all())]
         if request.user.is_superuser or "skip-admins" in user_groups:
             return True
 
@@ -205,10 +219,12 @@ entries:
                 return True
 
             # 3. Spezifische App-Gruppenberechtigung (z.B. app-user-max-mustermann-my-jupyter-notebook)
-            if f"app-{namespace}-{prefix}" in user_groups:
+            # Beruecksichtigt auch Rollengruppen mit Suffix (z.B. app-<ns>-<prefix>:developer)
+            clean_groups = {g.split(":")[0] for g in user_groups}
+            if f"app-{namespace}-{prefix}" in clean_groups:
                 return True
             prefix_expected = f"app-{namespace}-"
-            for g in user_groups:
+            for g in clean_groups:
                 if g.startswith(prefix_expected):
                     app_name = g[len(prefix_expected):]
                     if prefix == app_name or prefix.startswith(f"{app_name}-"):

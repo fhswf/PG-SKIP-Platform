@@ -208,6 +208,7 @@ spec:
               containers:
                 - name: app
                   image: ${schema.spec.image}
+                  imagePullPolicy: IfNotPresent
                   command: '${size(schema.spec.command) > 0 ? schema.spec.command : null}'
                   args: '${size(schema.spec.args) > 0 ? schema.spec.args : null}'
                   ports: '${size(schema.spec.ports) > 0 ? schema.spec.ports : null}'

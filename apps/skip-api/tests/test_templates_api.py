@@ -25,8 +25,15 @@ def test_template_catalog_rest_api() -> None:
         "jupyter-notebook",
         "marimo",
         "open-webui",
+        "identity-demo",
     }
     assert "displayName" in listing.json()[0]
+
+    demo_details = client.get("/api/templates/identity-demo", headers=headers)
+    assert demo_details.status_code == 200
+    assert len(demo_details.json()["roles"]) == 3
+    assert demo_details.json()["roles"][0]["name"] == "developer"
+    assert demo_details.json()["defaultRole"] == "viewer"
 
     details = client.get("/api/templates/jupyter-notebook", headers=headers)
     assert details.status_code == 200

@@ -199,3 +199,54 @@ def test_render_second_http_component_gets_prefixed_host() -> None:
         "http://shop.ns.apps.localhost:8080",
         "http://shop-admin.ns.apps.localhost:8080",
     ]
+
+
+def test_render_identity_capability_injects_properties_and_bindings() -> None:
+    template = _template(
+        capabilities=[{"name": "auth", "type": "identity"}],
+        components=[
+            {
+                "name": "web",
+                "image": "app:1",
+                "ports": [{"name": "http", "containerPort": 80}],
+                "expose": [{"name": "web", "port": "http"}],
+                "bindings": [
+                    {
+                        "capability": "auth",
+                        "env": {
+                            "issuer": "OIDC_ISSUER",
+                            "clientId": "OIDC_CLIENT_ID",
+                            "clientSecret": "OIDC_CLIENT_SECRET",
+                        },
+                    }
+                ],
+            }
+        ],
+    )
+    rendered = render_application(
+        template,
+        "my-app",
+        {},
+        namespace="team-data",
+        urls=AppsUrlSettings(domain="apps.localhost", port="8080"),
+    )
+    [claim] = rendered.claims
+    assert claim.name == "my-app-auth"
+    assert claim.type == "identity"
+    assert claim.properties["roles"] == ["developer", "user", "viewer"]
+    assert claim.properties["defaultRole"] == "viewer"
+    assert claim.properties["app_url"] == "http://my-app.team-data.apps.localhost:8080"
+
+    env_map = {item["name"]: item for item in rendered.components[0].spec["env"]}
+    assert env_map["OIDC_ISSUER"]["valueFrom"]["secretKeyRef"] == {
+        "name": "my-app-auth-credentials",
+        "key": "issuer",
+    }
+    assert env_map["OIDC_CLIENT_ID"]["valueFrom"]["secretKeyRef"] == {
+        "name": "my-app-auth-credentials",
+        "key": "client-id",
+    }
+    assert env_map["OIDC_CLIENT_SECRET"]["valueFrom"]["secretKeyRef"] == {
+        "name": "my-app-auth-credentials",
+        "key": "client-secret",
+    }

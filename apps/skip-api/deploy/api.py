@@ -129,7 +129,7 @@ def add_member(
 ) -> AppMembers:
     """App mit einem weiteren Benutzer teilen (nur Owner/Admin)."""
     try:
-        return service.add_member(template, namespace, name, body.username, user)
+        return service.add_member(template, namespace, name, body.username, user, role=body.role)
     except EXPECTED_ERRORS as exc:
         raise _translate_error(exc) from exc
 

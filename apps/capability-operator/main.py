@@ -9,6 +9,10 @@ from capabilities import (
     TransientError,
     ready_condition,
 )
+from capabilities.authentik import (
+    CAPABILITY_TYPE as IDENTITY,
+    AuthentikCapability,
+)
 from capabilities.litellm import CAPABILITY_TYPE as LITELLM, LiteLLMCapability
 
 GROUP = os.environ.get("API_GROUP", "platform.skip.io")
@@ -19,7 +23,10 @@ RETRY_DELAY_SECONDS = 10
 
 
 # Registry der unterstützten Capabilities, Schlüssel ist `spec.type` des Claims.
-capabilities: dict[str, Capability] = {LITELLM: LiteLLMCapability()}
+capabilities: dict[str, Capability] = {
+    LITELLM: LiteLLMCapability(),
+    IDENTITY: AuthentikCapability(),
+}
 
 
 def set_ready(patch: kopf.Patch, *, status: str, reason: str, message: str) -> None:

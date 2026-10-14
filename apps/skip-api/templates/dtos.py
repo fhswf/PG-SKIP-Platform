@@ -50,11 +50,18 @@ class CapabilityDto(ApiModel):
     optional: bool = False
 
 
+class RoleDto(ApiModel):
+    name: str
+    display_name: str | None = None
+
+
 class TemplateDetails(TemplateSummary):
     description_markdown: str | None = None
     parameters: list[ParameterDto] = Field(default_factory=list)
     capabilities: list[CapabilityDto] = Field(default_factory=list)
     components: list[dict[str, Any]] = Field(default_factory=list)
+    roles: list[RoleDto] = Field(default_factory=list)
+    default_role: str | None = None
     # JSON-Schema-Sicht auf die Parameter (fuer Formular-Generatoren)
     configuration_schema: dict[str, Any] = Field(default_factory=dict)
     form_hints: dict[str, Any] = Field(default_factory=dict)

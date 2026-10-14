@@ -35,6 +35,7 @@ class AppMember(BaseModel):
     username: str
     name: str | None = None
     email: str | None = None
+    role: str | None = None
 
 
 class AppMembers(BaseModel):
@@ -43,7 +44,10 @@ class AppMembers(BaseModel):
     owner: str | None = None
     is_owner: bool = Field(default=False, serialization_alias="isOwner")
     members: list[AppMember] = Field(default_factory=list)
+    roles: list[str] = Field(default_factory=list)
+    default_role: str | None = Field(default=None, serialization_alias="defaultRole")
 
 
 class AddMemberRequest(BaseModel):
     username: str
+    role: str | None = None

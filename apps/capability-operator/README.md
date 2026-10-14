@@ -3,9 +3,10 @@
 Kopf-Operator, der `CapabilityClaim`-Ressourcen bearbeitet und pro
 Capability-Typ einen Provisioner aufruft. Aktuell unterstützt:
 
-| `spec.type`  | Provisioner                              | Ergebnis                                       |
-| ------------ | ---------------------------------------- | ---------------------------------------------- |
-| `llm-access` | `capabilities.litellm.LiteLLMCapability` | Virtueller LiteLLM-Key als Secret `<claim>-credentials` (Schlüssel `api-key` und `endpoint`) im Namespace |
+| `spec.type`  | Provisioner                                | Ergebnis                                       |
+| ------------ | ------------------------------------------ | ---------------------------------------------- |
+| `llm-access` | `capabilities.litellm.LiteLLMCapability`   | Virtueller LiteLLM-Key als Secret `<claim>-credentials` (Schlüssel `api-key` und `endpoint`) im Namespace |
+| `identity`   | `capabilities.authentik.AuthentikCapability` | Authentik Application, OAuth2/OIDC Provider, Entitlements & Policy-Bindings, Secret `<claim>-credentials` (`issuer`, `clientId`, `clientSecret`, `redirectUri`) im Namespace |
 
 ## Aufbau
 
@@ -14,7 +15,8 @@ apps/capability-operator/
 ├── main.py                 Kopf-Handler: Registry, Statusschreiben, Fehler-Mapping
 ├── capabilities/
 │   ├── __init__.py         Capability-Protocol, Claim, Binding, Fehlertypen
-│   └── litellm/            Provisioner fuer `llm-access` + LiteLLM-HTTP-Client
+│   ├── litellm/            Provisioner fuer `llm-access` + LiteLLM-HTTP-Client
+│   └── authentik/          Provisioner fuer `identity` + Authentik-REST-Client
 ├── examples/               Beispiel-Claim und Open-WebUI-Beispiel
 └── tests/
 ```
@@ -81,10 +83,13 @@ uv run --group dev pytest apps/capability-operator
 
 ## Konfiguration
 
-| Variable                  | Standard                             | Bedeutung                                   |
-| ------------------------- | ------------------------------------ | ------------------------------------------- |
-| `API_GROUP`               | `platform.skip.io`                   | API-Gruppe der CRD                          |
-| `API_VERSION`             | `v1alpha1`                           | Version der CRD                             |
-| `LITELLM_MASTER_KEY`      | –                                    | Master-Key des LiteLLM-Proxys (Pflicht)     |
-| `LITELLM_BASE_URL`        | `http://litellm.platform.svc:4000`   | URL, über die der Operator LiteLLM erreicht |
-| `LITELLM_PUBLIC_BASE_URL` | Wert von `LITELLM_BASE_URL`          | Endpunkt, der Anwendungen mitgeteilt wird   |
+| Variable                    | Standard                                               | Bedeutung                                   |
+| --------------------------- | ------------------------------------------------------ | ------------------------------------------- |
+| `API_GROUP`                 | `platform.skip.io`                                     | API-Gruppe der CRD                          |
+| `API_VERSION`               | `v1alpha1`                                             | Version der CRD                             |
+| `LITELLM_MASTER_KEY`        | –                                                      | Master-Key des LiteLLM-Proxys (Pflicht)     |
+| `LITELLM_BASE_URL`          | `http://litellm.platform.svc:4000`                     | URL, über die der Operator LiteLLM erreicht |
+| `LITELLM_PUBLIC_BASE_URL`   | Wert von `LITELLM_BASE_URL`                            | Endpunkt, der Anwendungen mitgeteilt wird   |
+| `AUTHENTIK_API_URL`         | `http://authentik-server.authentik.svc.cluster.local:9000` | URL der Authentik-REST-API             |
+| `AUTHENTIK_API_TOKEN`       | –                                                      | API-Token für Authentik-API                 |
+| `AUTHENTIK_ISSUER_BASE_URL` | `http://auth.apps.localhost:8080`                      | Basis-URL für OIDC-Issuer & Ingress-Links   |

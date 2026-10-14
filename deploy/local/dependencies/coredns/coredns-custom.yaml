@@ -1,0 +1,17 @@
+# Lokale Dev-Fixture (k3s): Im Pod zeigt *.localhost auf 127.0.0.1. Damit Apps
+# den OIDC-Issuer `http://auth.apps.localhost:8080` (Discovery, Token-Austausch)
+# unter derselben Adresse wie der Browser erreichen, schreibt CoreDNS den Namen
+# auf den Service `authentik-issuer` (Port 8080 -> Authentik) um.
+# k3s bindet `*.override` aus dieser ConfigMap in den Haupt-Serverblock ein.
+# Angewendet von `make install-authentik`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  authentik-issuer.override: |
+    rewrite stop {
+      name exact auth.apps.localhost. authentik-issuer.authentik.svc.cluster.local.
+      answer auto
+    }

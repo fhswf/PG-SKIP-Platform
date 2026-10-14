@@ -304,13 +304,24 @@ def render_application(
     for capability in spec.capabilities:
         if not renderer.truthy(capability.when):
             continue
+        props = dict(renderer.render(capability.properties))
+        if capability.type == "identity":
+            if "roles" not in props:
+                props["roles"] = [r.name for r in spec.effective_roles()]
+            if "defaultRole" not in props:
+                props["defaultRole"] = spec.default_role_name()
+            props.setdefault("app_name", app_name)
+            props.setdefault("namespace", namespace)
+            if urls.enabled and namespace:
+                primary_host = urls.host(app_name, namespace, None)
+                props.setdefault("app_url", urls.url(primary_host))
         claims.append(
             ClaimPlan(
                 name=claim_name(app_name, capability.name),
                 capability=capability.name,
                 type=capability.type,
                 class_=capability.class_,
-                properties=renderer.render(capability.properties),
+                properties=props,
             )
         )
     active = {plan.capability: plan for plan in claims}
@@ -386,6 +397,20 @@ def _render_component(
             env.append(_secret_env(binding.env.endpoint, secret, CLAIM_ENDPOINT_KEY))
         if binding.env.credential:
             env.append(_secret_env(binding.env.credential, secret, CLAIM_SECRET_KEY))
+        if binding.env.issuer:
+            env.append(_secret_env(binding.env.issuer, secret, "issuer"))
+        if binding.env.client_id:
+            env.append(_secret_env(binding.env.client_id, secret, "client-id"))
+        if binding.env.client_secret:
+            env.append(_secret_env(binding.env.client_secret, secret, "client-secret"))
+        if binding.env.redirect_uri:
+            env.append(_secret_env(binding.env.redirect_uri, secret, "redirect-uri"))
+        # Beliebige weitere Schluessel ueber model_extra
+        extra = getattr(binding.env, "model_extra", None) or {}
+        for key, var_name in extra.items():
+            if var_name:
+                secret_k = re.sub(r"([A-Z])", r"-\1", key).lower().replace("_", "-").strip("-")
+                env.append(_secret_env(str(var_name), secret, secret_k))
 
     ports_by_name = {port.name: port for port in component.ports}
     spec: dict[str, Any] = {

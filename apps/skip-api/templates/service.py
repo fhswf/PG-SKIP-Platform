@@ -10,6 +10,7 @@ from .dtos import (
     LoadedTemplate,
     ParameterDto,
     ParameterValueDto,
+    RoleDto,
     TemplateAsset,
     TemplateDetails,
     TemplateSummary,
@@ -146,6 +147,11 @@ class FileSystemTemplateService(AbstractTemplateService):
             components=[
                 item.model_dump(exclude_none=True) for item in template.spec.components
             ],
+            roles=[
+                RoleDto(name=r.name, display_name=r.displayName)
+                for r in template.spec.effective_roles()
+            ],
+            default_role=template.spec.default_role_name(),
             configuration_schema=parameters_to_json_schema(template.spec.parameters),
             form_hints=parameters_to_form_hints(template.spec.parameters),
         )

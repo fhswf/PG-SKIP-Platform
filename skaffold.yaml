@@ -29,6 +29,16 @@ build:
       context: .
       docker:
         dockerfile: apps/capability-operator/Dockerfile
+    - image: identity-demo
+      context: .
+      docker:
+        dockerfile: apps/identity-demo/Dockerfile
+      sync:
+        manual:
+          - src: "apps/identity-demo/**/*.py"
+            dest: /app
+          - src: "apps/identity-demo/**/*.html"
+            dest: /app
 manifests:
   kustomize:
     paths:

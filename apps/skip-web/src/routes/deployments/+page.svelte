@@ -179,53 +179,125 @@
 				</Card.Header>
 
 				<Card.Content class="space-y-4">
-					<form
-						method="POST"
-						action="?/addMember"
-						class="flex gap-2"
-						use:enhance={() => {
-							return async ({ update }) => {
-								await update();
-								newMemberUsername = '';
-								await invalidateAll();
-							};
-						}}
-					>
-						<input type="hidden" name="template" value={selectedSharingApp.template} />
-						<input type="hidden" name="namespace" value={selectedSharingApp.namespace} />
-						<input type="hidden" name="name" value={selectedSharingApp.name} />
-
-						{#if data.availableUsers && data.availableUsers.length > 0}
-							<select
-								name="username"
-								bind:value={newMemberUsername}
-								class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 flex-1 rounded-md border px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
-								required
-							>
-								<option value="" disabled selected>Benutzer auswählen...</option>
-								{#each data.availableUsers as u (u.username)}
-									<option value={u.username}>{u.name || u.username} ({u.email || u.username})</option>
-								{/each}
-							</select>
+					{#snippet roleBadge(role: string | undefined)}
+						{#if role === 'developer'}
+							<Badge class="bg-amber-500/10 text-amber-500 border-amber-500/20 text-xs font-mono">Entwickler</Badge>
+						{:else if role === 'user'}
+							<Badge class="bg-blue-500/10 text-blue-500 border-blue-500/20 text-xs font-mono">Nutzer</Badge>
 						{:else}
-							<input
-								type="text"
-								name="username"
-								placeholder="Benutzername (z. B. max.mustermann)"
-								bind:value={newMemberUsername}
-								class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 flex-1 rounded-md border px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
-								required
-							/>
+							<Badge variant="outline" class="text-xs font-mono">{role || 'Beobachter'}</Badge>
 						{/if}
+					{/snippet}
 
-						<Button type="submit" size="sm" class="gap-1">
-							<UserPlusIcon class="size-3.5" />
-							Hinzufügen
-						</Button>
-					</form>
+					<!-- Aktuelle Mitgliederliste -->
+					{@const appInfo = data.membersByApp ? data.membersByApp[`${selectedSharingApp.namespace}/${selectedSharingApp.name}`] : null}
+					{@const availableRoles = appInfo?.roles?.length ? appInfo.roles : ['developer', 'user', 'viewer']}
+					
+					{#if appInfo && appInfo.members && appInfo.members.length > 0}
+						<div class="space-y-2">
+							<div class="text-xs font-medium text-muted-foreground">Aktuelle Mitglieder</div>
+							<div class="divide-y divide-border/40 rounded-md border border-border/50 bg-background max-h-48 overflow-y-auto">
+								{#each appInfo.members as member (member.username)}
+									<div class="flex items-center justify-between p-2 text-xs">
+										<div class="flex flex-col">
+											<span class="font-medium">{member.name || member.username}</span>
+											<span class="text-muted-foreground text-[11px]">{member.email || member.username}</span>
+										</div>
+										<div class="flex items-center gap-2">
+											{@render roleBadge(member.role)}
+											<form
+												method="POST"
+												action="?/removeMember"
+												use:enhance={() => {
+													return async ({ update }) => {
+														await update();
+														await invalidateAll();
+													};
+												}}
+											>
+												<input type="hidden" name="template" value={selectedSharingApp.template} />
+												<input type="hidden" name="namespace" value={selectedSharingApp.namespace} />
+												<input type="hidden" name="name" value={selectedSharingApp.name} />
+												<input type="hidden" name="username" value={member.username} />
+												<Button
+													type="submit"
+													variant="ghost"
+													size="icon"
+													class="size-6 text-muted-foreground hover:text-destructive"
+													title="Mitglied entfernen"
+												>
+													<Trash2Icon class="size-3" />
+												</Button>
+											</form>
+										</div>
+									</div>
+								{/each}
+							</div>
+						</div>
+					{/if}
 
-					<div class="rounded-md border border-border/50 bg-muted/40 p-3 text-xs text-muted-foreground">
-						💡 Alle hinzugefügten Benutzer erhalten Zugriff auf diese App in ihrer Deployments-Übersicht und werden automatisch in der Authentik-Gruppe <code class="text-foreground">app-{selectedSharingApp.namespace}-{selectedSharingApp.name}</code> hinterlegt.
+					<!-- Neues Mitglied hinzufügen -->
+					<div class="space-y-2 pt-2 border-t border-border/40">
+						<div class="text-xs font-medium text-muted-foreground">Neues Mitglied hinzufügen / Rolle anpassen</div>
+						<form
+							method="POST"
+							action="?/addMember"
+							class="flex flex-col gap-2"
+							use:enhance={() => {
+								return async ({ update }) => {
+									await update();
+									newMemberUsername = '';
+									await invalidateAll();
+								};
+							}}
+						>
+							<input type="hidden" name="template" value={selectedSharingApp.template} />
+							<input type="hidden" name="namespace" value={selectedSharingApp.namespace} />
+							<input type="hidden" name="name" value={selectedSharingApp.name} />
+
+							<div class="flex gap-2">
+								{#if data.availableUsers && data.availableUsers.length > 0}
+									<select
+										name="username"
+										bind:value={newMemberUsername}
+										class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 flex-1 rounded-md border px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
+										required
+									>
+										<option value="" disabled selected>Benutzer auswählen...</option>
+										{#each data.availableUsers as u (u.username)}
+											<option value={u.username}>{u.name || u.username} ({u.email || u.username})</option>
+										{/each}
+									</select>
+								{:else}
+									<input
+										type="text"
+										name="username"
+										placeholder="Benutzername (z. B. max.mustermann)"
+										bind:value={newMemberUsername}
+										class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 flex-1 rounded-md border px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
+										required
+									/>
+								{/if}
+
+								<select
+									name="role"
+									class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 w-32 rounded-md border px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
+								>
+									{#each availableRoles as r}
+										<option value={r} selected={r === (appInfo?.defaultRole || 'viewer')}>{r}</option>
+									{/each}
+								</select>
+							</div>
+
+							<Button type="submit" size="sm" class="gap-1 self-end mt-1">
+								<UserPlusIcon class="size-3.5" />
+								Rolle zuweisen
+							</Button>
+						</form>
+					</div>
+
+					<div class="rounded-md border border-border/50 bg-muted/40 p-2.5 text-xs text-muted-foreground">
+						💡 Zugewiesene Rollen werden in Authentik als Gruppen & Claims synchronisiert. Apps mit <code>identity</code>-Capability erhalten die Rolle direkt im OIDC-Token.
 					</div>
 				</Card.Content>
 

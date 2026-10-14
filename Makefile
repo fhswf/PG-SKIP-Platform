@@ -14,7 +14,7 @@ LITELLM_CHART_VERSION := 1.101.0
 LITELLM_VALUES        := $(LOCAL_DIR)/dependencies/litellm/values.yaml
 AUTHENTIK_DIR         := $(LOCAL_DIR)/dependencies/authentik
 
-PYTHON_APPS := apps/skip-api apps/capability-operator
+PYTHON_APPS := apps/skip-api apps/capability-operator apps/identity-demo
 
 .DEFAULT_GOAL := help
 
@@ -139,6 +139,8 @@ install-authentik: load-env ## Authentik als lokale Dev-Fixture installieren (Na
 	@for i in $$(seq 1 60); do kubectl get crd middlewares.traefik.io >/dev/null 2>&1 && break || sleep 1; done
 	kubectl wait --for=condition=Established crd/middlewares.traefik.io --timeout=60s
 	kubectl apply -k $(AUTHENTIK_DIR)
+	kubectl apply -f $(LOCAL_DIR)/dependencies/coredns/coredns-custom.yaml
+	kubectl -n kube-system rollout restart deploy/coredns
 	kubectl -n authentik rollout status deploy/authentik-server --timeout=10m
 	@echo "--- Authentik erreichbar unter http://auth.localhost:8080 (akadmin / AdminPw, max.mustermann / Start123!) ---"
 

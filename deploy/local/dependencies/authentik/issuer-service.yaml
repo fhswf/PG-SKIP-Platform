@@ -1,0 +1,21 @@
+# Lokale Dev-Fixture: macht den Browser-Issuer `http://auth.apps.localhost:8080`
+# auch aus Pods erreichbar. CoreDNS (deploy/local/dependencies/coredns/) loest
+# `auth.apps.localhost` im Cluster auf diesen Service auf; Port 8080 entspricht
+# dem Browser-Port, damit Host-Header und damit Issuer/Discovery-URLs, die
+# Authentik erzeugt, fuer Browser und Pods identisch sind. Produktiv ist das
+# nicht noetig, weil die echte Authentik-Domain oeffentlich aufloesbar ist.
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-issuer
+  labels:
+    app.kubernetes.io/name: authentik-server
+    app.kubernetes.io/part-of: skip-platform
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: authentik-server
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

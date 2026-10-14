@@ -104,7 +104,44 @@ Die `!Env`-Werte kommen aus `deploy/local/.env`; `make install-authentik` schrei
 | Mitglied einer App-Gruppe `app-<ns>-<name>` | – | die geteilte App (lesend, kein Löschen) |
 | `skip-admins` | alle Namespaces | alle Apps, mit Owner-Rechten |
 
-**App-Sharing**: Beim Deploy legt `skip-api` in Authentik die Gruppe `app-<namespace>-<name>` an und trägt den Ersteller ein. Über *Teilen* in der Deployments-Ansicht fügt der Besitzer weitere Benutzer hinzu (`POST /api/apps/{tpl}/{ns}/{name}/members`); sie sehen die App sofort in ihrer Liste, weil das Backend die Mitgliedschaft live bei Authentik nachfragt (der Token enthält nur die Gruppen zum Login-Zeitpunkt). Beim Löschen der App wird die Gruppe entfernt.
+**App-Sharing & Rollen**: Beim Deploy legt `skip-api` in Authentik die Elterngruppe `app-<namespace>-<name>` sowie untergeordnete Rollengruppen `app-<namespace>-<name>:<role>` (z. B. `:developer`, `:user`, `:viewer`) an und weist dem Ersteller die höchste Rolle zu. Über *Teilen* in der Deployments-Ansicht kann der Besitzer weitere Benutzer mit einer spezifischen Rolle hinzufügen (`POST /api/apps/{tpl}/{ns}/{name}/members`). Beim Ändern oder Entfernen werden die Gruppenzugehörigkeiten synchronisiert; beim Löschen der App werden alle Gruppen entfernt.
+
+---
+
+## 🛡️ Capability: `identity` (App-spezifisches OIDC & RBAC)
+
+Anwendungen, die ein internes Rollen- und Identitätsmanagement benötigen (z. B. `templates/identity-demo/`), fordern über ihr App-Template die Capability `identity` an:
+
+```yaml
+capabilities:
+  - name: auth
+    type: identity
+```
+
+### Automatische Provisionierung
+Der `capability-operator` (`capabilities.authentik.AuthentikCapability`) reagiert auf den erzeugten `CapabilityClaim` und provisioniert vollautomatisch:
+1. **OAuth2/OpenID-Provider** in Authentik mit Redirect-URIs für die App (`*.apps.localhost:8080/auth/callback`).
+2. **Authentik Application** verknüpft mit dem Provider.
+3. **Application Entitlements** für jede definierte Rolle (`developer`, `user`, `viewer`).
+4. **Policy-Bindings**, die jedes Entitlement an die jeweilige Rollengruppe (`app-<ns>-<name>:<role>`) binden.
+5. **Credentials Secret** `<claim>-credentials` mit den Schlüsseln `issuer`, `clientId`, `clientSecret` und `redirectUri`.
+
+### OIDC-Token & Rollen-Claim
+Über das Authentik Scope-Mapping `roles` (bzw. Entitlements) liefert das ausgestellte ID-Token der Anwendung die exakte Rolle des Benutzers:
+```json
+{
+  "sub": "user-uuid",
+  "preferred_username": "max.mustermann",
+  "email": "max@example.local",
+  "roles": ["developer"]
+}
+```
+
+### DNS & Issuer-Harmonisierung
+Sowohl der Browser des Nutzers als auch der Container im Kubernetes-Cluster greifen auf denselben Issuer zu:
+- **Browser:** `http://auth.apps.localhost:8080/application/o/<slug>/`
+- **In-Cluster:** CoreDNS leitet `auth.apps.localhost` intern auf den Kubernetes-Service `authentik-issuer` (Port 8080 -> 9000) um.
+Dadurch stimmen `iss`-Claim und Token-Validierung ohne URL-Diskrepanzen überein.
 
 ---
 

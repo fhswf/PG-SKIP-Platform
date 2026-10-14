@@ -1,11 +1,13 @@
 [tool.uv.sources]
 skip-api = { workspace = true }
 capability-operator = { workspace = true }
+identity-demo = { workspace = true }
 
 [tool.uv.workspace]
 members = [
     "apps/skip-api",
     "apps/capability-operator",
+    "apps/identity-demo",
 ]
 exclude = []
 

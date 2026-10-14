@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "identity-demo"
+version = "0.1.0"
+description = "SKIP Platform Identity Capability Demo"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.136.1",
+    "httpx>=0.28.1",
+    "itsdangerous>=2.2.0",
+    "jinja2>=3.1.0",
+    "uvicorn>=0.47.0",
+]
+
+[tool.setuptools]
+py-modules = ["main"]

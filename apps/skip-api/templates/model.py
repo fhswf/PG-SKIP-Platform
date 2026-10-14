@@ -126,9 +126,20 @@ class StorageSpec(BaseModel):
     mountPath: str
 
 
+class RoleSpec(BaseModel):
+    name: str
+    displayName: str | None = None
+
+
 class BindingEnv(BaseModel):
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
     endpoint: str | None = None
     credential: str | None = None
+    issuer: str | None = None
+    client_id: str | None = Field(default=None, alias="clientId")
+    client_secret: str | None = Field(default=None, alias="clientSecret")
+    redirect_uri: str | None = Field(default=None, alias="redirectUri")
 
 
 class BindingSpec(BaseModel):
@@ -184,6 +195,22 @@ class AppTemplateSpec(BaseModel):
     parameters: list[Parameter] = Field(default_factory=list)
     capabilities: list[CapabilitySpec] = Field(default_factory=list)
     components: list[ComponentSpec] = Field(default_factory=list)
+    roles: list[RoleSpec] = Field(default_factory=list)
+    defaultRole: str | None = None
+
+    def effective_roles(self) -> list[RoleSpec]:
+        if self.roles:
+            return self.roles
+        return [
+            RoleSpec(name="developer", displayName="Entwickler"),
+            RoleSpec(name="user", displayName="Nutzer"),
+            RoleSpec(name="viewer", displayName="Beobachter"),
+        ]
+
+    def default_role_name(self) -> str:
+        if self.defaultRole:
+            return self.defaultRole
+        return self.effective_roles()[-1].name
 
     @field_validator("version", mode="before")
     @classmethod
