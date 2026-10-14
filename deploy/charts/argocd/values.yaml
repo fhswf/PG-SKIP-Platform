@@ -1,0 +1,15 @@
+argo-cd:
+  dex:
+    enabled: false
+  notifications:
+    enabled: false
+  applicationSet:
+    enabled: false
+  server:
+    extraArgs:
+      - --insecure
+  configs:
+    credentialTemplates:
+      github-ssh:
+        url: git@github.com:fhswf
+        # sshPrivateKey wird im Makefile per --set-file gesetzt
