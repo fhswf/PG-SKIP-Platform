@@ -1,0 +1,26 @@
+# Nicht-geheime Konfiguration von skip-api. Secrets (S3-Zugang, Authentik-API-
+# Token) kommen aus dem Secret skip-api-secret (scripts/init-secrets.sh).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: skip-api-config
+  labels:
+    app.kubernetes.io/part-of: skip-platform
+data:
+  SKIP_ENV: production
+  ALLOWED_NAMESPACES: team-data
+  # Oeffentliche URLs der Apps: <app>.<namespace>.<APPS_DOMAIN>
+  APPS_DOMAIN: apps.172-17-204-135.sslip.io
+  APPS_INGRESS_CLASS: traefik
+  APPS_SCHEME: https
+  APPS_PUBLIC_PORT: ""
+  # OIDC (Authentik): Issuer wie im Browser, JWKS ueber Cluster-DNS.
+  OIDC_ISSUER_URL: https://authentik.172-17-204-135.sslip.io/application/o/skip-platform/
+  OIDC_JWKS_URL: http://authentik-server.authentik.svc.cluster.local/application/o/skip-platform/jwks/
+  AUTHENTIK_API_URL: http://authentik-server.authentik.svc.cluster.local
+  # Objektspeicher (deploy/apps/silo)
+  S3_ENDPOINT_URL: http://silo.silo.svc.cluster.local:9000
+  S3_BUCKET_NAME: skip-storage
+  S3_REGION: us-east-1
+  TEMPLATE_SOURCES_FILE: /etc/skip/template-sources.yaml
+  TEMPLATES_CACHE_DIR: /var/cache/skip/templates
