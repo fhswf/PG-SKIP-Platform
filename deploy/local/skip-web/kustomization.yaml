@@ -1,0 +1,25 @@
+# Lokales Overlay (k3d): lokale Hostnamen.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../apps/skip-web
+
+patches:
+  - target:
+      kind: IngressRoute
+      name: skip-web
+    patch: |-
+      - op: replace
+        path: /spec/routes/0/match
+        value: Host(`skip.localhost`)
+  - target:
+      kind: ConfigMap
+      name: skip-web-config
+    patch: |-
+      - op: replace
+        path: /data/OIDC_ISSUER_URL
+        value: https://authentik.localhost:8443/application/o/skip-platform/
+      - op: replace
+        path: /data/__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+        value: skip.localhost

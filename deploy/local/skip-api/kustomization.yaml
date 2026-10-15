@@ -1,0 +1,27 @@
+# Lokales Overlay (k3d): lokale Hostnamen, Dev-Auth-Fallback.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../apps/skip-api
+
+patches:
+  - target:
+      kind: ConfigMap
+      name: skip-api-config
+    patch: |-
+      - op: replace
+        path: /data/SKIP_ENV
+        value: local
+      - op: replace
+        path: /data/APPS_DOMAIN
+        value: apps.localhost
+      - op: replace
+        path: /data/APPS_SCHEME
+        value: http
+      - op: replace
+        path: /data/APPS_PUBLIC_PORT
+        value: "8080"
+      - op: replace
+        path: /data/OIDC_ISSUER_URL
+        value: https://authentik.localhost:8443/application/o/skip-platform/
