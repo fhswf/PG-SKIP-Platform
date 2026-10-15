@@ -6,6 +6,14 @@ namespace: authentik
 resources:
   - ingressroute.yaml
 
+# Blueprint fuer die SKIP-Plattform (values.yaml: blueprints.configMaps).
+configMapGenerator:
+  - name: authentik-blueprints-skip
+    files:
+      - blueprint-skip.yaml
+    options:
+      disableNameSuffixHash: true
+
 helmCharts:
   - name: authentik
     repo: https://charts.goauthentik.io

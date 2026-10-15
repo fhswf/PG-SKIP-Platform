@@ -35,6 +35,14 @@ if kubectl -n authentik create secret generic authentik-secret \
   AUTHENTIK_LOGIN_HINT="Authentik-Login: akadmin / $BOOTSTRAP_PW (nur fuer den ersten Start)"
 fi
 
+# OIDC-Client und API-Token fuer die SKIP-Plattform; Authentik liest sie im
+# Blueprint deploy/apps/authentik/blueprint-skip.yaml, skip-web und skip-api
+# bekommen unten dieselben Werte.
+kubectl -n authentik create secret generic authentik-skip-oidc \
+  --from-literal=SKIP_OIDC_CLIENT_ID="$(openssl rand -hex 20)" \
+  --from-literal=SKIP_OIDC_CLIENT_SECRET="$(openssl rand -hex 48)" \
+  --from-literal=SKIP_API_AUTHENTIK_TOKEN="$(openssl rand -hex 32)"
+
 # Namespace litellm
 kubectl -n litellm create secret generic litellm-db \
   --from-literal=username=litellm \
@@ -65,21 +73,25 @@ kubectl -n capability-operator create secret generic capability-operator-secret 
   --from-literal=LITELLM_MASTER_KEY="$(secret_value litellm litellm-masterkey masterkey)"
 
 # Namespace skip-api
-# S3-Zugang vorerst ueber die Silo-Root-Zugangsdaten, Authentik-API ueber den
-# Bootstrap-Token (Benutzer akadmin).
+# S3-Zugang vorerst ueber die Silo-Root-Zugangsdaten.
 kubectl -n skip-api create secret generic skip-api-secret \
   --from-literal=S3_ACCESS_KEY="$(secret_value silo silo-secret MINIO_ROOT_USER)" \
   --from-literal=S3_SECRET_KEY="$(secret_value silo silo-secret MINIO_ROOT_PASSWORD)" \
-  --from-literal=AUTHENTIK_API_TOKEN="$(secret_value authentik authentik-secret AUTHENTIK_BOOTSTRAP_TOKEN)"
+  --from-literal=AUTHENTIK_API_TOKEN="$(secret_value authentik authentik-skip-oidc SKIP_API_AUTHENTIK_TOKEN)"
 
 # Namespace skip-web
-# OIDC-Client "skip-platform" in Authentik; Werte per Umgebungsvariable
-# uebergeben (SKIP_OIDC_CLIENT_ID, SKIP_OIDC_CLIENT_SECRET).
 kubectl -n skip-web create secret generic skip-web-secret \
-  --from-literal=OIDC_CLIENT_ID="${SKIP_OIDC_CLIENT_ID:-}" \
-  --from-literal=OIDC_CLIENT_SECRET="${SKIP_OIDC_CLIENT_SECRET:-}"
-if [ -z "${SKIP_OIDC_CLIENT_ID:-}" ]; then
-  echo "Hinweis: SKIP_OIDC_CLIENT_ID/SKIP_OIDC_CLIENT_SECRET nicht gesetzt, skip-web-secret ohne OIDC-Client."
+  --from-literal=OIDC_CLIENT_ID="$(secret_value authentik authentik-skip-oidc SKIP_OIDC_CLIENT_ID)" \
+  --from-literal=OIDC_CLIENT_SECRET="$(secret_value authentik authentik-skip-oidc SKIP_OIDC_CLIENT_SECRET)"
+
+# Optional: Pull-Secret fuer private GHCR-Pakete (Token mit read:packages).
+if [ -n "${GHCR_TOKEN:-}" ]; then
+  for ns in capability-operator skip-api skip-web; do
+    kubectl -n "$ns" create secret docker-registry ghcr-pull \
+      --docker-server=ghcr.io \
+      --docker-username="${GHCR_USER:-token}" \
+      --docker-password="$GHCR_TOKEN"
+  done
 fi
 
 if [ -n "${AUTHENTIK_LOGIN_HINT:-}" ]; then

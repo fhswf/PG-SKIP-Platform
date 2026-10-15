@@ -1,0 +1,18 @@
+# Tenant-Namespaces der Gruppen (skip-api: ALLOWED_NAMESPACES) samt Quota.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-data
+  labels:
+    platform.skip.de/tenant: 'true'
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant-quota
+  namespace: team-data
+spec:
+  hard:
+    requests.cpu: '8'
+    requests.memory: 16Gi
+    persistentvolumeclaims: '20'

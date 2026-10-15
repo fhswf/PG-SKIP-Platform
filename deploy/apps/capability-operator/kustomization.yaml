@@ -8,9 +8,9 @@ resources:
   - rbac.yaml
   - deployment.yaml
 
-# Image aus build-images.yaml (GHCR). Fuer reproduzierbare Deployments den Tag
-# auf eine Version (vX.Y.Z) oder sha-<commit> pinnen.
+# Image aus build-images.yaml (GHCR), gebaut aus dem Git-Tag v<version>.
+# Version zentral in versions.yml gepflegt.
 images:
   - name: capability-operator
     newName: ghcr.io/fhswf/pg-skip-platform/capability-operator
-    newTag: latest
+    newTag: "latest"

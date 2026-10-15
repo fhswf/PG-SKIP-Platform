@@ -18,11 +18,14 @@ spec:
       labels:
         app.kubernetes.io/name: capability-operator
     spec:
+      imagePullSecrets:
+        # Optional, nur fuer private GHCR-Pakete (scripts/init-secrets.sh).
+        - name: ghcr-pull
       serviceAccountName: capability-operator
       containers:
         - name: operator
           image: capability-operator
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           env:
             # Service des litellm-Charts (deploy/apps/litellm).
             - name: LITELLM_BASE_URL
