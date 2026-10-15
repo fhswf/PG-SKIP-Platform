@@ -10,6 +10,7 @@ deploy/local/.env
 
 keys/
 kubeconfig
+kubeconfig-local
 
 deploy/charts/*/charts/
 
