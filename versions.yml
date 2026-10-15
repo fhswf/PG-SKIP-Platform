@@ -22,7 +22,7 @@ harbor:
   app_version: "v2.12.0"
 
 traefik:
-  manifest: "deploy/charts/traefik/Chart.yaml"
+  manifest: "deploy/apps/traefik/kustomization.yaml"
   chart_version: "33.2.1"
   app_version: "v3.2.2"
 
@@ -32,28 +32,52 @@ sealed_secrets:
   app_version: "0.40.0"
 
 authentik:
-  manifest: "deploy/charts/authentik/Chart.yaml"
+  manifest: "deploy/apps/authentik/kustomization.yaml"
   chart_version: "2026.8.3"
   app_version: "2026.8.3"
 
 # Gemeinsame PostgreSQL fuer alle Dienste (authentik, litellm, ...).
 postgres:
-  manifest: "deploy/charts/postgres/values.yaml"
+  manifest: "deploy/apps/postgres/kustomization.yaml"
   container: "postgres"
   version: "17.6-alpine"
   image: "docker.io/library/postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94"
 
 litellm:
-  manifest: "deploy/charts/litellm/Chart.yaml"
+  manifest: "deploy/apps/litellm/kustomization.yaml"
   chart_version: "1.105.1"
   app_version: "1.105.1"
 
 silo:
-  manifest: "deploy/charts/silo/values.yaml"
+  manifest: "deploy/apps/silo/statefulset.yaml"
   container: "silo"
   version: "RELEASE.2026-09-16T00-00-00Z"
   image: "docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z"
   observed_digest: "sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46"
+
+kro:
+  manifest: "deploy/apps/kro/kustomization.yaml"
+  chart_version: "0.4.1"
+  app_version: "0.4.1"
+
+# Eigene Images (ghcr.io/fhswf/pg-skip-platform), gebaut aus Git-Tags v<version>.
+skip_api:
+  manifest: "deploy/apps/skip-api/kustomization.yaml"
+  container: "skip-api"
+  version: "0.3.0"
+  image: "ghcr.io/fhswf/pg-skip-platform/skip-api:0.3.0"
+
+skip_web:
+  manifest: "deploy/apps/skip-web/kustomization.yaml"
+  container: "skip-web"
+  version: "0.0.1"
+  image: "ghcr.io/fhswf/pg-skip-platform/skip-web:0.0.1"
+
+capability_operator:
+  manifest: "deploy/apps/capability-operator/kustomization.yaml"
+  container: "operator"
+  version: "0.2.0"
+  image: "ghcr.io/fhswf/pg-skip-platform/capability-operator:0.2.0"
 
 # MinIO wurde am 26.09.2026 durch Silo (pgsty-Fork von MinIO, siehe README)
 # ersetzt. Der folgende Eintrag bleibt als historischer Stand zur Referenz
