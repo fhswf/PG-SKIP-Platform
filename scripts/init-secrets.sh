@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Legt alle Secrets an, die vor dem ersten Sync vorhanden sein muessen
-# (postgres, authentik, litellm, silo). Aufruf aus dem Repo-Root.
+# (postgres, authentik, litellm, silo, capability-operator, skip-api, skip-web).
+# Aufruf aus dem Repo-Root.
 export KUBECONFIG="${KUBECONFIG:-./kubeconfig}"
 
-for ns in postgres authentik litellm silo; do
+for ns in postgres authentik litellm silo capability-operator skip-api skip-web; do
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
 done
 
@@ -38,6 +39,10 @@ fi
 kubectl -n litellm create secret generic litellm-db \
   --from-literal=username=litellm \
   --from-literal=password="$LITELLM_PW"
+# Master-Key (deploy/apps/litellm/values.yaml: masterkeySecretName); wird
+# unten auch dem capability-operator gegeben.
+kubectl -n litellm create secret generic litellm-masterkey \
+  --from-literal=masterkey="sk-$(openssl rand -hex 24)"
 
 # Namespace silo
 # Ein vorhandenes Secret bleibt unangetastet: die gespeicherten Daten gehoeren
@@ -48,6 +53,33 @@ else
   kubectl -n silo create secret generic silo-secret \
     --from-literal=MINIO_ROOT_USER=admin \
     --from-literal=MINIO_ROOT_PASSWORD="$(openssl rand -base64 36 | tr -d '/+=')"
+fi
+
+# Liest einen Schluessel aus einem vorhandenen Secret.
+secret_value() {
+  kubectl -n "$1" get secret "$2" -o jsonpath="{.data.$3}" | base64 -d
+}
+
+# Namespace capability-operator
+kubectl -n capability-operator create secret generic capability-operator-secret \
+  --from-literal=LITELLM_MASTER_KEY="$(secret_value litellm litellm-masterkey masterkey)"
+
+# Namespace skip-api
+# S3-Zugang vorerst ueber die Silo-Root-Zugangsdaten, Authentik-API ueber den
+# Bootstrap-Token (Benutzer akadmin).
+kubectl -n skip-api create secret generic skip-api-secret \
+  --from-literal=S3_ACCESS_KEY="$(secret_value silo silo-secret MINIO_ROOT_USER)" \
+  --from-literal=S3_SECRET_KEY="$(secret_value silo silo-secret MINIO_ROOT_PASSWORD)" \
+  --from-literal=AUTHENTIK_API_TOKEN="$(secret_value authentik authentik-secret AUTHENTIK_BOOTSTRAP_TOKEN)"
+
+# Namespace skip-web
+# OIDC-Client "skip-platform" in Authentik; Werte per Umgebungsvariable
+# uebergeben (SKIP_OIDC_CLIENT_ID, SKIP_OIDC_CLIENT_SECRET).
+kubectl -n skip-web create secret generic skip-web-secret \
+  --from-literal=OIDC_CLIENT_ID="${SKIP_OIDC_CLIENT_ID:-}" \
+  --from-literal=OIDC_CLIENT_SECRET="${SKIP_OIDC_CLIENT_SECRET:-}"
+if [ -z "${SKIP_OIDC_CLIENT_ID:-}" ]; then
+  echo "Hinweis: SKIP_OIDC_CLIENT_ID/SKIP_OIDC_CLIENT_SECRET nicht gesetzt, skip-web-secret ohne OIDC-Client."
 fi
 
 if [ -n "${AUTHENTIK_LOGIN_HINT:-}" ]; then

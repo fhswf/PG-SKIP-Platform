@@ -13,6 +13,7 @@ kubeconfig
 kubeconfig-local
 
 deploy/charts/*/charts/
+deploy/apps/*/charts/
 
 # TODO: Remove later
 deploy_old/
