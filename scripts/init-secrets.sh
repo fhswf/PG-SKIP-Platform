@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Legt alle Secrets an, die vor dem ersten Sync vorhanden sein muessen
 # (postgres, authentik, litellm, silo). Aufruf aus dem Repo-Root.
-export KUBECONFIG=./kubeconfig
+export KUBECONFIG="${KUBECONFIG:-./kubeconfig}"
 
 for ns in postgres authentik litellm silo; do
   kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
