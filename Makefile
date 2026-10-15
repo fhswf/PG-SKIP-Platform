@@ -1,4 +1,4 @@
-.PHONY: bootstrap kubeconfig test argocd-bootstrap argocd-password argocd-port-forward check-env set-remote versions-sync versions-check
+.PHONY: bootstrap kubeconfig test argocd-bootstrap argocd-password argocd-port-forward check-env set-remote versions-sync versions-check local-up local-down
 
 # Ein einfaches make startet weiterhin den Bootstrap.
 .DEFAULT_GOAL := bootstrap
@@ -121,3 +121,12 @@ argocd-password:
 argocd-port-forward:
 	@echo "ArgoCD UI: http://localhost:8080  (User: admin)"
 	KUBECONFIG=./kubeconfig kubectl port-forward svc/argocd-server -n argocd 8080:80
+
+# Lokaler k3d-Cluster mit den Charts aus deploy/charts (ohne ArgoCD,
+# values.yaml + values-local.yaml). Siehe scripts/install-local.sh.
+local-up:
+	./scripts/install-local.sh
+
+local-down:
+	k3d cluster delete skip-local
+	rm -f ./kubeconfig-local
