@@ -21,5 +21,5 @@ patches:
         path: /data/OIDC_ISSUER_URL
         value: https://authentik.localhost:8443/application/o/skip-platform/
       - op: replace
-        path: /data/__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
-        value: skip.localhost
+        path: /data/ORIGIN
+        value: https://skip.localhost:8443

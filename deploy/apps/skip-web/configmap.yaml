@@ -12,5 +12,7 @@ data:
   # Token-Endpunkt serverseitig ueber Cluster-DNS
   OIDC_TOKEN_URL: http://authentik-server.authentik.svc.cluster.local/application/o/token/
   AUTH_DIRECT_REDIRECT: "false"
-  # Das Image startet den Vite-Dev-Server, der fremde Host-Header ablehnt.
-  __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: skip.172-17-204-135.sslip.io
+  # adapter-node: oeffentliche URL (CSRF-Pruefung der Form-Actions) und
+  # unbegrenzte Request-Groesse fuer Storage-Uploads.
+  ORIGIN: https://skip.172-17-204-135.sslip.io
+  BODY_SIZE_LIMIT: Infinity
