@@ -4,6 +4,10 @@ argo-cd:
   notifications:
     enabled: false
   configs:
+    cm:
+      # Die Dienste unter deploy/apps binden Upstream-Charts per kustomize
+      # helmCharts ein.
+      kustomize.buildOptions: --enable-helm
     params:
       # TLS terminiert vor ArgoCD (Port-Forward/Ingress).
       server.insecure: true

@@ -1,4 +1,4 @@
-# Lokaler Testcluster fuer die Charts unter deploy/charts.
+# Lokaler Testcluster fuer die Dienste unter deploy/apps.
 # Anlegen/Installieren: make local-up, Entfernen: make local-down
 apiVersion: k3d.io/v1alpha5
 kind: Simple
@@ -16,7 +16,7 @@ ports:
 options:
   k3s:
     extraArgs:
-      # Traefik kommt wie auf dem Server aus deploy/charts/traefik.
+      # Traefik kommt wie auf dem Server aus deploy/apps/traefik.
       - arg: --disable=traefik
         nodeFilters:
           - server:*

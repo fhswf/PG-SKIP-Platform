@@ -8,10 +8,7 @@ spec:
   source:
     repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
     targetRevision: 52-merge-infra-repo # TODO: set to main later
-    path: deploy/charts/authentik
-    helm:
-      valueFiles:
-        - values.yaml
+    path: deploy/apps/authentik
   destination:
     server: https://kubernetes.default.svc
     namespace: authentik

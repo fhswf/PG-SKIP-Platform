@@ -10,10 +10,7 @@ spec:
   source:
     repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
     targetRevision: 52-merge-infra-repo # TODO: set to main later
-    path: deploy/charts/traefik
-    helm:
-      valueFiles:
-        - values.yaml
+    path: deploy/apps/traefik
   destination:
     server: https://kubernetes.default.svc
     namespace: traefik

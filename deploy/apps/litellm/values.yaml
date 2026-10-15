@@ -12,3 +12,9 @@ db:
     name: litellm-db
     usernameKey: username
     passwordKey: password
+
+# Master-Key aus einem festen Secret (scripts/init-secrets.sh) statt eines
+# vom Chart generierten: der capability-operator braucht denselben Key, und
+# ohne Helm-lookup (ArgoCD) wuerde der Chart ihn bei jedem Sync neu wuerfeln.
+masterkeySecretName: litellm-masterkey
+masterkeySecretKey: masterkey
