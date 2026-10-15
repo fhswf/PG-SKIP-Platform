@@ -10,9 +10,9 @@ resources:
   - deployment.yaml
   - service.yaml
 
-# Image aus build-images.yaml (GHCR). Fuer reproduzierbare Deployments den Tag
-# auf eine Version (vX.Y.Z) oder sha-<commit> pinnen.
+# Image aus build-images.yaml (GHCR), gebaut aus dem Git-Tag v<version>.
+# Version zentral in versions.yml gepflegt.
 images:
   - name: skip-api
     newName: ghcr.io/fhswf/pg-skip-platform/skip-api
-    newTag: latest
+    newTag: "latest"

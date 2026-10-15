@@ -15,26 +15,14 @@ spec:
       labels:
         app.kubernetes.io/name: skip-api
     spec:
+      imagePullSecrets:
+        # Optional, nur fuer private GHCR-Pakete (scripts/init-secrets.sh).
+        - name: ghcr-pull
       serviceAccountName: skip-api
       containers:
         - name: skip-api
           image: skip-api
-          imagePullPolicy: Always
-          # Startbefehl explizit (ohne --reload aus dem Dockerfile-CMD).
-          args:
-            - uv
-            - run
-            - --frozen
-            - --package
-            - skip-api
-            - uvicorn
-            - main:app
-            - --app-dir
-            - apps/skip-api
-            - --host
-            - 0.0.0.0
-            - --port
-            - "8000"
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8000
