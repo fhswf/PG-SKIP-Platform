@@ -1,0 +1,16 @@
+# Nicht-geheime Konfiguration von skip-web. OIDC_CLIENT_ID/-SECRET kommen aus
+# dem Secret skip-web-secret (scripts/init-secrets.sh).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: skip-web-config
+  labels:
+    app.kubernetes.io/part-of: skip-platform
+data:
+  API_URL: http://skip-api.skip-api.svc.cluster.local
+  OIDC_ISSUER_URL: https://authentik.172-17-204-135.sslip.io/application/o/skip-platform/
+  # Token-Endpunkt serverseitig ueber Cluster-DNS
+  OIDC_TOKEN_URL: http://authentik-server.authentik.svc.cluster.local/application/o/token/
+  AUTH_DIRECT_REDIRECT: "false"
+  # Das Image startet den Vite-Dev-Server, der fremde Host-Header ablehnt.
+  __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: skip.172-17-204-135.sslip.io
