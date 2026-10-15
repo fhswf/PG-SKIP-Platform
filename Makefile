@@ -1,166 +1,132 @@
-MKDOCS_CONFIG := mkdocs.yml
-MKDOCS_ADDR   := 127.0.0.1:8001
-SITE_DIR      := site
+.PHONY: bootstrap kubeconfig test argocd-bootstrap argocd-password argocd-port-forward check-env set-remote versions-sync versions-check local-up local-down
 
-LOCAL_CLUSTER_NAME := skip-local
-DEPLOY_DIR := deploy
-LOCAL_DIR  := $(DEPLOY_DIR)/local
-CRDS_DIR   := $(DEPLOY_DIR)/crds
-K3D_CONFIG := $(LOCAL_DIR)/k3d-cluster.yaml
-ENV_FILE   := $(LOCAL_DIR)/.env
+# Ein einfaches make startet weiterhin den Bootstrap.
+.DEFAULT_GOAL := bootstrap
 
-LITELLM_CHART         := oci://ghcr.io/berriai/litellm-helm
-LITELLM_CHART_VERSION := 1.101.0
-LITELLM_VALUES        := $(LOCAL_DIR)/dependencies/litellm/values.yaml
-AUTHENTIK_DIR         := $(LOCAL_DIR)/dependencies/authentik
-MINIO_DIR             := $(LOCAL_DIR)/dependencies/minio
+# .env einbinden (steuert per SKIP_ENV, welche Umgebung installiert wird)
+-include .env
+export
 
-PYTHON_APPS := apps/skip-api apps/capability-operator packages/skip-capability-sdk plugins/capabilities
+SKIP_ENV ?= development
+VALID_ENVS := productive development test
+PYTHON ?= /usr/bin/python3
 
-.DEFAULT_GOAL := help
+# Lokale Versionspflege; keine Verbindung zum Cluster.
+versions-sync:
+# 	$(PYTHON) scripts/versions.py sync
+	
+versions-check:
+# 	$(PYTHON) scripts/versions.py check
+	
 
-.PHONY: help \
-	lint test check render \
-	docs-start docs-stop docs-clean \
-	create-cluster start-local restart-local stop-local delete-local \
-	init-local reset-local dev nuke load-env bootstrap install-litellm \
-	install-authentik install-minio status
+# Zielserver: SSH-Alias (siehe ~/.ssh/config, Phase 2.3) und öffentliche IP.
+# Defaults entsprechen dem aktuellen FH-Server (gaming); für einen anderen
+# Zielhost beides in .env überschreiben. Für die Ingress-Hostnamen
+# (sslip.io) siehe apps/core/cluster-host/kustomization.yaml.
+SKIP_SSH_HOST ?= gaming
+SKIP_SERVER_IP ?= localhost:61422
 
-help: ## Alle Targets auflisten
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
+# Alternative zum SSH-Alias oben: explizite Zielangabe ohne ~/.ssh/config,
+# z.B. für CI oder wenn kein Alias eingerichtet werden kann/soll. Wird
+# SKIP_SSH_USER in .env gesetzt, überschreibt das den Alias-Default oben und
+# baut SKIP_SSH_HOST automatisch aus SKIP_SSH_USER@SKIP_SERVER_IP. Beide
+# Variablen leer lassen, um beim Alias zu bleiben. SKIP_SSH_PRIVATE_KEY_FILE
+# ist optional und wird nur an scp durchgereicht, wenn gesetzt.
+SKIP_SSH_USER ?=
+SKIP_SSH_PRIVATE_KEY_FILE ?=
+ifdef SKIP_SSH_USER
+SKIP_SSH_HOST = $(SKIP_SSH_USER)@$(SKIP_SERVER_IP)
+endif
 
-# ------------------------------------------
-# Code-Qualitaet
-# ------------------------------------------
+# Repository-URL für `make set-remote` (siehe dort). Leer lassen, wenn der
+# lokale Origin-Remote nicht per Makefile umgeschrieben werden soll.
+SKIP_REPOSITORY_URL ?=
 
-lint: ## ruff ueber alle Python-Apps, Pakete und Plugins
-	uv run --group dev ruff check apps packages plugins
+# Prüft, ob SKIP_ENV gesetzt und gültig ist
+check-env:
+ifeq ($(filter $(SKIP_ENV),$(VALID_ENVS)),)
+	$(error Ungültiger SKIP_ENV-Wert '$(SKIP_ENV)'. Erlaubt: $(VALID_ENVS). Siehe .env.example)
+endif
+	@echo ">> SKIP_ENV=$(SKIP_ENV)"
+	@echo ">> SKIP_SSH_HOST=$(SKIP_SSH_HOST)"
 
-test: ## pytest fuer Apps, Pakete und Capability-Plugins
-	uv run --group dev pytest $(PYTHON_APPS)
+# k3s auf dem Server installieren (via Ansible)
+# development: kein eigener Server-Bootstrap nötig, bestehender Server wird genutzt
+bootstrap: check-env versions-check
+ifeq ($(SKIP_ENV),development)
+	@echo "SKIP_ENV=development: Ansible-Provisioning wird übersprungen (bestehender Server wird verwendet)."
+else
+	./bootstrap.sh
+endif
 
-check: lint test ## Lint + Tests
+# kubeconfig vom Server holen und lokal verfügbar machen
+kubeconfig: check-env
+	scp $(if $(SKIP_SSH_PRIVATE_KEY_FILE),-i $(SKIP_SSH_PRIVATE_KEY_FILE)) $(SKIP_SSH_HOST):/etc/rancher/k3s/k3s.yaml ./kubeconfig
+	sed -i 's/127.0.0.1/$(SKIP_SERVER_IP)/g' ./kubeconfig
+	@echo "kubeconfig gespeichert. Aktivieren mit:"
+	@echo "  export KUBECONFIG=\$$(pwd)/kubeconfig"
 
-render: ## Lokales Kustomize-Overlay rendern (Fehlersuche)
-	kubectl kustomize $(LOCAL_DIR)
+# Lokalen Origin-Remote auf SKIP_REPOSITORY_URL umstellen (z.B. eigener
+# Fork). Bewusst kein Bestandteil von bootstrap/kubeconfig/etc. - läuft nur
+# auf expliziten Aufruf, mit Bestätigung vor dem eigentlichen Umschreiben.
+set-remote:
+ifeq ($(strip $(SKIP_REPOSITORY_URL)),)
+	$(error SKIP_REPOSITORY_URL ist nicht gesetzt. Siehe .env.example)
+endif
+	@echo "Setze Origin von $$(git remote get-url origin) auf $(SKIP_REPOSITORY_URL)"
+	@read -p "Fortfahren? [y/N] " confirm && [ "$$confirm" = "y" ]
+	git remote set-url origin "$(SKIP_REPOSITORY_URL)"
 
-# ------------------------------------------
-# Docs
-# ------------------------------------------
+# Cluster-Verbindung prüfen
+test: check-env
+	KUBECONFIG=./kubeconfig kubectl get nodes
 
-docs-start: ## MkDocs-Server starten
-	uv run --group docs mkdocs serve -f "$(MKDOCS_CONFIG)" -a "$(MKDOCS_ADDR)"
+# ArgoCD + GitOps-Applications installieren
+argocd-bootstrap:
+	@echo "ArgoCD installieren"
+	KUBECONFIG=./kubeconfig helm upgrade --install argocd ./deploy/charts/argocd/ \
+		--namespace argocd \
+		--create-namespace \
+		--set-file argo-cd.configs.credentialTemplates.github-ssh.sshPrivateKey=./keys/argocd-github-key
 
-docs-stop: ## MkDocs-Server stoppen
-	@pkill -f 'mkdocs serve -f $(MKDOCS_CONFIG)' 2>/dev/null || true
 
-docs-clean: docs-stop ## MkDocs stoppen und site/ loeschen
-	@rm -rf "$(SITE_DIR)"
+	@echo "Warte bis ArgoCD bereit ist..."
+	KUBECONFIG=./kubeconfig kubectl wait --for=condition=available \
+	  deployment/argocd-server deployment/argocd-repo-server -n argocd --timeout=300s
+	KUBECONFIG=./kubeconfig kubectl apply -f deploy/argocd/root-app.yaml
 
-# ------------------------------------------
-# k3d
-# ------------------------------------------
+	@echo "Warte, bis die ArgoCD-Application synchronisiert ist..."
+	KUBECONFIG=./kubeconfig kubectl wait \
+	  --for=jsonpath='{.status.sync.status}'=Synced \
+	  application/root -n argocd --timeout=300s
 
-create-cluster: ## k3d-Cluster laut deploy/local/k3d-cluster.yaml erstellen
-	k3d cluster create -c $(K3D_CONFIG)
+	KUBECONFIG=./kubeconfig kubectl rollout restart \
+	  deployment/argocd-server -n argocd
 
-start-local: ## Lokalen Cluster starten
-	k3d cluster start $(LOCAL_CLUSTER_NAME)
+	KUBECONFIG=./kubeconfig kubectl rollout status \
+	  deployment/argocd-server -n argocd --timeout=300s
 
-restart-local: ## Lokalen Cluster neu starten
-	k3d cluster restart $(LOCAL_CLUSTER_NAME)
+	@echo ""
+	@echo "=== ArgoCD Bootstrap abgeschlossen ==="
+	@echo "Cluster ist jetzt GitOps-fähig."
+	@echo "Passwort abrufen: make argocd-password"
 
-stop-local: ## Lokalen Cluster anhalten
-	k3d cluster stop $(LOCAL_CLUSTER_NAME)
+# ArgoCD Admin-Passwort anzeigen
+argocd-password:
+	@KUBECONFIG=./kubeconfig kubectl -n argocd get secret argocd-initial-admin-secret \
+	  -o jsonpath="{.data.password}" | base64 -d
+	@echo ""
 
-delete-local: ## Lokalen Cluster loeschen
-	k3d cluster delete $(LOCAL_CLUSTER_NAME)
+# ArgoCD Web UI per Port-Forward öffnen (Debug/Fallback)
+argocd-port-forward:
+	@echo "ArgoCD UI: http://localhost:8080  (User: admin)"
+	KUBECONFIG=./kubeconfig kubectl port-forward svc/argocd-server -n argocd 8080:80
 
-# ------------------------------------------
-# Lokales Setup
-# ------------------------------------------
+# Lokaler k3d-Cluster mit den Charts aus deploy/charts (ohne ArgoCD,
+# values.yaml + values-local.yaml). Siehe scripts/install-local.sh.
+local-up:
+	./scripts/install-local.sh
 
-init-local: create-cluster load-env bootstrap install-authentik install-litellm install-minio dev ## Cluster erstellen, bootstrappen, Authentik, LiteLLM + MinIO installieren und Dev-Loop starten
-
-reset-local: delete-local init-local ## Cluster loeschen und komplett neu aufsetzen
-
-# Dev-Loop: baut Images, deployt deploy/local und synct Codeaenderungen live.
-# Laeuft im Vordergrund (Logs); Ctrl-C stoppt und raeumt die Deployments weg.
-# Wird von init-local automatisch gestartet; danach reicht `make dev` zum Wiedereinstieg.
-dev: ## skaffold dev (Build, Deploy, Live-Sync)
-	skaffold dev
-
-nuke: reset-local ## Alias fuer reset-local
-
-load-env: ## deploy/local/.env aus .env.example anlegen, falls nicht vorhanden
-	@if [ ! -f "$(ENV_FILE)" ]; then cp "$(ENV_FILE).example" "$(ENV_FILE)"; fi
-
-bootstrap: ## KRO installieren, CRDs/RGDs und lokale Tenant-Fixtures anwenden
-	helm upgrade --install kro oci://ghcr.io/kro-run/kro/kro \
-		--namespace kro --create-namespace
-	kubectl apply -f $(CRDS_DIR)/
-	kubectl wait --for=condition=Established crd/capabilityclaims.platform.skip.io --timeout=60s
-	kubectl apply -f $(LOCAL_DIR)/bootstrap/
-	@echo "--- Bootstrap fertig ---"
-
-# Lokale Dev-Fixture (kein produktives Setup). Liest LITELLM_MASTER_KEY und
-# MISTRAL_API_KEY aus deploy/local/.env. Eigener Namespace, damit Ctrl-C in
-# skaffold dev (loescht platform-system) LiteLLM nicht mitreisst.
-install-litellm: load-env ## LiteLLM als lokale Dev-Fixture per Helm installieren (Namespace litellm)
-	@set -a; . $(ENV_FILE); set +a; \
-	if [ -z "$$MISTRAL_API_KEY" ]; then \
-		echo "!!! MISTRAL_API_KEY ist in $(ENV_FILE) leer - LiteLLM wird nicht installiert."; \
-		echo "    Key eintragen und 'make install-litellm' erneut ausfuehren."; \
-		exit 0; \
-	fi; \
-	kubectl create namespace litellm --dry-run=client -o yaml | kubectl apply -f - ; \
-	kubectl -n litellm create secret generic litellm-env \
-		--from-literal=PROXY_MASTER_KEY="$$LITELLM_MASTER_KEY" \
-		--from-literal=MISTRAL_API_KEY="$$MISTRAL_API_KEY" \
-		--dry-run=client -o yaml | kubectl apply -f - ; \
-	helm upgrade --install litellm $(LITELLM_CHART) --version $(LITELLM_CHART_VERSION) \
-		--namespace litellm -f $(LITELLM_VALUES) --wait --timeout 10m
-	@echo "--- LiteLLM erreichbar unter http://litellm.litellm.svc.cluster.local:4000 ---"
-
-# Lokale Dev-Fixture: Authentik als OIDC-Identity-Provider fuer skip-web/skip-api.
-# Liest AUTHENTIK_* und OIDC_CLIENT_* aus deploy/local/.env ins Secret authentik-env;
-# der Blueprint (deploy/local/dependencies/authentik/blueprint.yaml) legt Provider,
-# Gruppen, Testbenutzer und den API-Token beim ersten Start automatisch an.
-install-authentik: load-env ## Authentik als lokale Dev-Fixture installieren (Namespace authentik)
-	@set -a; . $(ENV_FILE); set +a; \
-	kubectl create namespace authentik --dry-run=client -o yaml | kubectl apply -f - ; \
-	kubectl -n authentik create secret generic authentik-env \
-		--from-literal=AUTHENTIK_SECRET_KEY="$$AUTHENTIK_SECRET_KEY" \
-		--from-literal=AUTHENTIK_POSTGRES_PASSWORD="$$AUTHENTIK_POSTGRES_PASSWORD" \
-		--from-literal=AUTHENTIK_API_TOKEN="$$AUTHENTIK_API_TOKEN" \
-		--from-literal=OIDC_CLIENT_ID="$$OIDC_CLIENT_ID" \
-		--from-literal=OIDC_CLIENT_SECRET="$$OIDC_CLIENT_SECRET" \
-		--dry-run=client -o yaml | kubectl apply -f -
-	kubectl apply -k $(AUTHENTIK_DIR)
-	kubectl -n authentik rollout status deploy/authentik-server --timeout=10m
-	@echo "--- Authentik erreichbar unter http://auth.localhost:8080 (akadmin / AdminPw, max.mustermann / Start123!) ---"
-
-# Lokale Dev-Fixture: MinIO als S3-kompatibler Objektspeicher fuer skip-api.
-# Liest MINIO_ROOT_* aus deploy/local/.env ins Secret minio-env.
-install-minio: load-env ## MinIO als lokale Dev-Fixture installieren (Namespace minio)
-	@set -a; . $(ENV_FILE); set +a; \
-	kubectl create namespace minio --dry-run=client -o yaml | kubectl apply -f - ; \
-	kubectl -n minio create secret generic minio-env \
-		--from-literal=MINIO_ROOT_USER="$${MINIO_ROOT_USER:-minioadmin}" \
-		--from-literal=MINIO_ROOT_PASSWORD="$${MINIO_ROOT_PASSWORD:-minioadmin123}" \
-		--dry-run=client -o yaml | kubectl apply -f - ;
-	kubectl apply -k $(MINIO_DIR)
-	kubectl -n minio rollout status deploy/minio --timeout=5m
-	@echo "--- MinIO erreichbar unter Console http://minio.localhost:8080, S3-API http://s3.localhost:8080 (minioadmin / minioadmin123) ---"
-
-# ------------------------------------------
-# Util
-# ------------------------------------------
-
-status: ## KRO-Pods, ResourceGraphDefinitions und CapabilityClaims anzeigen
-	@echo "--- KRO Pods:"; kubectl get pods -n kro
-	@echo "--- Resource Graph Definitions:"; kubectl get resourcegraphdefinitions
-	@echo "--- Authentik Pods:"; kubectl get pods -n authentik 2>/dev/null || echo "  (nicht installiert)"
-	@echo "--- LiteLLM Pods:"; kubectl get pods -n litellm 2>/dev/null || echo "  (nicht installiert)"
-	@echo "--- MinIO Pods:"; kubectl get pods -n minio 2>/dev/null || echo "  (nicht installiert)"
-	@echo "--- CapabilityClaims:"; kubectl get claims -A
+local-down:
+	k3d cluster delete skip-local
+	rm -f ./kubeconfig-local
