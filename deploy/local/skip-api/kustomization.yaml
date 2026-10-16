@@ -40,3 +40,7 @@ patches:
       - op: replace
         path: /data/OIDC_ISSUER_URL
         value: https://authentik.localhost:8443/application/o/skip-platform/
+      # Presigned-URLs mit browser-erreichbarem Host signieren (deploy/local/silo).
+      - op: add
+        path: /data/S3_PUBLIC_ENDPOINT_URL
+        value: http://s3.localhost:8080

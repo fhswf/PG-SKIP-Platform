@@ -1,0 +1,16 @@
+# Nur lokal: S3-API unter http://s3.localhost:8080, damit Presigned-URLs
+# (S3_PUBLIC_ENDPOINT_URL in deploy/local/skip-api) im Browser aufloesbar sind.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: silo-s3
+  namespace: silo
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`s3.localhost`)
+      services:
+        - name: silo
+          port: 9000

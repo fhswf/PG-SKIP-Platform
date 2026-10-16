@@ -48,3 +48,10 @@ curl http://localhost:9000/minio/health/live
 
 Web-Console: `http://localhost:9001` (Login mit `MINIO_ROOT_USER`/
 `MINIO_ROOT_PASSWORD`).
+
+## Browser-Zugriff (Presigned-URLs)
+
+skip-api signiert Download-URLs mit `S3_PUBLIC_ENDPOINT_URL`. Lokal zeigt sie
+auf `http://s3.localhost:8080` (IngressRoute `deploy/local/silo/ingressroute.yaml`).
+Für den Server-Betrieb fehlt noch ein öffentlicher Host für die S3-API; ohne ihn
+zeigen Presigned-URLs auf den clusterinternen Service und sind im Browser nicht erreichbar.
