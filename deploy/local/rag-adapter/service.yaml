@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-adapter
+  namespace: platform-system
+spec:
+  selector:
+    app: rag-adapter
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+  type: ClusterIP

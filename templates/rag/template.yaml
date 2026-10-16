@@ -1,0 +1,111 @@
+apiVersion: platform.skip.io/v1alpha1
+kind: AppTemplate
+
+metadata:
+  name: rag-chat
+
+spec:
+  displayName: RAG Chat
+  summary: Chat-Oberfläche für Retrieval-Augmented Generation
+  version: "0.1.0"
+  author: PG-SKIP
+
+  categories:
+    - ai
+
+  tags:
+    - rag
+    - chat
+    - qdrant
+    - langflow
+
+  description:
+    format: markdown
+    file: README.md
+
+  parameters:
+    - name: storageSize
+      displayName: Speicher
+      description: Größe des Open-WebUI-Datenverzeichnisses
+      type: string
+      pattern: "^[0-9]+(Mi|Gi)$"
+      default: 2Gi
+
+    - name: dbStorageSize
+      displayName: Datenbank-Speicher
+      description: Größe des PostgreSQL-Volumes
+      type: string
+      pattern: "^[0-9]+(Mi|Gi)$"
+      default: 1Gi
+      advanced: true
+
+  components:
+    - name: open-webui
+      image: ghcr.io/open-webui/open-webui:v0.6.15
+
+      ports:
+        - name: http
+          containerPort: 8080
+
+      expose:
+        - name: web
+          type: http
+          port: http
+
+      env:
+        - name: DATABASE_URL
+          value: postgresql://webui:webui@${components.postgres.host}:${components.postgres.ports.postgres}/webui
+        - name: ENABLE_OLLAMA_API
+          value: "false"
+        - name: WEBUI_AUTH
+          value: "false"
+        - name: OPENAI_API_BASE_URL
+          value: http://rag-adapter.platform-system.svc.cluster.local:8000/v1
+        - name: OPENAI_API_KEY
+          value: not-needed
+
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 4Gi
+
+      storage:
+        size: ${parameters.storageSize}
+        mountPath: /app/backend/data
+
+    - name: postgres
+      image: docker.io/library/postgres:16-alpine
+
+      ports:
+        - name: postgres
+          containerPort: 5432
+
+      expose:
+        - name: db
+          type: tcp
+          port: postgres
+
+      env:
+        - name: POSTGRES_DB
+          value: webui
+        - name: POSTGRES_USER
+          value: webui
+        - name: POSTGRES_PASSWORD
+          value: webui
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: "1"
+          memory: 1Gi
+
+      storage:
+        size: ${parameters.dbStorageSize}
+        mountPath: /var/lib/postgresql/data

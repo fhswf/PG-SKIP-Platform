@@ -11,6 +11,10 @@ resources:
   - ../skip-web
   - ../capability-operator
   - ingress.yaml
+  - rag-adapter
+  - qdrant
+  - langflow
+  - open-webui
 
 patches:
   - path: api-reload-patch.yaml
@@ -24,6 +28,9 @@ images:
     newTag: dev
   - name: capability-operator
     newName: capability-operator
+    newTag: dev
+  - name: rag-adapter
+    newName: rag-adapter
     newTag: dev
 
 secretGenerator:

@@ -29,6 +29,10 @@ build:
       context: .
       docker:
         dockerfile: apps/capability-operator/Dockerfile
+    - image: rag-adapter
+      context: apps/rag-adapter
+      docker:
+        dockerfile: Dockerfile
 manifests:
   kustomize:
     paths:
