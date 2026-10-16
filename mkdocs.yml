@@ -65,6 +65,7 @@ nav:
       - Schnellstart (Lokal testen): getting-started/quickstart.md
   - Architektur:
       - Systemaufbau: architecture/index.md
+      - Architekturdiagramme: architecture/diagram-atlas.md
       - KRO & CRD Modell: architecture/kro-and-crds.md
       - Template-Modell: architecture/template-model.md
       - Deploy-Ablauf: architecture/deployment-flow.md

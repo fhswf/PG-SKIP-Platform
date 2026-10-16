@@ -1,0 +1,16 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: skip-web
+spec:
+  entryPoints:
+    - web
+    - websecure
+  routes:
+    - kind: Rule
+      # Hostname in sslip.io-Notation des Cluster-Hosts.
+      match: Host(`skip.172-17-204-135.sslip.io`)
+      services:
+        - name: skip-web
+          port: 80
+  tls: {}

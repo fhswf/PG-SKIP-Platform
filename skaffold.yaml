@@ -18,6 +18,8 @@ build:
       context: apps/skip-web
       docker:
         dockerfile: Dockerfile
+        # Dev-Stage (Vite-Dev-Server), damit der File-Sync greift.
+        target: dev
       sync:
         manual:
           - src: "src/**"

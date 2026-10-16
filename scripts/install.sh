@@ -49,7 +49,7 @@ for app in "${APPS[@]}"; do
   sync_app "$app" || fail "'$app' ist nicht Healthy geworden. Details: kubectl -n argocd describe application $app"
 done
 
-AUTHENTIK_HOST="$(sed -n 's/^  host: *//p' deploy/charts/authentik/values.yaml)"
+AUTHENTIK_HOST="$(sed -n 's/.*Host(`\(.*\)`).*/\1/p' deploy/apps/authentik/ingressroute.yaml)"
 
 step "Fertig"
 kubectl -n argocd get applications

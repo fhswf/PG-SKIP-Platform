@@ -122,8 +122,8 @@ argocd-port-forward:
 	@echo "ArgoCD UI: http://localhost:8080  (User: admin)"
 	KUBECONFIG=./kubeconfig kubectl port-forward svc/argocd-server -n argocd 8080:80
 
-# Lokaler k3d-Cluster mit den Charts aus deploy/charts (ohne ArgoCD,
-# values.yaml + values-local.yaml). Siehe scripts/install-local.sh.
+# Lokaler k3d-Cluster mit den Manifesten aus deploy/apps (ohne ArgoCD,
+# lokale Overlays aus deploy/local/<dienst>). Siehe scripts/install-local.sh.
 local-up:
 	./scripts/install-local.sh
 

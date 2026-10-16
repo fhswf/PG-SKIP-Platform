@@ -1,0 +1,40 @@
+# Lokales Overlay (k3d): lokale Hostnamen.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../apps/skip-web
+
+# Image aus der lokalen k3d-Registry (scripts/install-local.sh) statt GHCR.
+# name muss dem bereits in deploy/apps umgeschriebenen Namen entsprechen.
+images:
+  - name: ghcr.io/fhswf/pg-skip-platform/skip-web
+    newName: k3d-registry.localhost:5000/skip-web
+    newTag: dev
+
+patches:
+  # :dev wird bei jedem local-up neu gebaut, daher immer neu ziehen.
+  - target:
+      kind: Deployment
+      name: skip-web
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+  - target:
+      kind: IngressRoute
+      name: skip-web
+    patch: |-
+      - op: replace
+        path: /spec/routes/0/match
+        value: Host(`skip.localhost`)
+  - target:
+      kind: ConfigMap
+      name: skip-web-config
+    patch: |-
+      - op: replace
+        path: /data/OIDC_ISSUER_URL
+        value: https://authentik.localhost:8443/application/o/skip-platform/
+      - op: replace
+        path: /data/ORIGIN
+        value: https://skip.localhost:8443

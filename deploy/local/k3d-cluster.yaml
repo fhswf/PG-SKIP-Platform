@@ -1,4 +1,4 @@
-# Lokaler Testcluster fuer die Charts unter deploy/charts.
+# Lokaler Testcluster fuer die Dienste unter deploy/apps.
 # Anlegen/Installieren: make local-up, Entfernen: make local-down
 apiVersion: k3d.io/v1alpha5
 kind: Simple
@@ -6,6 +6,13 @@ metadata:
   name: skip-local
 servers: 1
 agents: 0
+# Lokale Registry fuer die eigenen Images (scripts/install-local.sh baut und
+# pusht sie). Host und Pods erreichen sie unter k3d-registry.localhost:5000.
+registries:
+  create:
+    name: k3d-registry.localhost
+    host: 127.0.0.1
+    hostPort: "5000"
 ports:
   - port: 127.0.0.1:8080:80
     nodeFilters:
@@ -16,7 +23,7 @@ ports:
 options:
   k3s:
     extraArgs:
-      # Traefik kommt wie auf dem Server aus deploy/charts/traefik.
+      # Traefik kommt wie auf dem Server aus deploy/apps/traefik.
       - arg: --disable=traefik
         nodeFilters:
           - server:*

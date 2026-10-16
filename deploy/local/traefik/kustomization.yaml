@@ -1,0 +1,17 @@
+# Lokales Overlay (k3d): k3d leitet 127.0.0.1:8080/8443 ueber den serverlb an
+# Port 80/443 der Nodes weiter; dort bindet der LoadBalancer-Service (k3s
+# servicelb).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../apps/traefik
+
+patches:
+  - target:
+      kind: Service
+      name: traefik
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: LoadBalancer

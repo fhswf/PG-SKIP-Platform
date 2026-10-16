@@ -1,0 +1,16 @@
+# Ingress-Controller der Plattform. k3s wird mit "--disable traefik"
+# installiert (bootstrap/ansible/site.yml), daher kommt Traefik samt CRDs
+# (IngressRoute) von hier.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: traefik
+
+helmCharts:
+  - name: traefik
+    repo: https://traefik.github.io/charts
+    version: 33.2.1   # Verwaltet ueber versions.yml
+    releaseName: traefik
+    namespace: traefik
+    includeCRDs: true
+    valuesFile: values.yaml

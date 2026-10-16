@@ -8,10 +8,7 @@ spec:
   source:
     repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
     targetRevision: 52-merge-infra-repo # TODO: set to main later
-    path: deploy/charts/litellm
-    helm:
-      valueFiles:
-        - values.yaml
+    path: deploy/apps/litellm
   destination:
     server: https://kubernetes.default.svc
     namespace: litellm
