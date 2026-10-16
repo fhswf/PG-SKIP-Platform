@@ -6,6 +6,13 @@ metadata:
   name: skip-local
 servers: 1
 agents: 0
+# Lokale Registry fuer die eigenen Images (scripts/install-local.sh baut und
+# pusht sie). Host und Pods erreichen sie unter k3d-registry.localhost:5000.
+registries:
+  create:
+    name: k3d-registry.localhost
+    host: 127.0.0.1
+    hostPort: "5000"
 ports:
   - port: 127.0.0.1:8080:80
     nodeFilters:
