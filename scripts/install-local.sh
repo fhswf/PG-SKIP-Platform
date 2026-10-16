@@ -6,6 +6,15 @@ cd "$(dirname "$0")/.."
 CLUSTER=skip-local
 APPS=(traefik postgres authentik litellm silo kro tenants capability-operator skip-api skip-web)
 export KUBECONFIG="$PWD/kubeconfig-local"
+# Lokale k3d-Registry (deploy/local/k3d-cluster.yaml); die Overlays unter
+# deploy/local/<app> zeigen auf diese Adresse.
+REGISTRY="${SKIP_LOCAL_REGISTRY:-k3d-registry.localhost:5000}"
+# Eigene Images: name|context|dockerfile (wie in .github/workflows/build-images.yaml).
+IMAGES=(
+  "skip-api|.|apps/skip-api/Dockerfile"
+  "skip-web|apps/skip-web|apps/skip-web/Dockerfile"
+  "capability-operator|.|apps/capability-operator/Dockerfile"
+)
 
 fail() { echo "FEHLER: $*" >&2; exit 1; }
 step() { echo ""; echo ">> $*"; }
@@ -33,7 +42,7 @@ kustomize version | grep -qE '^v5\.(8\.([1-9]|[1-9][0-9])|9|[1-9][0-9])|^v([6-9]
   || fail "kustomize >= v5.8.1 benoetigt (installiert: $(kustomize version))."
 echo "   ok"
 
-step "1/3 k3d-Cluster $CLUSTER"
+step "1/4 k3d-Cluster $CLUSTER"
 if k3d cluster get "$CLUSTER" >/dev/null 2>&1; then
   echo "   existiert bereits"
   k3d cluster start "$CLUSTER" >/dev/null
@@ -42,11 +51,26 @@ else
 fi
 k3d kubeconfig get "$CLUSTER" > "$KUBECONFIG"
 kubectl wait --for=condition=Ready nodes --all --timeout=120s >/dev/null
+# Aeltere Cluster wurden ohne Registry angelegt; die laesst sich nur bei der
+# Neuanlage einbinden.
+if [ -z "${SKIP_LOCAL_REGISTRY:-}" ] && ! k3d registry get k3d-registry.localhost >/dev/null 2>&1; then
+  fail "Registry k3d-registry.localhost fehlt. Cluster neu anlegen: make local-down && make local-up"
+fi
 
-step "2/3 Secrets anlegen (vorhandene bleiben erhalten)"
+step "2/4 Secrets anlegen (vorhandene bleiben erhalten)"
 ./scripts/init-secrets.sh
 
-step "3/3 Dienste installieren"
+step "3/4 Eigene Images bauen und nach $REGISTRY pushen"
+for entry in "${IMAGES[@]}"; do
+  IFS='|' read -r name context dockerfile <<<"$entry"
+  echo "   $name"
+  docker build -q -t "$REGISTRY/$name:dev" -f "$dockerfile" "$context" >/dev/null \
+    || fail "Image '$name' laesst sich nicht bauen."
+  docker push -q "$REGISTRY/$name:dev" >/dev/null \
+    || fail "Image '$name' laesst sich nicht nach $REGISTRY pushen."
+done
+
+step "4/4 Dienste installieren"
 for app in "${APPS[@]}"; do
   dir="deploy/apps/$app"
   [ -d "deploy/local/$app" ] && dir="deploy/local/$app"
@@ -69,6 +93,11 @@ for app in "${APPS[@]}"; do
          echo "$manifests" | kubectl apply "${ns_args[@]}" --server-side --force-conflicts -f - >/dev/null; } \
     || fail "'$app' konnte nicht angewendet werden ($dir)."
   [ "$app" = tenants ] && continue
+  # Bestehende Pods ziehen das neu gebaute :dev erst nach einem Neustart.
+  case "$app" in
+    skip-api|skip-web|capability-operator)
+      kubectl -n "$app" rollout restart deployment >/dev/null ;;
+  esac
   wait_ready "$app" || fail "'$app' ist nicht bereit geworden (kubectl -n $app get pods)."
 done
 
