@@ -14,6 +14,11 @@ dependencies:
     repository: file://./silo
     condition: silo.enabled
 
+  - name: qdrant
+    version: 0.1.0
+    repository: file://./qdrant
+    condition: qdrant.enabled
+
   - name: authentik
     version: 2026.8.4
     repository: https://charts.goauthentik.io

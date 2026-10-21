@@ -218,7 +218,18 @@ print(response.choices[0].message.content)
 
 ---
 
-## 🧪 3. Lokale Entwicklung: LiteLLM & Silo als Dev-Fixtures
+## 🧭 3. Qdrant (Vektordatenbank)
+
+Qdrant ist eine zentrale Vektordatenbank, gedacht für RAG und semantische Suche in App-Instanzen. Sie läuft als Subchart `deploy/infrastructure/qdrant` im Umbrella-Chart `skip-infra` (`qdrant.enabled`).
+
+- **Erreichbarkeit**: Die REST-API ist unter `http://skip-qdrant.skip-infra.svc.cluster.local:6333` erreichbar, gRPC unter Port `6334`. Lokal ist das Dashboard unter `http://qdrant.localhost:8080/dashboard` erreichbar.
+- **Zugangsdaten**: Das Secret `skip-qdrant` enthält `QDRANT__SERVICE__API_KEY` (Master-Key) und `QDRANT__SERVICE__READ_ONLY_API_KEY`. Lokal kommt der Master-Key aus `QDRANT_API_KEY` in `.env`. Ist er leer, wird er generiert und bleibt bei Upgrades erhalten.
+- **JWT-RBAC** (`jwtRbac: true`): Mit dem Master-Key signierte HS256-Tokens (`Authorization: Bearer <jwt>`) können auf einzelne Collections beschränkt werden, z. B. `{"access":[{"collection":"<name>","access":"rw"}]}`. Ein so beschränktes Token kann keine Collections anlegen.
+- **Geplante Capability `vector-db`**: Der `capability-operator` soll pro `CapabilityClaim` die Collections anlegen und ein darauf beschränktes JWT als `api-key` in `<claim>-credentials` ablegen, analog zu `llm-access`.
+
+---
+
+## 🧪 4. Lokale Entwicklung: LiteLLM & Silo als Dev-Fixtures
 
 Für den lokalen Cluster gibt es leichtgewichtige Instanzen als Entwicklungs-Fixtures (laut [Repository-Grenze](../architecture/repository-boundary.md) erlaubt, nicht mit dem produktiven Setup zu verwechseln): Silo für S3 (`make install-minio`, siehe oben) und LiteLLM für LLM-Zugriffe.
 

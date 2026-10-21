@@ -59,6 +59,18 @@ silo:
     host: silo.localhost
 
 
+# Qdrant (Vektordatenbank, spaeter Capability vector-db)
+qdrant:
+  enabled: true
+  auth:
+    apiKey: ""  # überschreiben mit --set (QDRANT_API_KEY); leer = generiert, gespeichert in Secret skip-qdrant
+  persistence:
+    size: 10Gi
+  ingress:
+    enabled: false    # Dashboard unter qdrant.<PLATFORM_HOST>/dashboard
+    host: qdrant.localhost
+
+
 # Authentik
 authentik:
   enabled: true

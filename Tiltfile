@@ -41,6 +41,7 @@ secret_env = {
     'AUTHENTIK_API_TOKEN': env.get('AUTHENTIK_API_TOKEN', ''),
     'S3_ACCESS_KEY': env.get('S3_ACCESS_KEY') or 'admin',
     'S3_SECRET_KEY': env['S3_SECRET_KEY'],
+    'QDRANT_API_KEY': env.get('QDRANT_API_KEY', ''),
 }
 
 # helm dependency build schreibt deploy/*/charts/*.tgz; das darf keinen Reload ausloesen.
@@ -72,6 +73,9 @@ if not cfg.get('no-infra', False):
             '--set "silo.auth.rootPassword=$S3_SECRET_KEY"',
             '--set "silo.ingress.enabled=true"',
             '--set "silo.ingress.host=silo.%s"' % PLATFORM_HOST,
+            '--set "qdrant.auth.apiKey=$QDRANT_API_KEY"',
+            '--set "qdrant.ingress.enabled=true"',
+            '--set "qdrant.ingress.host=qdrant.%s"' % PLATFORM_HOST,
         ]),
         env=secret_env,
         deps=['deploy/infrastructure'],
@@ -81,6 +85,7 @@ if not cfg.get('no-infra', False):
             link('http://auth.%s:8080' % PLATFORM_HOST, 'authentik'),
             link('http://litellm.%s:8080/ui' % PLATFORM_HOST, 'litellm'),
             link('http://silo.%s:8080' % PLATFORM_HOST, 'silo-console'),
+            link('http://qdrant.%s:8080/dashboard' % PLATFORM_HOST, 'qdrant-dashboard'),
         ],
     )
     infra_deps = ['infra']

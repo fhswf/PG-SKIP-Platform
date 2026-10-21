@@ -37,7 +37,7 @@ else
   k3d cluster create -c "${PROJECT_ROOT}/k3d-cluster.yaml"
 fi
 
-# 1. Infrastruktur (postgres, silo, authentik, litellm)
+# 1. Infrastruktur (postgres, silo, qdrant, authentik, litellm)
 helm dependency build deploy/infrastructure
 helm upgrade --install skip-platform deploy/infrastructure -n "$INFRA_NAMESPACE" --create-namespace \
   -f deploy/infrastructure/values.yaml \
@@ -55,7 +55,10 @@ helm upgrade --install skip-platform deploy/infrastructure -n "$INFRA_NAMESPACE"
   --set "silo.auth.rootUser=${S3_ACCESS_KEY}" \
   --set "silo.auth.rootPassword=${S3_SECRET_KEY}" \
   --set "silo.ingress.enabled=true" \
-  --set "silo.ingress.host=silo.${PLATFORM_HOST}"
+  --set "silo.ingress.host=silo.${PLATFORM_HOST}" \
+  --set "qdrant.auth.apiKey=${QDRANT_API_KEY:-}" \
+  --set "qdrant.ingress.enabled=true" \
+  --set "qdrant.ingress.host=qdrant.${PLATFORM_HOST}"
 
 # 2. Eigene Images bauen und in die lokale Registry pushen
 for entry in "${IMAGES[@]}"; do

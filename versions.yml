@@ -55,6 +55,13 @@ silo:
   image: "docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z"
   observed_digest: "sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46"
 
+qdrant:
+  manifest: "deploy/infrastructure/qdrant/values.yaml"
+  container: "qdrant"
+  version: "v1.19.2"
+  image: "docker.io/qdrant/qdrant:v1.19.2"
+  observed_digest: "sha256:b7b0444c4c351c970b98e90a6f89c2ee4287c65b44e52b4cb503fa5b2aa927ad"
+
 kro:
   manifest: "deploy/infrastructure/kro/kustomization.yaml"
   chart_version: "0.4.1"
