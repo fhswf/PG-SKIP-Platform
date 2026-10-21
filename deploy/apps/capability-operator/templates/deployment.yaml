@@ -1,0 +1,61 @@
+{{- $baseUrl := .Values.litellm.baseUrl | default (printf "http://skip-litellm.%s.svc.cluster.local:4000" .Values.global.infraNamespace) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "capability-operator.fullname" . }}
+  labels:
+    {{- include "capability-operator.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Kopf laeuft mit --standalone (ohne Peering): nie zwei Instanzen parallel.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "capability-operator.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "capability-operator.labels" . | nindent 8 }}
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "capability-operator.fullname" . }}
+      containers:
+        - name: operator
+          image: {{ include "capability-operator.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy | default .Values.global.image.pullPolicy }}
+          env:
+            - name: LITELLM_BASE_URL
+              value: {{ $baseUrl | quote }}
+            {{- with .Values.litellm.publicBaseUrl }}
+            - name: LITELLM_PUBLIC_BASE_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- range $k, $v := .Values.env }}
+            - name: {{ $k }}
+              value: {{ toString $v | quote }}
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ include "capability-operator.secretName" . }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

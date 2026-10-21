@@ -1,0 +1,24 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+
+metadata:
+  name: skip-local
+
+servers: 1
+agents: 1
+
+ports:
+  - port: 8080:80
+    nodeFilters:
+      - loadbalancer
+
+registries:
+  create:
+    name: skip-registry.localhost
+    host: "0.0.0.0"
+    hostPort: "5001"
+
+options:
+  k3d:
+    wait: true
+    timeout: 60s

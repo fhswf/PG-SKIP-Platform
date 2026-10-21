@@ -21,7 +21,7 @@ litellm = ["skip-capability-litellm"]
 all = ["capability-operator[litellm]"]
 
 # Nur das Paket `capability_operator` wird installiert. `main.py` wird per Pfad
-# gestartet, weil ein Modul `main` mit apps/skip-api/main.py im gemeinsamen
+# gestartet, weil ein Modul `main` mit infrastructure/skip-api/main.py im gemeinsamen
 # Workspace-venv kollidieren wuerde.
 [tool.setuptools.packages.find]
 where = ["."]

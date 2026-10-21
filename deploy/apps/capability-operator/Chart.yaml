@@ -1,0 +1,7 @@
+apiVersion: v2
+name: capability-operator
+description: SKIP Capability-Operator (CapabilityClaims, Kopf)
+type: application
+version: 0.1.0
+appVersion: "0.2.0"
+kubeVersion: ">=1.21.0"

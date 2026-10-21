@@ -7,3 +7,16 @@ __pycache__/
 skaffold
 .env.secret
 deploy/local/.env
+
+keys/
+kubeconfig
+kubeconfig-local
+
+deploy/*/charts/
+deploy/infrastructure/*/charts/
+
+# TODO: Remove later
+deploy_old/
+
+
+.env

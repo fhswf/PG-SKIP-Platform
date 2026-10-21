@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
+    targetRevision: 52-merge-infra-repo # TODO: set to main later
+    path: deploy/infrastructure/traefik
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: traefik
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      # Traefik-CRDs sind zu gross fuer client-side apply.
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true

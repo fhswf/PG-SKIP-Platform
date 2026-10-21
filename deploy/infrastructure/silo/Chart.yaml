@@ -1,0 +1,7 @@
+apiVersion: v2
+name: silo
+description: Skip Plattform Objektspeicher (Silo, S3-kompatibler MinIO-Fork)
+type: application
+version: 0.1.0
+appVersion: "RELEASE.2026-09-16T00-00-00Z"
+kubeVersion: ">=1.21.0"

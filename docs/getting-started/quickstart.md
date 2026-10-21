@@ -35,7 +35,7 @@ cd PG-SKIP-Platform
 uv sync --all-groups
 
 # Optional: Frontend-Dependencies für Type-Checks, Prettier und Tests auf dem Host
-cd apps/skip-web && npm install && cd ../..
+cd infrastructure/skip-web && npm install && cd ../..
 ```
 
 !!! warning "Immer aus dem Repository-Root arbeiten"

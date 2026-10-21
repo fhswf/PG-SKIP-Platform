@@ -1,0 +1,21 @@
+apiVersion: v2
+name: skip-control-plane
+description: SKIP Plattform Anwendungen (skip-web, skip-api, capability-operator)
+version: 0.1.0
+type: application
+
+dependencies:
+  - name: skip-api
+    version: 0.1.0
+    repository: file://./skip-api
+    condition: skip-api.enabled
+
+  - name: skip-web
+    version: 0.1.0
+    repository: file://./skip-web
+    condition: skip-web.enabled
+
+  - name: capability-operator
+    version: 0.1.0
+    repository: file://./capability-operator
+    condition: capability-operator.enabled

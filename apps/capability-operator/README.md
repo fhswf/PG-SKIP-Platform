@@ -84,7 +84,7 @@ export LITELLM_BASE_URL=http://localhost:4000          # intern, für den Operat
 export LITELLM_PUBLIC_BASE_URL=https://llm.example.org # optional, landet in .status.binding.endpoint
 
 # aus dem Repo-Root
-uv run --package capability-operator --extra all kopf run apps/capability-operator/main.py --standalone --verbose
+uv run --package capability-operator --extra all kopf run infrastructure/capability-operator/main.py --standalone --verbose
 ```
 
 Ohne In-Cluster-Konfiguration verwendet der Operator die lokale Kubeconfig.
@@ -93,7 +93,7 @@ Ohne In-Cluster-Konfiguration verwendet der Operator die lokale Kubeconfig.
 
 ```sh
 kubectl create namespace capability-test
-kubectl apply -f apps/capability-operator/examples/llm-access-claim.yaml
+kubectl apply -f infrastructure/capability-operator/examples/llm-access-claim.yaml
 kubectl get claims -n capability-test
 kubectl get secret my-llm-credentials -n capability-test -o jsonpath='{.data.api-key}' | base64 -d
 ```
@@ -108,7 +108,7 @@ und verdrahtet `endpoint`/`api-key` aus dem Secret per `secretKeyRef`.
 Service für Open WebUI, das Endpoint und Key aus dem Secret liest.
 
 ```sh
-kubectl apply -k apps/capability-operator/examples/openwebui
+kubectl apply -k infrastructure/capability-operator/examples/openwebui
 kubectl -n team-data port-forward svc/openwebui 3000:8080   # http://localhost:3000
 ```
 
@@ -117,7 +117,7 @@ Details in `apps/capability-operator/examples/openwebui/README.md`.
 ## Tests
 
 ```sh
-uv run --group dev pytest apps/capability-operator packages/skip-capability-sdk plugins/capabilities
+uv run --group dev pytest infrastructure/capability-operator packages/skip-capability-sdk plugins/capabilities
 ```
 
 ## Konfiguration

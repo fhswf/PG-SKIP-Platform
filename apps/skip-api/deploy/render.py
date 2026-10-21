@@ -22,7 +22,7 @@ from .errors import InvalidDeploymentError
 REFERENCE_RE = re.compile(r"\$\{\s*([A-Za-z0-9_][A-Za-z0-9_.-]*)\s*}")
 INSTANCE_NAME_RE = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
 
-# Konventionen des capability-operators (apps/capability-operator/capabilities/litellm)
+# Konventionen des capability-operators (infrastructure/capability-operator/capabilities/litellm)
 CLAIM_API_VERSION = "platform.skip.io/v1alpha1"
 CLAIM_KIND = "CapabilityClaim"
 CLAIM_PLURAL = "capabilityclaims"
@@ -68,7 +68,7 @@ class ClaimPlan:
 class AppsUrlSettings:
     """Wie Apps von aussen erreichbar sind (Ingress-Host und daraus die URL)."""
 
-    domain: str = "apps.localhost"
+    domain: str = "infrastructure.localhost"
     ingress_class: str = "traefik"
     scheme: str = "http"
     port: str = "8080"  # leer = Standardport des Schemas
@@ -76,7 +76,7 @@ class AppsUrlSettings:
     @classmethod
     def from_env(cls) -> "AppsUrlSettings":
         return cls(
-            domain=os.environ.get("APPS_DOMAIN", "apps.localhost").strip(),
+            domain=os.environ.get("APPS_DOMAIN", "infrastructure.localhost").strip(),
             ingress_class=os.environ.get("APPS_INGRESS_CLASS", "traefik").strip(),
             scheme=os.environ.get("APPS_SCHEME", "http").strip() or "http",
             port=os.environ.get("APPS_PUBLIC_PORT", "8080").strip(),

@@ -92,7 +92,7 @@ REPO_FILES = {
     "README.md": "# repo",
     "templates/alpha/template.yaml": TEMPLATE_YAML.format(name="alpha"),
     "templates/beta/template.yaml": TEMPLATE_YAML.format(name="beta"),
-    "apps/gamma/deploy/template.yaml": TEMPLATE_YAML.format(name="gamma"),
+    "infrastructure/gamma/deploy/template.yaml": TEMPLATE_YAML.format(name="gamma"),
 }
 
 
@@ -185,7 +185,7 @@ def test_service_discovers_single_template_and_collections(
     service = FileSystemTemplateService(
         [
             _loader(fake, tmp_path / "a", path="templates"),
-            _loader(fake, tmp_path / "b", path="apps/gamma/deploy"),
+            _loader(fake, tmp_path / "b", path="infrastructure/gamma/deploy"),
         ]
     )
 

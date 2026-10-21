@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "skip-postgres.name" . }}-headless
+  labels:
+    {{- include "skip-postgres.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+  selector:
+    {{- include "skip-postgres.labels" . | nindent 4 }}

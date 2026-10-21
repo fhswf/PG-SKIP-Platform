@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kro
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
+    targetRevision: 52-merge-infra-repo # TODO: set to main later
+    path: deploy/infrastructure/kro
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kro
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      # KRO-CRDs sind zu gross fuer client-side apply.
+      - ServerSideApply=true
+      # Die RGD braucht die CRD aus demselben Sync.
+      - SkipDryRunOnMissingResource=true

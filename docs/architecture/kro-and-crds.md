@@ -152,7 +152,7 @@ spec:
   storage: { enabled: true, size: 2Gi }
   volumes: [ { name: data, persistentVolumeClaim: { claimName: my-webui-open-webui } } ]
   volumeMounts: [ { name: data, mountPath: /app/backend/data } ]
-  ingress: { enabled: true, host: my-webui.team-data.apps.localhost, className: traefik, portName: web }
+  ingress: { enabled: true, host: my-webui.team-data.infrastructure.localhost, className: traefik, portName: web }
 ```
 
 Die zweite Komponente `postgres` wird zur Instanz `my-webui-postgres` mit eigenem Service (`5432`) und PVC.

@@ -1,0 +1,21 @@
+fullnameOverride: skip-postgres
+
+image:
+  repository: postgres
+  tag: "17"
+  pullPolicy: IfNotPresent
+
+persistence:
+  size: 1Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+# Eine Datenbank + Login-Rolle pro Eintrag. Das Passwort wird im Secret
+# <fullnameOverride>-<key> gespeichert.
+databases: {}

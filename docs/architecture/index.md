@@ -1,5 +1,9 @@
 # Architektur — Überblick
 
+Die neuen [Architekturdiagramme](diagram-atlas.md) zeigen die Plattform vom
+Systemkontext bis zu Deployment, Capability-Lifecycle und Dateizugriff. Sie
+werden mit Python und `diagrams` aus dem aktuellen Anwendungsmodell erzeugt.
+
 SKIP ist eine Self-Service-Plattform: Nutzer wählen im Web-Katalog ein
 App-Template, konfigurieren es über ein generiertes Formular und bekommen die
 Anwendung in ihrem Team-Namespace deployt. Die Plattform selbst besteht aus
