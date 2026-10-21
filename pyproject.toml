@@ -3,6 +3,7 @@ skip-api = { workspace = true }
 capability-operator = { workspace = true }
 skip-capability-sdk = { workspace = true }
 skip-capability-litellm = { workspace = true }
+skip-capability-qdrant = { workspace = true }
 
 [tool.uv.workspace]
 members = [

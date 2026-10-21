@@ -89,6 +89,12 @@ spec:
       type: boolean
       default: false
 
+    - name: vectorDb
+      displayName: Vektordatenbank
+      description: Qdrant-Collection `notebook` (1024 Dimensionen, z. B. mistral-embed) als QDRANT_* Umgebungsvariablen bereitstellen
+      type: boolean
+      default: false
+
   # ------------------------------------------------------------
   # Angeforderte Plattform-Capabilities (werden als CapabilityClaim angelegt)
   # ------------------------------------------------------------
@@ -101,6 +107,16 @@ spec:
         models:
           - mistral-small
           - mistral-large
+
+    - name: vectors
+      type: vector-db
+      class: standard
+      when: ${parameters.vectorDb}
+      properties:
+        collections:
+          - name: notebook
+            size: 1024
+            distance: Cosine
 
   # ------------------------------------------------------------
   # Komponenten: werden auf die generische Application-RGD abgebildet
@@ -139,3 +155,9 @@ spec:
           env:
             endpoint: OPENAI_BASE_URL
             credential: OPENAI_API_KEY
+        - capability: vectors
+          env:
+            endpoint: QDRANT_URL
+            credential: QDRANT_API_KEY
+            # Collection-Name: ${QDRANT_COLLECTION_PREFIX}notebook
+            collectionPrefix: QDRANT_COLLECTION_PREFIX

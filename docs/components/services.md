@@ -225,7 +225,7 @@ Qdrant ist eine zentrale Vektordatenbank, gedacht für RAG und semantische Suche
 - **Erreichbarkeit**: Die REST-API ist unter `http://skip-qdrant.skip-infra.svc.cluster.local:6333` erreichbar, gRPC unter Port `6334`. Lokal ist das Dashboard unter `http://qdrant.localhost:8080/dashboard` erreichbar.
 - **Zugangsdaten**: Das Secret `skip-qdrant` enthält `QDRANT__SERVICE__API_KEY` (Master-Key) und `QDRANT__SERVICE__READ_ONLY_API_KEY`. Lokal kommt der Master-Key aus `QDRANT_API_KEY` in `.env`. Ist er leer, wird er generiert und bleibt bei Upgrades erhalten.
 - **JWT-RBAC** (`jwtRbac: true`): Mit dem Master-Key signierte HS256-Tokens (`Authorization: Bearer <jwt>`) können auf einzelne Collections beschränkt werden, z. B. `{"access":[{"collection":"<name>","access":"rw"}]}`. Ein so beschränktes Token kann keine Collections anlegen.
-- **Geplante Capability `vector-db`**: Der `capability-operator` soll pro `CapabilityClaim` die Collections anlegen und ein darauf beschränktes JWT als `api-key` in `<claim>-credentials` ablegen, analog zu `llm-access`.
+- **Capability `vector-db`**: Der `capability-operator` (Plugin `plugins/capabilities/qdrant`) legt pro `CapabilityClaim` die Collections `<namespace>_<claim>_<name>` aus `spec.properties.collections` an. Ein darauf beschränktes JWT legt er als `api-key` zusammen mit `endpoint` und `collection-prefix` in `<claim>-credentials` ab. Den Master-Key bekommt der Operator über `capability-operator.secret.qdrantApiKey`; er muss mit `qdrant.auth.apiKey` übereinstimmen.
 
 ---
 

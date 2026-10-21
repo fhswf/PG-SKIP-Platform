@@ -28,6 +28,7 @@ CLAIM_KIND = "CapabilityClaim"
 CLAIM_PLURAL = "capabilityclaims"
 CLAIM_SECRET_KEY = "api-key"
 CLAIM_ENDPOINT_KEY = "endpoint"
+CLAIM_COLLECTION_PREFIX_KEY = "collection-prefix"
 
 DATA_VOLUME = "data"
 TRUE_VALUES = {"true", "1", "yes", "on"}
@@ -386,6 +387,10 @@ def _render_component(
             env.append(_secret_env(binding.env.endpoint, secret, CLAIM_ENDPOINT_KEY))
         if binding.env.credential:
             env.append(_secret_env(binding.env.credential, secret, CLAIM_SECRET_KEY))
+        if binding.env.collectionPrefix:
+            env.append(
+                _secret_env(binding.env.collectionPrefix, secret, CLAIM_COLLECTION_PREFIX_KEY)
+            )
 
     ports_by_name = {port.name: port for port in component.ports}
     spec: dict[str, Any] = {

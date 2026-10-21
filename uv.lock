@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 3
 requires-python = ">=3.12"
 
 [manifest]
@@ -7,6 +7,7 @@ members = [
     "capability-operator",
     "skip-api",
     "skip-capability-litellm",
+    "skip-capability-qdrant",
     "skip-capability-sdk",
 ]
 
@@ -246,19 +247,24 @@ dependencies = [
 [package.optional-dependencies]
 all = [
     { name = "skip-capability-litellm" },
+    { name = "skip-capability-qdrant" },
 ]
 litellm = [
     { name = "skip-capability-litellm" },
 ]
+qdrant = [
+    { name = "skip-capability-qdrant" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "capability-operator", extras = ["litellm"], marker = "extra == 'all'", editable = "apps/capability-operator" },
+    { name = "capability-operator", extras = ["litellm", "qdrant"], marker = "extra == 'all'", editable = "apps/capability-operator" },
     { name = "kopf", specifier = ">=1.44.6" },
     { name = "skip-capability-litellm", marker = "extra == 'litellm'", editable = "plugins/capabilities/litellm" },
+    { name = "skip-capability-qdrant", marker = "extra == 'qdrant'", editable = "plugins/capabilities/qdrant" },
     { name = "skip-capability-sdk", editable = "packages/skip-capability-sdk" },
 ]
-provides-extras = ["litellm", "all"]
+provides-extras = ["litellm", "qdrant", "all"]
 
 [[package]]
 name = "certifi"
@@ -1583,6 +1589,25 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "kubernetes", specifier = ">=36.0.3" },
+    { name = "requests", specifier = ">=2.32" },
+    { name = "skip-capability-sdk", editable = "packages/skip-capability-sdk" },
+]
+
+[[package]]
+name = "skip-capability-qdrant"
+version = "0.1.0"
+source = { editable = "plugins/capabilities/qdrant" }
+dependencies = [
+    { name = "kubernetes" },
+    { name = "pyjwt" },
+    { name = "requests" },
+    { name = "skip-capability-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "kubernetes", specifier = ">=36.0.3" },
+    { name = "pyjwt", specifier = ">=2.8" },
     { name = "requests", specifier = ">=2.32" },
     { name = "skip-capability-sdk", editable = "packages/skip-capability-sdk" },
 ]

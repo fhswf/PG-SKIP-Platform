@@ -8,6 +8,7 @@ Aktuell ausgeliefert:
 | `spec.type`  | Plugin                          | Ergebnis                                       |
 | ------------ | ------------------------------- | ---------------------------------------------- |
 | `llm-access` | `plugins/capabilities/litellm` | Virtueller LiteLLM-Key als Secret `<claim>-credentials` (Schlüssel `api-key` und `endpoint`) im Namespace |
+| `vector-db`  | `plugins/capabilities/qdrant`  | Qdrant-Collections plus darauf beschränktes JWT als Secret `<claim>-credentials` (Schlüssel `api-key`, `endpoint` und `collection-prefix`) im Namespace |
 
 ## Aufbau
 

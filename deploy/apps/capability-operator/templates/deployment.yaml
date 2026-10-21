@@ -1,4 +1,5 @@
 {{- $baseUrl := .Values.litellm.baseUrl | default (printf "http://skip-litellm.%s.svc.cluster.local:4000" .Values.global.infraNamespace) -}}
+{{- $qdrantUrl := .Values.qdrant.url | default (printf "http://skip-qdrant.%s.svc.cluster.local:6333" .Values.global.infraNamespace) -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,6 +35,12 @@ spec:
               value: {{ $baseUrl | quote }}
             {{- with .Values.litellm.publicBaseUrl }}
             - name: LITELLM_PUBLIC_BASE_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: QDRANT_URL
+              value: {{ $qdrantUrl | quote }}
+            {{- with .Values.qdrant.publicUrl }}
+            - name: QDRANT_PUBLIC_URL
               value: {{ . | quote }}
             {{- end }}
             {{- range $k, $v := .Values.env }}

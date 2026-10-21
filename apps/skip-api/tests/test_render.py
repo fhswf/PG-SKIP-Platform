@@ -109,6 +109,48 @@ def test_render_optional_capability_when_enabled() -> None:
     }
 
 
+def test_render_vector_db_binding() -> None:
+    template = _template(
+        capabilities=[
+            {
+                "name": "vectors",
+                "type": "vector-db",
+                "properties": {"collections": [{"name": "docs", "size": 4}]},
+            }
+        ],
+        components=[
+            {
+                "name": "app",
+                "image": "img",
+                "bindings": [
+                    {
+                        "capability": "vectors",
+                        "env": {
+                            "endpoint": "QDRANT_URL",
+                            "credential": "QDRANT_API_KEY",
+                            "collectionPrefix": "QDRANT_COLLECTION_PREFIX",
+                        },
+                    }
+                ],
+            }
+        ],
+    )
+    rendered = render_application(template, "demo-app", {})
+    [claim] = rendered.claims
+    assert claim.type == "vector-db"
+    assert claim.properties == {"collections": [{"name": "docs", "size": 4}]}
+    refs = {
+        item["name"]: item["valueFrom"]["secretKeyRef"]
+        for item in rendered.components[0].spec["env"]
+    }
+    secret = "demo-app-vectors-credentials"
+    assert refs == {
+        "QDRANT_URL": {"name": secret, "key": "endpoint"},
+        "QDRANT_API_KEY": {"name": secret, "key": "api-key"},
+        "QDRANT_COLLECTION_PREFIX": {"name": secret, "key": "collection-prefix"},
+    }
+
+
 def test_render_multiple_components_with_cross_references() -> None:
     template = _template(components=[
         {

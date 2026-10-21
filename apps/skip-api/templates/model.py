@@ -129,6 +129,8 @@ class StorageSpec(BaseModel):
 class BindingEnv(BaseModel):
     endpoint: str | None = None
     credential: str | None = None
+    # Nur `vector-db`: Präfix der Qdrant-Collections des Claims
+    collectionPrefix: str | None = None
 
 
 class BindingSpec(BaseModel):

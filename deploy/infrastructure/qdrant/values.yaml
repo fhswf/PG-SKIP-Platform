@@ -13,7 +13,7 @@ auth:
   readOnlyApiKey: ""
 
 # JWT-RBAC: per Master-Key signierte Tokens mit Zugriff auf einzelne
-# Collections. Grundlage fuer die spaetere Capability vector-db.
+# Collections. Grundlage fuer die Capability vector-db (capability-operator).
 jwtRbac: true
 
 persistence:

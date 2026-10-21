@@ -29,6 +29,7 @@ IMAGES=(
 : "${LITELLM_OIDC_CLIENT_SECRET:?LITELLM_OIDC_CLIENT_SECRET fehlt}"
 : "${SKIP_OIDC_CLIENT_SECRET:?SKIP_OIDC_CLIENT_SECRET fehlt}"
 : "${S3_SECRET_KEY:?S3_SECRET_KEY fehlt}"
+: "${QDRANT_API_KEY:?QDRANT_API_KEY fehlt}"
 S3_ACCESS_KEY="${S3_ACCESS_KEY:-admin}"
 
 if k3d cluster get "$CLUSTER" >/dev/null 2>&1; then
@@ -56,7 +57,7 @@ helm upgrade --install skip-platform deploy/infrastructure -n "$INFRA_NAMESPACE"
   --set "silo.auth.rootPassword=${S3_SECRET_KEY}" \
   --set "silo.ingress.enabled=true" \
   --set "silo.ingress.host=silo.${PLATFORM_HOST}" \
-  --set "qdrant.auth.apiKey=${QDRANT_API_KEY:-}" \
+  --set "qdrant.auth.apiKey=${QDRANT_API_KEY}" \
   --set "qdrant.ingress.enabled=true" \
   --set "qdrant.ingress.host=qdrant.${PLATFORM_HOST}"
 
@@ -81,7 +82,8 @@ helm upgrade --install skip-control-plane deploy/apps -n "$APPS_NAMESPACE" --cre
   --set "skip-api.secret.s3SecretKey=${S3_SECRET_KEY}" \
   --set "skip-api.secret.authentikApiToken=${AUTHENTIK_API_TOKEN:-}" \
   --set "skip-web.secret.oidcClientSecret=${SKIP_OIDC_CLIENT_SECRET}" \
-  --set "capability-operator.secret.litellmMasterKey=${LITELLM_MASTER_KEY}"
+  --set "capability-operator.secret.litellmMasterKey=${LITELLM_MASTER_KEY}" \
+  --set "capability-operator.secret.qdrantApiKey=${QDRANT_API_KEY}"
 
 # :dev wird bei jedem Lauf neu gebaut; bestehende Pods ziehen es erst nach einem Neustart.
 kubectl -n "$APPS_NAMESPACE" rollout restart deployment

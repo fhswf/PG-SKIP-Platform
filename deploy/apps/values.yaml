@@ -48,3 +48,4 @@ capability-operator:
   enabled: true
   secret:
     litellmMasterKey: ""  # überschreiben mit --set (LITELLM_MASTER_KEY)
+    qdrantApiKey: ""      # überschreiben mit --set (QDRANT_API_KEY), wie qdrant.auth.apiKey (deploy/infrastructure)

@@ -112,6 +112,31 @@ Was passiert damit beim Deploy:
 - `parameters` werden validiert (Enum-Werte, Muster, Typen) und über `${parameters.…}` in die Komponente eingesetzt. Enum-Werte dürfen beliebige Zusatzfelder tragen (`cpu`, `memory`, `image`, …), die per `${parameters.size.cpu}` erreichbar sind.
 - Für jede aktive Capability legt das Backend einen `CapabilityClaim` `<app>-<capability>` an. Der `capability-operator` provisioniert den Dienst und schreibt `endpoint` und `api-key` in das Secret `<app>-<capability>-credentials`.
 - `bindings` verdrahten dieses Secret als Umgebungsvariablen (`secretKeyRef`), ohne dass das Template Secrets oder Endpunkte kennen muss.
+
+!!! example "Vektorspeicher (`vector-db`)"
+    Eine Capability vom Typ `vector-db` legt die angegebenen Qdrant-Collections vorab an. Das Token in `api-key` darf nur auf diese Collections zugreifen und keine neuen anlegen. Der volle Collection-Name ist `<collection-prefix><name>`. Im Binding stellt `collectionPrefix` den Präfix bereit:
+
+    ```yaml
+    capabilities:
+      - name: vectors
+        type: vector-db
+        class: standard
+        properties:
+          collections:
+            - name: docs
+              size: 1024        # Vektordimension des Embedding-Modells
+              distance: Cosine  # Cosine | Dot | Euclid | Manhattan
+    components:
+      - name: app
+        bindings:
+          - capability: vectors
+            env:
+              endpoint: QDRANT_URL
+              credential: QDRANT_API_KEY
+              collectionPrefix: QDRANT_COLLECTION_PREFIX
+    ```
+
+    `size` und `distance` einer bestehenden Collection lassen sich nicht nachträglich ändern. Siehe `plugins/capabilities/qdrant/README.md`.
 - Aus jeder Komponente entsteht eine `Application`-Instanz `<app>-<komponente>`; KRO erzeugt Deployment, ServiceAccount, einen Service (wenn `expose` gesetzt ist) und ein PVC (wenn `storage` gesetzt ist).
 
 !!! tip "Mehrere Komponenten"

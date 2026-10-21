@@ -80,6 +80,31 @@ spec:
                       items:
                         type: string
                         minLength: 1
+                    collections:
+                      type: array
+                      description: |-
+                        Nur für `vector-db`: Qdrant-Collections, die vorab
+                        angelegt werden und auf die das Token beschränkt ist.
+                      minItems: 1
+                      items:
+                        type: object
+                        required:
+                          - name
+                          - size
+                        properties:
+                          name:
+                            type: string
+                            pattern: "^[a-z0-9][a-z0-9-]*$"
+                            description: Name ohne Präfix (`<namespace>_<claim>_`).
+                          size:
+                            type: integer
+                            minimum: 1
+                            description: Vektordimension.
+                          distance:
+                            type: string
+                            enum: [Cosine, Dot, Euclid, Manhattan]
+                            default: Cosine
+                            description: Distanzmetrik.
             status:
               type: object
               description: Vom Operator beobachteter Zustand des CapabilityClaims.

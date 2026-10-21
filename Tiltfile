@@ -27,7 +27,8 @@ def read_env(path):
 
 env = read_env('.env')
 for key in ['AUTHENTIK_SECRET', 'LITELLM_MASTER_KEY', 'LITELLM_SALT_KEY',
-            'LITELLM_OIDC_CLIENT_SECRET', 'SKIP_OIDC_CLIENT_SECRET', 'S3_SECRET_KEY']:
+            'LITELLM_OIDC_CLIENT_SECRET', 'SKIP_OIDC_CLIENT_SECRET', 'S3_SECRET_KEY',
+            'QDRANT_API_KEY']:
     if not env.get(key):
         fail('%s fehlt in .env (Vorlage: example.env)' % key)
 
@@ -41,7 +42,7 @@ secret_env = {
     'AUTHENTIK_API_TOKEN': env.get('AUTHENTIK_API_TOKEN', ''),
     'S3_ACCESS_KEY': env.get('S3_ACCESS_KEY') or 'admin',
     'S3_SECRET_KEY': env['S3_SECRET_KEY'],
-    'QDRANT_API_KEY': env.get('QDRANT_API_KEY', ''),
+    'QDRANT_API_KEY': env['QDRANT_API_KEY'],
 }
 
 # helm dependency build schreibt deploy/*/charts/*.tgz; das darf keinen Reload ausloesen.
@@ -101,7 +102,8 @@ PYTHON_CONTEXT = ['pyproject.toml', 'uv.lock', 'apps/skip-api', 'apps/capability
 PYTHON_DEPS_FILES = ['pyproject.toml', 'uv.lock', 'apps/skip-api/pyproject.toml',
                      'apps/capability-operator/pyproject.toml',
                      'packages/skip-capability-sdk/pyproject.toml',
-                     'plugins/capabilities/litellm/pyproject.toml']
+                     'plugins/capabilities/litellm/pyproject.toml',
+                     'plugins/capabilities/qdrant/pyproject.toml']
 PYTHON_LIVE_UPDATE = [
     # Neue Abhaengigkeiten: Image neu bauen (uv sync)
     fall_back_on(PYTHON_DEPS_FILES),
@@ -164,6 +166,7 @@ apps_yaml = local(
         '--set "skip-api.secret.authentikApiToken=$AUTHENTIK_API_TOKEN"',
         '--set "skip-web.secret.oidcClientSecret=$SKIP_OIDC_CLIENT_SECRET"',
         '--set "capability-operator.secret.litellmMasterKey=$LITELLM_MASTER_KEY"',
+        '--set "capability-operator.secret.qdrantApiKey=$QDRANT_API_KEY"',
     ]),
     env=secret_env,
     echo_off=True,

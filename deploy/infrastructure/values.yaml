@@ -59,7 +59,7 @@ silo:
     host: silo.localhost
 
 
-# Qdrant (Vektordatenbank, spaeter Capability vector-db)
+# Qdrant (Vektordatenbank, Capability vector-db; Key wie capability-operator.secret.qdrantApiKey)
 qdrant:
   enabled: true
   auth:
