@@ -6,6 +6,10 @@ import { sveltekit } from '@sveltejs/kit/vite';
 export default defineConfig({
 
 	plugins: [tailwindcss(), sveltekit()],
+	server: {
+		// Im Dev-Container (Dockerfile.dev) Polling statt inotify, siehe dort.
+		watch: { usePolling: process.env.VITE_USE_POLLING === 'true' }
+	},
 	test: {
 		expect: { requireAssertions: true },
 		projects: [
