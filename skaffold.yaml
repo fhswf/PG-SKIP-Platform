@@ -9,13 +9,13 @@ build:
     - image: skip-api
       context: .
       docker:
-        dockerfile: apps/skip-api/Dockerfile
+        dockerfile: infrastructure/skip-api/Dockerfile
       sync:
         manual:
-          - src: "apps/skip-api/**/*.py"
+          - src: "infrastructure/skip-api/**/*.py"
             dest: /app
     - image: skip-web
-      context: apps/skip-web
+      context: infrastructure/skip-web
       docker:
         dockerfile: Dockerfile
         # Dev-Stage (Vite-Dev-Server), damit der File-Sync greift.
@@ -30,7 +30,7 @@ build:
     - image: capability-operator
       context: .
       docker:
-        dockerfile: apps/capability-operator/Dockerfile
+        dockerfile: infrastructure/capability-operator/Dockerfile
 manifests:
   kustomize:
     paths:

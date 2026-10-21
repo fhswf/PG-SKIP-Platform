@@ -1,7 +1,0 @@
-# Bewusst ohne `namespace:` - kustomize wuerde sonst die Namespace-Objekte
-# umbenennen. Neue Tenants: eigene Datei anlegen und hier eintragen.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-
-resources:
-  - team-data.yaml

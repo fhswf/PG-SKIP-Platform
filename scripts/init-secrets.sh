@@ -36,7 +36,7 @@ if kubectl -n authentik create secret generic authentik-secret \
 fi
 
 # OIDC-Client und API-Token fuer die SKIP-Plattform; Authentik liest sie im
-# Blueprint deploy/apps/authentik/blueprint-skip.yaml, skip-web und skip-api
+# Blueprint deploy/infrastructure/authentik/blueprint-skip.yaml, skip-web und skip-api
 # bekommen unten dieselben Werte.
 kubectl -n authentik create secret generic authentik-skip-oidc \
   --from-literal=SKIP_OIDC_CLIENT_ID="$(openssl rand -hex 20)" \
@@ -47,7 +47,7 @@ kubectl -n authentik create secret generic authentik-skip-oidc \
 kubectl -n litellm create secret generic litellm-db \
   --from-literal=username=litellm \
   --from-literal=password="$LITELLM_PW"
-# Master-Key (deploy/apps/litellm/values.yaml: masterkeySecretName); wird
+# Master-Key (deploy/infrastructure/litellm/values.yaml: masterkeySecretName); wird
 # unten auch dem capability-operator gegeben.
 kubectl -n litellm create secret generic litellm-masterkey \
   --from-literal=masterkey="sk-$(openssl rand -hex 24)"

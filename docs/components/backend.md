@@ -136,7 +136,7 @@ Wenn im `AppTemplate` unter `provisioning.tokenSecrets` Einträge definiert sind
 Um das Backend lokal (ohne Container) zu starten:
 
 ```bash
-cd apps/skip-api
+cd infrastructure/skip-api
 uv run uvicorn main:app --reload --port 8000
 ```
 

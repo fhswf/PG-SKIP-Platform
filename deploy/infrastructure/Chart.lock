@@ -1,0 +1,12 @@
+dependencies:
+- name: postgres
+  repository: file://./postgres
+  version: 0.2.0
+- name: authentik
+  repository: https://charts.goauthentik.io
+  version: 2026.8.4
+- name: litellm-helm
+  repository: oci://ghcr.io/berriai
+  version: 1.106.0
+digest: sha256:6c48b6ea2f6cddfbc084ea63baab273134662072f7c4a22df6538a138e9a6d9b
+generated: "2026-10-20T22:00:05.330455+02:00"

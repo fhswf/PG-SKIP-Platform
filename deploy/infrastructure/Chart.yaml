@@ -1,0 +1,21 @@
+apiVersion: v2
+name: ai-platform
+version: 0.1.0
+type: application
+
+dependencies:
+  - name: postgres
+    version: 0.2.0
+    repository: file://./postgres
+    condition: postgres.enabled
+
+  - name: authentik
+    version: 2026.8.4
+    repository: https://charts.goauthentik.io
+    condition: authentik.enabled
+
+  - name: litellm-helm
+    alias: litellm
+    version: 1.106.0
+    repository: oci://ghcr.io/berriai
+    condition: litellm.enabled

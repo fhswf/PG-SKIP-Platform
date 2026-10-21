@@ -26,7 +26,7 @@ der Namespace `team-data` existiert).
 ## Ausführen
 
 ```sh
-kubectl apply -k apps/capability-operator/examples/openwebui
+kubectl apply -k infrastructure/capability-operator/examples/openwebui
 
 kubectl get claims -n team-data                      # Ready=True, Provisioned
 kubectl get secret openwebui-llm-credentials -n team-data
@@ -46,5 +46,5 @@ selbst.
 ## Aufräumen
 
 ```sh
-kubectl delete -k apps/capability-operator/examples/openwebui
+kubectl delete -k infrastructure/capability-operator/examples/openwebui
 ```

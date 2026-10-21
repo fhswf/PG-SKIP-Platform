@@ -1,0 +1,162 @@
+# Plattform
+# Öffentliche Services sind über <app-name>.<host> erreichbar
+platform:
+  scheme: http
+  domain: localhost   # überschreiben mit --set (PLATFORM_HOST)
+  port: 8080
+
+# SSO
+sso:
+  litellm:
+    enabled: true
+    clientId: litellm
+    clientSecret: ""  # überschreiben mit --set (LITELLM_OIDC_CLIENT_SECRET)
+
+# Postgres
+postgres:
+  enabled: true
+  persistence:
+    size: 8Gi
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  databases:
+    authentik:
+      database: authentik
+      username: authentik
+      password: ""  # generiert und gespeichert in Secret skip-postgres-authentik
+    litellm:
+      database: litellm
+      username: litellm
+      password: ""  # generiert und gespeichert in Secret skip-postgres-litellm
+    skipapi:
+      database: skipapi
+      username: skipapi
+      password: ""  # generiert und gespeichert in Secret skip-postgres-skipapi
+
+
+# Authentik
+authentik:
+  enabled: true
+  fullnameOverride: skip-authentik
+
+  blueprints:
+    configMaps:
+      - skip-authentik-blueprint-litellm
+
+  global:
+    env:
+      - name: LITELLM_OIDC_CLIENT_ID
+        valueFrom:
+          secretKeyRef:
+            name: skip-litellm-oidc
+            key: client-id
+      - name: LITELLM_OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: skip-litellm-oidc
+            key: client-secret
+      - name: AUTHENTIK_POSTGRESQL__PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: skip-postgres-authentik
+            key: password
+
+  authentik:
+    secret_key: "change-me-generate-new-secret-key"
+    postgresql:
+      host: skip-postgres-headless
+      name: authentik
+      user: authentik
+    email:
+      from: "authentik@localhost"
+
+  server:
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: "1"
+        memory: 2Gi
+    ingress:
+      enabled: true
+      ingressClassName: traefik
+      hosts:
+        - auth.localhost  # auth.<PLATFORM_HOST>, überschreiben mit --set
+
+  worker:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+
+# LiteLLM
+litellm:
+  enabled: true
+  fullnameOverride: skip-litellm
+
+  # Bundled postgres wird nicht genutzt, stattdessen die zentrales skip-postgres
+  db:
+    deployStandalone: false
+    useExisting: true
+    endpoint: skip-postgres-headless
+    database: litellm
+    secret:
+      name: skip-postgres-litellm
+      usernameKey: username
+      passwordKey: password
+
+  image:
+    tag: "1.106.0"
+    pullPolicy: IfNotPresent
+
+  masterkey: "sk-change-me"  # override via --set
+
+  # SSO via authentik (Endpoints: ConfigMap skip-litellm-sso)
+  environmentConfigMaps:
+    - skip-litellm-sso
+  extraEnvVars:
+    - name: GENERIC_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: skip-litellm-oidc
+          key: client-id
+    - name: GENERIC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: skip-litellm-oidc
+          key: client-secret
+
+  envVars:
+    LITELLM_SALT_KEY: "sk-change-me"  # überschreiben mit --set; nicht mehr ändern, sobald Modelle gespeichert sind
+    STORE_MODEL_IN_DB: "True"
+    PROXY_BASE_URL: "http://litellm.localhost:8080"  # überschreiben mit --set
+    AUTO_REDIRECT_UI_LOGIN_TO_SSO: "true"
+    ROOT_REDIRECT_URL: /ui
+
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+  ingress:
+    enabled: true
+    className: traefik
+    hosts:
+      - host: litellm.localhost  # litellm.<PLATFORM_HOST>, override via --set
+        paths:
+          - path: /
+            pathType: Prefix

@@ -41,7 +41,7 @@ def get_deploy_service() -> KubernetesDeployService:
     )
 
 
-router = APIRouter(prefix="/api/apps", tags=["Applications"])
+router = APIRouter(prefix="/api/infrastructure", tags=["Applications"])
 
 
 def _translate_error(exc: Exception) -> HTTPException:

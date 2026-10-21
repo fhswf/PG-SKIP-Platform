@@ -133,13 +133,13 @@ def test_render_multiple_components_with_cross_references() -> None:
     ])
     rendered = render_application(
         template, "shop", {"replicasLabel": 50}, namespace="team-data",
-        urls=AppsUrlSettings(domain="apps.example.org", scheme="https", port="", ingress_class="nginx"),
+        urls=AppsUrlSettings(domain="infrastructure.example.org", scheme="https", port="", ingress_class="nginx"),
     )
     web, db = rendered.components
     assert (web.instance, db.instance) == ("shop-web", "shop-db")
     assert web.url == "https://shop.team-data.apps.example.org" and db.url is None
     assert web.spec["ingress"] == {
-        "enabled": True, "host": "shop.team-data.apps.example.org",
+        "enabled": True, "host": "shop.team-data.infrastructure.example.org",
         "className": "nginx", "portName": "web",
     }
     env = {item["name"]: item["value"] for item in web.spec["env"]}

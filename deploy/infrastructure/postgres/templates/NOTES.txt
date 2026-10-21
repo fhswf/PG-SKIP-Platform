@@ -1,0 +1,10 @@
+PostgreSQL is reachable inside this namespace at:
+  {{ include "skip-postgres.name" . }}-headless:5432
+
+Database password Secrets:
+{{- $name := include "skip-postgres.name" . }}
+{{- range $key, $db := .Values.databases }}
+  {{ $db.database }} (user {{ $db.username }}): {{ $name }}-{{ $key }} / password
+{{- end }}
+
+NOTE: The initial database creation scripts run only when the PVC is empty.

@@ -97,7 +97,7 @@ apps/skip-web/
 Falls du direkt am Frontend entwickeln möchtest:
 
 ```bash
-cd apps/skip-web
+cd infrastructure/skip-web
 
 # Abhängigkeiten installieren
 npm install

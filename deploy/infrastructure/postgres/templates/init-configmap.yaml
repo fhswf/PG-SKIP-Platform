@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "skip-postgres.name" . }}-init
+  labels:
+    {{- include "skip-postgres.labels" . | nindent 4 }}
+
+data:
+  01-create-databases.sh: |
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+{{ range $key, $db := .Values.databases }}
+    DB_NAME={{ $db.database | quote }}
+    DB_USER={{ $db.username | quote }}
+    DB_PASSWORD="$(cat /run/db-credentials/{{ $key }}/password)"
+
+    psql --username "$POSTGRES_USER" --dbname postgres -v ON_ERROR_STOP=1 \
+      -v db_name="$DB_NAME" -v db_user="$DB_USER" -v db_password="$DB_PASSWORD" <<'SQL'
+    SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'db_user', :'db_password')
+      WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'db_user') \gexec
+    SELECT format('CREATE DATABASE %I OWNER %I', :'db_name', :'db_user')
+      WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db_name') \gexec
+    SQL
+{{ end }}
