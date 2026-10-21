@@ -11,6 +11,13 @@ sso:
     enabled: true
     clientId: litellm
     clientSecret: ""  # überschreiben mit --set (LITELLM_OIDC_CLIENT_SECRET)
+  # OIDC-Provider fuer skip-web (deploy/apps)
+  skipPlatform:
+    enabled: true
+    host: skip        # skip.<platform.domain>, wie skip-web.ingress.host
+    clientId: skip-platform
+    clientSecret: ""  # überschreiben mit --set (SKIP_OIDC_CLIENT_SECRET)
+    apiToken: ""      # optional, Authentik-API-Token fuer skip-api (AUTHENTIK_API_TOKEN)
 
 # Postgres
 postgres:
@@ -39,6 +46,19 @@ postgres:
       password: ""  # generiert und gespeichert in Secret skip-postgres-skipapi
 
 
+# Silo (S3-Objektspeicher fuer skip-api)
+silo:
+  enabled: true
+  auth:
+    rootUser: admin   # überschreiben mit --set (S3_ACCESS_KEY)
+    rootPassword: ""  # überschreiben mit --set (S3_SECRET_KEY); leer = generiert, gespeichert in Secret skip-silo
+  persistence:
+    size: 10Gi
+  ingress:
+    enabled: false    # Web-Console unter silo.<PLATFORM_HOST>
+    host: silo.localhost
+
+
 # Authentik
 authentik:
   enabled: true
@@ -47,6 +67,7 @@ authentik:
   blueprints:
     configMaps:
       - skip-authentik-blueprint-litellm
+      - skip-authentik-blueprint-skip-platform
 
   global:
     env:
@@ -60,6 +81,22 @@ authentik:
           secretKeyRef:
             name: skip-litellm-oidc
             key: client-secret
+      - name: SKIP_OIDC_CLIENT_ID
+        valueFrom:
+          secretKeyRef:
+            name: skip-platform-oidc
+            key: client-id
+      - name: SKIP_OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: skip-platform-oidc
+            key: client-secret
+      - name: SKIP_API_AUTHENTIK_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: skip-platform-oidc
+            key: api-token
+            optional: true
       - name: AUTHENTIK_POSTGRESQL__PASSWORD
         valueFrom:
           secretKeyRef:

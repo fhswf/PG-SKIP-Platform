@@ -49,7 +49,7 @@ litellm:
   app_version: "1.105.1"
 
 silo:
-  manifest: "deploy/infrastructure/silo/statefulset.yaml"
+  manifest: "deploy/infrastructure/silo/values.yaml"
   container: "silo"
   version: "RELEASE.2026-09-16T00-00-00Z"
   image: "docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z"

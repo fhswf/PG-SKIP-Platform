@@ -1,0 +1,32 @@
+fullnameOverride: skip-silo
+
+# Silo (pgsty-Fork von MinIO): protokoll- und env-kompatibel (MINIO_*-Variablen,
+# Ports, Health-Endpoints, Datenformat).
+image:
+  repository: docker.io/pgsty/silo
+  tag: "RELEASE.2026-09-16T00-00-00Z"
+  pullPolicy: IfNotPresent
+
+# Root-Zugang, zugleich S3-Zugang von skip-api. Leeres Passwort = vorhandenes
+# Secret <fullnameOverride> behalten bzw. zufaellig erzeugen.
+auth:
+  rootUser: admin
+  rootPassword: ""
+
+persistence:
+  size: 10Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# Web-Console (Port 9001); die S3-API bleibt clusterintern.
+ingress:
+  enabled: false
+  className: traefik
+  host: silo.localhost
