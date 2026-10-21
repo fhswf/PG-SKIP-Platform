@@ -12,7 +12,7 @@ keys/
 kubeconfig
 kubeconfig-local
 
-deploy/charts/*/charts/
+deploy/*/charts/
 deploy/infrastructure/*/charts/
 
 # TODO: Remove later
