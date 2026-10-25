@@ -4,6 +4,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Card from '$lib/components/ui/card/index.js';
+	import type { Parameter } from '$lib/types/templates';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -19,26 +20,10 @@
 		}
 	});
 
-	type ParameterValue = { name: string; displayName?: string | null; description?: string | null };
-	type Parameter = {
-		name: string;
-		displayName?: string | null;
-		description?: string | null;
-		type: 'string' | 'integer' | 'number' | 'boolean' | 'enum';
-		default?: unknown;
-		required?: boolean;
-		values?: ParameterValue[];
-		pattern?: string | null;
-		minimum?: number | null;
-		maximum?: number | null;
-		advanced?: boolean;
-	};
-	type Capability = { name: string; type: string; class: string; optional: boolean };
-
-	const parameters = $derived<Parameter[]>(data.template.parameters ?? []);
+	const parameters = $derived(data.template.parameters ?? []);
 	const basic = $derived(parameters.filter((p) => !p.advanced));
 	const advanced = $derived(parameters.filter((p) => p.advanced));
-	const capabilities = $derived<Capability[]>(data.template.capabilities ?? []);
+	const capabilities = $derived(data.template.capabilities ?? []);
 
 	const selectClass =
 		'border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-10 w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-offset-2';

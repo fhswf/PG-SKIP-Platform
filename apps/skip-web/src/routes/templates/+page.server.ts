@@ -1,7 +1,8 @@
 import { env } from '$env/dynamic/private';
 import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad } from './$types';
-import { redirect } from '@sveltejs/kit';
+import type { TemplateSummary } from '$lib/types/templates';
+import { error, redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ fetch, cookies, locals }) => {
 	const headers = getApiAuthHeaders(locals);
@@ -17,10 +18,10 @@ export const load: PageServerLoad = async ({ fetch, cookies, locals }) => {
 	}
 
 	if (!res.ok) {
-		throw new Error(`Failed to load templates: ${res.status}`);
+		throw error(res.status, `Templates konnten nicht geladen werden (${res.status})`);
 	}
 
-	const templates = await res.json();
+	const templates: TemplateSummary[] = await res.json();
 
 	return { templates };
 };

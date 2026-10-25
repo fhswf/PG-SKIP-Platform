@@ -16,20 +16,26 @@
 		</p>
 	</div>
 
-	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-		{#each data.templates as template (template.name)}
-			<TemplateCard
-				{template}
-				selected={selected === template.name}
-				onSelect={() => (selected = template.name)}
-			/>
-		{/each}
-	</div>
+	{#if data.templates.length === 0}
+		<div class="text-muted-foreground rounded-md border border-dashed p-8 text-center text-sm">
+			Keine Templates gefunden.
+		</div>
+	{:else}
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			{#each data.templates as template (template.name)}
+				<TemplateCard
+					{template}
+					selected={selected === template.name}
+					onSelect={() => (selected = template.name)}
+				/>
+			{/each}
+		</div>
+	{/if}
 
 	{#if selected}
 		<div class="mt-8 flex justify-end">
 			<Button href="/deploy/{selected}">
-				Configure {data.templates.find((t: any) => t.name === selected)?.displayName} →
+				Configure {data.templates.find((t) => t.name === selected)?.displayName} →
 			</Button>
 		</div>
 	{/if}
