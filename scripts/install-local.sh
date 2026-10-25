@@ -38,7 +38,13 @@ else
   k3d cluster create -c "${PROJECT_ROOT}/k3d-cluster.yaml"
 fi
 
-# 1. Infrastruktur (postgres, silo, qdrant, authentik, litellm)
+# 0. KRO als eigenes Release: Helm installiert CRDs nur beim ersten install, die
+#    Application-RGD im Infra-Chart braucht die RGD-CRD. 0.4.1 ist die letzte Version
+#    unter ghcr.io; neuere lehnen die RGD ab (strengere CEL-Typpruefung).
+helm upgrade --install kro oci://ghcr.io/kro-run/kro/kro --version 0.4.1 \
+  -n kro --create-namespace --wait
+
+# 1. Infrastruktur (postgres, silo, qdrant, authentik, litellm, Application-RGD)
 helm dependency build deploy/infrastructure
 helm upgrade --install skip-platform deploy/infrastructure -n "$INFRA_NAMESPACE" --create-namespace \
   -f deploy/infrastructure/values.yaml \

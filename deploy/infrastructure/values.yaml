@@ -59,7 +59,7 @@ silo:
     host: silo.localhost
 
 
-# Qdrant (Vektordatenbank, Capability vector-db; Key wie capability-operator.secret.qdrantApiKey)
+# Qdrant
 qdrant:
   enabled: true
   auth:
@@ -69,6 +69,10 @@ qdrant:
   ingress:
     enabled: false    # Dashboard unter qdrant.<PLATFORM_HOST>/dashboard
     host: qdrant.localhost
+
+
+kro:
+  enabled: true
 
 
 # Authentik
