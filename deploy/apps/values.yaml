@@ -14,11 +14,11 @@ global:
     tag: ""  # leer = appVersion des jeweiligen Charts; lokal: dev
     pullPolicy: IfNotPresent
 
-  # Optional, nur fuer private GHCR-Pakete
+
   imagePullSecrets: []
   #  - name: ghcr-pull
 
-  # Authentik-Anwendung (OIDC) der Plattform
+  # Authentik
   oidc:
     slug: skip-platform
 
