@@ -1,18 +1,14 @@
-# Dev-Image fuer die lokale Entwicklung (Tilt). Quellcode wird per live_update
-# nach /app synchronisiert; watchfiles startet kopf bei Aenderungen an Operator,
-# SDK oder Plugins neu. Neu bauen nur bei geaenderten Abhaengigkeiten (uv.lock).
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV UV_LINK_MODE=copy
 ENV PATH="/root/.local/bin:${PATH}"
-# Polling statt inotify: robust gegen das inotify-Limit des Hosts (k3d teilt den Kernel)
+
 ENV WATCHFILES_FORCE_POLLING=true
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Reloader nur im Dev-Image, nicht Teil der Projekt-Abhaengigkeiten
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv tool install watchfiles
 

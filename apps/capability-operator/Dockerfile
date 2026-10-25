@@ -12,7 +12,6 @@ COPY . .
 
 RUN uv sync --frozen --package capability-operator --extra all
 
-# Abhaengigkeiten und Plugins sind oben installiert; --no-sync verhindert, dass
-# uv die src-Layout-Pakete (SDK, Plugins) bei jedem Start neu baut.
+
 CMD ["uv", "run", "--no-sync", \
      "kopf", "run", "apps/capability-operator/main.py", "--standalone", "--all-namespaces"]
