@@ -148,11 +148,11 @@ Optional: `README.md` (über `description.file`) und ein Logo (`logo.file`) im s
 
 ## 🚀 Schritt 3: Testen
 
-`templates/` ist als Host-Volume in den k3d-Cluster gemountet und das Backend liest `template.yaml` direkt von dort. Es ist kein Apply-Schritt nötig, nur ein erneutes Einlesen des Katalogs:
+Tilt synchronisiert `templates/` nach `/app/templates` im skip-api-Pod, das Backend lädt den Katalog beim Neustart von dort. Es ist kein Apply-Schritt nötig; zum Prüfen:
 
 ```bash
-curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload
-curl -s -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/streamlit | jq .parameters
+curl -X POST -H 'X-User: dev@skip.de' http://localhost:8000/api/templates/reload
+curl -s -H 'X-User: dev@skip.de' http://localhost:8000/api/templates/streamlit | jq .parameters
 ```
 
 1. `make test` – die Backend-Tests laden alle Templates aus `templates/` und schlagen fehl, wenn eine `template.yaml` ungültig ist (z. B. ein Binding auf eine unbekannte Capability oder ein `expose` auf einen unbekannten Port).

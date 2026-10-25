@@ -5,7 +5,7 @@ In der SKIP-Plattform ist ein **Template** eine wiederverwendbare, paketierte Bl
 1. **`template.yaml`** (Pflicht): Das SKIP **AppTemplate** (`platform.skip.io/v1alpha1`) – Katalog-Metadaten, `parameters` für das Formular, angeforderte `capabilities` und die `components`, die laufen sollen. Nur diese Datei liest das Backend.
 2. **`README.md`, `logo.svg`, `image/`** (optional): Katalog-Beschreibung, Logo und ein eigenes Docker-Image.
 
-Das Backend übersetzt das Template beim Deploy in eine Instanz der generischen `Application`-RGD (`deploy/crds/application-rgd.yaml`) und in `CapabilityClaim`s; eine eigene RGD pro Template ist nicht nötig.
+Das Backend übersetzt das Template beim Deploy in eine Instanz der generischen `Application`-RGD (`deploy/infrastructure/templates/application-rgd.yaml`) und in `CapabilityClaim`s; eine eigene RGD pro Template ist nicht nötig.
 
 Das Modell ist im [Template-Modell](../architecture/template-model.md) beschrieben.
 
@@ -76,18 +76,18 @@ templates/
 
 ## 🔄 Wie Templates geladen werden
 
-Es gibt keinen Apply-Schritt für den Katalog. `templates/` wird beim Erstellen des k3d-Clusters als `/templates` in die Nodes gemountet; das Backend bekommt im lokalen Overlay `TEMPLATES_DIR=/templates` (`deploy/local/api-reload-patch.yaml`) und liest beim Start jede `template.yaml` von dort. Neue oder geänderte Templates brauchen deshalb keinen Neustart, sondern nur ein erneutes Einlesen:
+Es gibt keinen Apply-Schritt für den Katalog. Bei `tilt up` wird `templates/` ins skip-api-Image übernommen und per Live-Update nach `/app/templates` synchronisiert; Tilt setzt die Template-Quelle auf `{type: local, path: /app/templates}`. Das Backend liest beim Start jede `template.yaml` von dort, und Änderungen an `templates/` starten uvicorn automatisch neu. Manuell lässt sich der Katalog auch neu einlesen:
 
 ```bash
 # Katalog neu einlesen und anzeigen (alle Endpunkte außer /healthz erwarten X-User)
-curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload
-curl -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates
+curl -X POST -H 'X-User: dev@skip.de' http://localhost:8000/api/templates/reload
+curl -H 'X-User: dev@skip.de' http://localhost:8000/api/templates
 ```
 
-Im Cluster (ohne lokales Overlay) liest das Backend die Quellen aus der ConfigMap `template-sources`, z. B. Unterordner von GitHub-Repositories. Siehe [Templates aus Git-Repositories](sources.md).
+Im Cluster (ohne Tilt) liest das Backend die Quellen aus der ConfigMap `template-sources`, z. B. Unterordner von GitHub-Repositories. Siehe [Templates aus Git-Repositories](sources.md).
 
 Ob ein Template korrekt geparst wird, prüft auch `make test` – die Backend-Tests laden die echten Templates aus `templates/`.
 
-Beim Deploy übersetzt das Backend (`apps/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die `make bootstrap` aus `deploy/crds/` installiert, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Komponenten mit `expose: type: http` bekommen einen Ingress und sind unter `http://<app>.<namespace>.apps.localhost:8080` erreichbar (siehe [Ingress & Routing](../deployment/ingress.md)). Details im [Template-Modell](../architecture/template-model.md).
+Beim Deploy übersetzt das Backend (`apps/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die zusammen mit KRO im Infrastruktur-Chart (`deploy/infrastructure/templates/application-rgd.yaml`) installiert wird, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Komponenten mit `expose: type: http` bekommen einen Ingress und sind unter `http://<app>.<namespace>.apps.localhost:8080` erreichbar (siehe [Ingress & Routing](../deployment/ingress.md)). Details im [Template-Modell](../architecture/template-model.md).
 
 Wie ein eigenes Template entsteht, zeigt die [Anleitung zur Template-Erstellung](authoring.md).
