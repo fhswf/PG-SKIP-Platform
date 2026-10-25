@@ -44,16 +44,20 @@ secret_env = {
     'S3_SECRET_KEY': env['S3_SECRET_KEY'],
     'QDRANT_API_KEY': env['QDRANT_API_KEY'],
 }
+watch_settings(ignore=['deploy/apps/charts', 'deploy/infrastructure/charts',
+                       'deploy/*/tmpcharts-*'])
 
-# helm dependency build schreibt deploy/*/charts/*.tgz; das darf keinen Reload ausloesen.
-watch_settings(ignore=['deploy/apps/charts', 'deploy/infrastructure/charts'])
 
-
+KRO_INSTALL = ('helm upgrade --install kro oci://ghcr.io/kro-run/kro/kro --version 0.4.1 ' +
+               '-n kro --create-namespace --wait')
 
 
 if not cfg.get('no-infra', False):
+    local_resource('kro', cmd=KRO_INSTALL, labels=['infra'])
+
     local_resource(
         'infra',
+        resource_deps=['kro'],
         cmd=' '.join([
             'helm dependency build deploy/infrastructure &&',
             'helm upgrade --install skip-platform deploy/infrastructure',
@@ -80,7 +84,7 @@ if not cfg.get('no-infra', False):
         ]),
         env=secret_env,
         deps=['deploy/infrastructure'],
-        ignore=['deploy/infrastructure/charts'],
+        ignore=['deploy/infrastructure/charts', 'deploy/infrastructure/tmpcharts-*'],
         labels=['infra'],
         links=[
             link('http://auth.%s:8080' % PLATFORM_HOST, 'authentik'),
@@ -114,12 +118,14 @@ PYTHON_LIVE_UPDATE = [
     sync('plugins', '/app/plugins'),
 ]
 
+# skip-api liest den Template-Katalog aus dem lokalen templates/ (siehe
+# templateSources unten); Aenderungen werden nach /app/templates synchronisiert.
 docker_build(
     '%s/skip-api' % IMAGE_REGISTRY,
     '.',
     dockerfile='apps/skip-api/Dockerfile.dev',
-    only=PYTHON_CONTEXT,
-    live_update=PYTHON_LIVE_UPDATE,
+    only=PYTHON_CONTEXT + ['templates'],
+    live_update=PYTHON_LIVE_UPDATE + [sync('templates', '/app/templates')],
 )
 
 docker_build(
@@ -161,6 +167,7 @@ apps_yaml = local(
         '--set "global.image.registry=%s"' % IMAGE_REGISTRY,
         '--set "global.image.tag=dev"',
         '--set "skip-api.config.SKIP_ENV=local"',
+        '--set-json \'skip-api.templateSources=[{"name":"local","type":"local","path":"/app/templates"}]\'',
         '--set "skip-api.secret.s3AccessKey=$S3_ACCESS_KEY"',
         '--set "skip-api.secret.s3SecretKey=$S3_SECRET_KEY"',
         '--set "skip-api.secret.authentikApiToken=$AUTHENTIK_API_TOKEN"',

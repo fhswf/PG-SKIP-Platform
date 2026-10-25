@@ -4,7 +4,6 @@ docs/
 site/
 deploy/
 apps/skip-web/
-templates/
 docker-compose.yml
 skaffold.yaml
 Makefile
