@@ -1,0 +1,1 @@
+"""labeling/components responsibilities."""

@@ -1,0 +1,22 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.env
+.env.*
+.streamlit/secrets.toml
+data/
+*.db
+*.db-shm
+*.db-wal
+*.pt
+
+.pytest-*/
+
+# Local development files are excluded from this published template.
+/tests/
+/tools/

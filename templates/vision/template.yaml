@@ -1,0 +1,177 @@
+apiVersion: platform.skip.io/v1alpha1
+kind: AppTemplate
+metadata:
+  name: vision-quality-workbench
+spec:
+  displayName: Qualitätskontrolle
+  summary: Industrielle Bildprüfung – Bilder labeln und YOLO-Modelle trainieren
+  version: 0.3.1
+  author: SKIP Platform
+  categories:
+  - data-science
+  - ai
+  tags:
+  - vision
+  - qualitaet
+  - yolo
+  - streamlit
+  description:
+    format: markdown
+    inline: |
+      # Vision Quality Workbench
+
+      Bilder für die industrielle Qualitätsprüfung sammeln und vorbereiten:
+      **Fehlerfrei** oder **Ausschuss**, mit Defektboxen der Klasse **Fehlerbereich**.
+
+      Diese deploybare Entwicklungsversion unterstützt Projekte, JPEG-/PNG-,
+      ZIP-, HTTPS-, Kaggle- und öffentlichen Hugging-Face-Import ohne API-Key,
+      vorhandene YOLO-Datensätze und den MVTec-Schrauben-Beispielsatz.
+      Vor der Übernahme siehst du Labels, Boxen, Splits, Dubletten und abgewiesene
+      Dateien. Importierte Labels benötigen deine Bestätigung. Projekte und Bilder
+      liegen auf einem persistenten Datenspeicher. Optional kannst du Labels aus
+      Ordnernamen wie `good`, `ok`, `bad` oder `defect` vorschlagen lassen;
+      sie bleiben bis zur Bildprüfung unbestätigte Entwürfe.
+      Beim Import kannst du zunächst die Dateistruktur ansehen und danach
+      automatische Erkennung, ungelabelte Bilder, Ordnerlabels, YOLO,
+      MVTec-Defektmasken, eigene Maskenpaare oder CSV mit Spaltenzuordnung wählen.
+      Datensatz-Versionen und Modelle können heruntergeladen und anschließend
+      manuell in die Plattform-Dateiablage hochgeladen werden.
+      Fehlende Annotationen bleiben standardmäßig ungelabelt; Masken werden
+      bei der Maskenzuordnung nicht als Trainingsbilder übernommen.
+
+      **Plattformkompatibilität:** Unveränderter Plattform-Main unterstützt
+      den Demomodus. OIDC setzt die offizielle Identity-Erweiterung voraus;
+      diese ist noch nicht in Main integriert. Der alte Identity-Branch ist
+      mit Main nicht konfliktfrei kombinierbar.
+
+      **Zugriff beim Deployment:** Standard ist derzeit der **Demomodus**, da die
+      Plattform die Identity-Capability noch nicht bereitstellt; ein Deployment mit
+      **Authentik / OIDC** wird bis dahin abgelehnt. OIDC nutzt die
+      App-Rollen Entwickler und Anwender. Entwickler bearbeiten Datensätze,
+      trainieren und geben Modelle frei; Anwender nutzen freigegebene Modelle.
+      Die Plattform richtet dafür über die Identity-Capability einen eigenen
+      OIDC-Client und die Rollen ein. Der Ersteller erhält Entwicklerrechte;
+      weitere Personen werden auf der Plattform mit ihrer App-Rolle freigegeben.
+
+      Der ausdrücklich wählbare **Demomodus ohne Anmeldung** benötigt keine
+      Identity-Capability. Alle Besucher erhalten Entwicklerfunktionen und teilen
+      dieselbe Demo-Identität. Nur für lokale Tests und unvertrauliche Daten verwenden.
+
+      **Schrauben-Beispiel:** MVTec AD Screw enthält 480 Bilder (361 Gut, 119 Ausschuss).
+      Das originale `screw.tar.xz` kann direkt hochgeladen werden; vorhandene
+      Defektmasken werden automatisch in Fehlerboxen umgewandelt. Ohne Upload
+      wird die lokale Beispielkopie genutzt, sonst ein expliziter Download (etwa 186 MiB).
+      Eigener überwachter Train/Validation/Test-Split: 337/72/71 Bilder, Seed 42.
+      Dies ist nicht die ursprüngliche Anomalie-Benchmarkaufteilung.
+      Nur nichtkommerzielle Nutzung (CC BY-NC-SA 4.0);
+      [Quelle und Lizenz bei MVTec](https://www.mvtec.com/research-teaching/datasets/mvtec-ad).
+
+      **Labeln und Trainieren:** Grafischer Box-Editor mit Autosave, feste Datensatz-Versionen,
+      YOLO26-Training im Hintergrund, Laufvergleich und Modellfreigabe sind integriert. Ein freigegebenes Modell kann unbearbeitete Bilder vorbeschriften; seine Vorschläge bleiben bis zu deiner Bestätigung Entwürfe.
+
+      **Modell nutzen:** Bilder hochladen oder die Live-Kamera ausdrücklich starten.
+      Beide Modi verwenden dieselbe Modellauswahl und denselben Defekt-Threshold.
+      Die Kamera zeigt fortlaufend das Live-Bild und das zuletzt geprüfte Frame mit
+      Defektboxen, Status und Score. Prüfframes werden nicht gespeichert.
+      Entwickler können mit **Pause / Foto aufnehmen** ein Rohfoto einfrieren,
+      als Gutbild oder Ausschuss mit Fehlerboxen labeln und ausdrücklich zum
+      ausgewählten Projekt hinzufügen. Unter **Datensatz → Kamera** funktioniert
+      die Aufnahme auch ohne Modell. Anschließend neue Datensatz-Version erstellen
+      und trainieren. Die Howto-Seite erklärt Optionen und Auswirkungen.
+      Kamerazugriff benötigt Browserberechtigung und außerhalb von localhost HTTPS.
+      Für hochgeladene Bilder bleiben CSV-/ZIP-Downloads verfügbar.
+
+      Das Standardimage verwendet CPU. Eine GPU-Auswahl mit Ressourcenreservierung
+      ist über die aktuelle Plattform noch nicht verfügbar.
+
+      Für den ersten Start genügen 1 CPU,
+      2 GiB RAM und 40 GiB Datenspeicher; große Datensätze benötigen Platz für Import, Snapshots und Trainingskopien.
+
+      Die App wird lokal gebaut; für diesen Entwicklungsstand ist kein Image
+      in einer öffentlichen Registry veröffentlicht.
+  logo:
+    file: logo.svg
+  parameters:
+  - name: authMode
+    displayName: Zugriff / Anmeldung
+    type: enum
+    default: demo
+    required: true
+    description: OIDC verwendet persönliche App-Rollen. Im Demomodus hat jeder Besucher alle App-Rechte (Demo-Admin).
+    values:
+    - name: oidc
+      displayName: Authentik / OIDC mit App-Rollen
+      requiresIdentity: true
+    - name: demo
+      displayName: Demomodus ohne Anmeldung – jeder ist Demo-Admin
+      requiresIdentity: false
+  - name: size
+    displayName: Rechenressourcen
+    type: enum
+    default: small
+    values:
+    - name: small
+      displayName: Small (1 CPU, 2 GiB)
+      cpu: '1'
+      memory: 2Gi
+    - name: medium
+      displayName: Medium (2 CPU, 4 GiB)
+      cpu: '2'
+      memory: 4Gi
+    - name: large
+      displayName: Large (4 CPU, 8 GiB)
+      cpu: '4'
+      memory: 8Gi
+  - name: storageSize
+    displayName: Datenspeicher
+    description: Persistenter Speicher für Projekte, Bilder, Datensatz-Versionen und Modelle
+    type: string
+    pattern: ^[1-9][0-9]*(Mi|Gi)$
+    default: 40Gi
+  components:
+  - name: vision
+    image: ghcr.io/fhswf/pg-skip-applications/vision:latest
+    ports:
+    - name: http
+      containerPort: 8501
+    expose:
+    - name: workbench
+      type: http
+      port: http
+    env:
+    - name: VISION_AUTH_MODE
+      value: ${parameters.authMode}
+    - name: VISION_STORAGE_SIZE
+      value: ${parameters.storageSize}
+    - name: VISION_DATA_DIR
+      value: /data
+    resources:
+      requests:
+        cpu: ${parameters.size.cpu}
+        memory: ${parameters.size.memory}
+      limits:
+        cpu: ${parameters.size.cpu}
+        memory: ${parameters.size.memory}
+    storage:
+      size: ${parameters.storageSize}
+      mountPath: /data
+    bindings:
+    - capability: auth
+      env:
+        issuer: OIDC_ISSUER
+        clientId: OIDC_CLIENT_ID
+        clientSecret: OIDC_CLIENT_SECRET
+        redirectUri: OIDC_REDIRECT_URI
+  roles:
+  - name: developer
+    displayName: Entwickler
+  - name: user
+    displayName: Anwender
+  defaultRole: user
+  capabilities:
+  - name: auth
+    type: identity
+    when: ${parameters.authMode.requiresIdentity}
+    properties:
+      redirectUris:
+      - /oauth2callback

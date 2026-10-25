@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vision-workbench"
+version = "0.1.0"
+description = "Vision Quality Workbench: industrielle Bildprüfung"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "authlib==1.8.0",
+    "dnspython==2.8.0",
+    "kagglehub==1.0.2",
+    "kagglesdk==0.1.37",
+    "pillow==12.3.0",
+    "pyyaml==6.0.3",
+    "streamlit==1.64.0",
+    "ultralytics==8.4.158",
+    "torch==2.10.0",
+    "torchvision==0.25.0",
+    "filelock==4.0.4",
+    "psutil==7.2.2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"vision_workbench.labeling.components" = ["*.js"]
+"vision_workbench.inference.components" = ["*.js"]
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
