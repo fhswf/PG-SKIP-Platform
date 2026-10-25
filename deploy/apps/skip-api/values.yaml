@@ -23,6 +23,8 @@ config:
   SKIP_ENV: production
   ALLOWED_NAMESPACES: team-data
   APPS_INGRESS_CLASS: traefik
+  # Vom capability-operator unterstuetzte Capability-Typen (passend zu CAPABILITY_PLUGINS)
+  CAPABILITY_TYPES: llm-access,vector-db
   # Objektspeicher (silo, deploy/infrastructure); S3_ENDPOINT_URL wird abgeleitet
   S3_BUCKET_NAME: skip-storage
   S3_REGION: us-east-1

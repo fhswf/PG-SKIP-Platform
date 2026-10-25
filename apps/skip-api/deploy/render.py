@@ -30,6 +30,11 @@ CLAIM_SECRET_KEY = "api-key"
 CLAIM_ENDPOINT_KEY = "endpoint"
 CLAIM_COLLECTION_PREFIX_KEY = "collection-prefix"
 
+# Vom capability-operator bediente Typen (Entry Points der Plugins unter
+# plugins/capabilities); muss zu dessen CAPABILITY_PLUGINS passen.
+CAPABILITY_TYPES_ENV = "CAPABILITY_TYPES"
+DEFAULT_CAPABILITY_TYPES = frozenset({"llm-access", "vector-db"})
+
 DATA_VOLUME = "data"
 TRUE_VALUES = {"true", "1", "yes", "on"}
 FALSE_VALUES = {"false", "0", "no", "off", ""}
@@ -46,6 +51,14 @@ def claim_name(app_name: str, capability_name: str) -> str:
 
 def claim_secret_name(name: str) -> str:
     return f"{name}-credentials"
+
+
+def supported_capability_types() -> frozenset[str]:
+    """Liest CAPABILITY_TYPES (kommagetrennt); leer = DEFAULT_CAPABILITY_TYPES."""
+    raw = os.environ.get(CAPABILITY_TYPES_ENV, "").strip()
+    if not raw:
+        return DEFAULT_CAPABILITY_TYPES
+    return frozenset(name.strip() for name in raw.split(",") if name.strip())
 
 
 @dataclass(frozen=True)
@@ -302,9 +315,17 @@ def render_application(
 
     declared = {item.name for item in spec.capabilities}
     claims: list[ClaimPlan] = []
+    supported = supported_capability_types()
     for capability in spec.capabilities:
         if not renderer.truthy(capability.when):
             continue
+        # Ohne passendes Plugin bliebe der Claim fehlgeschlagen und die App
+        # liefe ohne ihre Bindings an -- lieber frueh mit klarer Meldung ablehnen.
+        if capability.type not in supported:
+            raise InvalidDeploymentError(
+                f"Capability-Typ '{capability.type}' ('{capability.name}') wird von "
+                "dieser Plattform nicht unterstuetzt"
+            )
         claims.append(
             ClaimPlan(
                 name=claim_name(app_name, capability.name),

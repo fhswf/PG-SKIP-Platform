@@ -109,6 +109,28 @@ def test_render_optional_capability_when_enabled() -> None:
     }
 
 
+def _identity_template() -> AppTemplate:
+    return _template(
+        capabilities=[{"name": "llm", "type": "identity", "when": "${parameters.debug}"}]
+    )
+
+
+def test_render_rejects_unsupported_capability_type() -> None:
+    with pytest.raises(InvalidDeploymentError, match="'identity' .* nicht unterstuetzt"):
+        render_application(_identity_template(), "demo-app", {"debug": "true"})
+
+
+def test_render_ignores_unsupported_capability_when_disabled() -> None:
+    rendered = render_application(_identity_template(), "demo-app", {"debug": "false"})
+    assert rendered.claims == []
+
+
+def test_render_capability_types_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CAPABILITY_TYPES", "llm-access, identity")
+    rendered = render_application(_identity_template(), "demo-app", {"debug": "true"})
+    assert [claim.type for claim in rendered.claims] == ["identity"]
+
+
 def test_render_vector_db_binding() -> None:
     template = _template(
         capabilities=[
