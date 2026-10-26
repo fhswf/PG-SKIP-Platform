@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div><p class="eyebrow">Sales & Projektmanagement</p><h1>Angebote aus Kundendokumenten erstellen</h1><p>Dokumente analysieren, Anforderungen freigeben und standardisierte Entwürfe exportieren.</p></div>
+  <span class="user">{{ owner }}</span>
+</section>
+<div class="template-actions"><a class="button" href="/templates">Vorlagenbibliothek</a><a class="button secondary" href="/internal-documents">Interne Dokumentenbibliothek</a></div>
+<div>
+  <section class="card">
+    <h2>Neuen Vorgang anlegen</h2>
+    <form method="post" action="/processes" class="form-grid">
+      <label>Kunde<input name="customer" required></label>
+      <label>Projekt<input name="project_name" required></label>
+      <label>Angebotsnummer<input name="offer_number" required></label>
+      <label>Angebotsfrist<input type="date" name="offer_deadline"></label>
+      <label>Gewünschte Lieferung<input type="date" name="requested_delivery"></label>
+      <label>Sprache<select name="language"><option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option></select></label>
+      <label>Währung<select name="currency"><option>EUR</option><option>CHF</option><option>USD</option></select></label>
+      <button type="submit">Vorgang anlegen</button>
+    </form>
+  </section>
+
+</div>
+
+<section>
+  <div class="section-title"><h2>Meine Vorgänge</h2><span>{{ processes|length }}</span></div>
+  <div class="process-list">
+    {% for item in processes %}
+    <a class="process" href="/processes/{{ item.id }}"><div><strong>{{ item.offer_number }} · {{ item.customer }}</strong><p>{{ item.project_name }}</p></div><span class="badge">{{ item.status }}</span></a>
+    {% else %}<div class="empty">Noch keine Vorgänge angelegt.</div>{% endfor %}
+  </div>
+</section>
+{% endblock %}

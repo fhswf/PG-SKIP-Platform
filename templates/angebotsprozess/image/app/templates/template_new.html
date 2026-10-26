@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Vorlage online erstellen{% endblock %}
+{% block content %}
+<a href="/templates" class="back">← Zur Vorlagenbibliothek</a>
+<section class="card">
+  <h1>Vorlage online erstellen</h1>
+  <p>Schreibe deine Vorlage direkt im Editor und speichere sie für zukünftige Angebote.</p>
+  <form method="post" action="/templates/new" class="stacked-form" id="document-form">
+    <label>Anzeigename<input name="display_name" maxlength="150" placeholder="z. B. Standardangebot Maschinenbau" required></label>
+    <label>Beschreibung<textarea name="description" maxlength="1000" rows="2" placeholder="Einsatzbereich der Vorlage"></textarea></label>
+    {% include "document_editor.html" %}
+    <div class="template-actions"><button type="submit">Vorlage erstellen</button><a class="button secondary" href="/templates">Abbrechen</a></div>
+    <noscript>Zum Bearbeiten und Speichern bitte JavaScript aktivieren.</noscript>
+  </form>
+  <script src="{{ url_for('static', path='/document-editor.js') }}" defer></script>
+</section>
+{% endblock %}

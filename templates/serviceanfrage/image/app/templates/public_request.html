@@ -1,0 +1,14 @@
+{% extends "public_base.html" %}
+{% block content %}
+<section class="hero"><div><p class="eyebrow">Wir helfen Ihnen weiter</p><h1>Serviceanfrage senden</h1><p>Beschreiben Sie Ihr Anliegen. Unser Serviceteam meldet sich bei Ihnen.</p></div></section>
+<section class="card">
+  {% if error %}<p class="warning" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/anfrage" class="request-form">
+    <label>Name / Unternehmen<input name="customer_name" value="{{ values.get('customer_name', '') }}" maxlength="200" autocomplete="organization" required></label>
+    <label>E-Mail für Rückfragen<input type="email" name="customer_email" value="{{ values.get('customer_email', '') }}" maxlength="254" autocomplete="email" required></label>
+    <label class="wide">Betreff<input name="subject" value="{{ values.get('subject', '') }}" maxlength="300" required></label>
+    <label class="wide">Ihr Anliegen<textarea name="request_text" rows="9" minlength="5" maxlength="20000" placeholder="Um welche Maschine geht es? Was ist passiert? Falls bekannt, geben Sie bitte die Serien- oder Artikelnummer an." required>{{ values.get('request_text', '') }}</textarea></label>
+    <button>Anfrage absenden</button>
+  </form>
+</section>
+{% endblock %}

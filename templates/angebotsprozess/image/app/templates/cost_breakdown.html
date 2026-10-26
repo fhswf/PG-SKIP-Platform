@@ -1,0 +1,45 @@
+{% macro number(value) -%}
+  {% set text = '{:f}'.format(value) %}{{ (text.rstrip('0').rstrip('.') if '.' in text else text)|replace('.', ',') }}
+{%- endmacro %}
+{% macro unit_price(value) -%}
+  {% set whole, fraction = '{:,.6f}'.format(value).split('.') %}{{ whole|replace(',', '.') }},{{ fraction.rstrip('0').ljust(2, '0') }}
+{%- endmacro %}
+{% macro components(title, items, total, rate_label) -%}
+<section class="cost-group">
+  <h4>{{ title }} <span>{{ money(total) }} {{ calculation.currency }}</span></h4>
+  <table class="cost-components" aria-label="{{ title }}">
+    <thead><tr><th scope="col">Position</th><th scope="col">Menge</th><th scope="col">{{ rate_label }}</th><th scope="col">Betrag netto</th></tr></thead>
+    <tbody>{% for item in items %}<tr>
+      <td data-label="Position">{{ item.description }}</td>
+      <td data-label="Menge">{{ number(item.quantity) }} {{ item.unit }}</td>
+      <td data-label="{{ rate_label }}" title="{{ item.unit_price if item.unit_price is not none else 'Offen' }}">{% if item.unit_price is not none %}{{ unit_price(item.unit_price) }} {{ calculation.currency }}{% else %}Offen{% endif %}</td>
+      <td data-label="Betrag netto">{% if item.amount is not none %}{{ money(item.amount) }} {{ calculation.currency }}{% else %}Offen{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table>
+</section>
+{%- endmacro %}
+<details class="calculation-disclosure cost-breakdown" id="cost-breakdown">
+  <summary>Kostenarten im Detail<span>Einzelpositionen und Berechnungsgrundlagen</span></summary>
+  <div class="cost-breakdown-content">
+    {% if calculation.material_items %}{{ components('Materialkosten', calculation.material_items, calculation.material_cost, 'Preis je Einheit') }}{% endif %}
+    {% set labor = calculation.cost_lines|selectattr('kind', 'equalto', 'labor')|list %}
+    {% if labor %}{{ components('Arbeitsaufwand', labor, calculation.labor_cost, 'Stundensatz') }}{% endif %}
+    {% set other = calculation.cost_lines|selectattr('kind', 'equalto', 'other')|list %}
+    {% if other %}{{ components('Weitere direkte Kosten', other, calculation.other_cost, 'Preis je Einheit') }}{% endif %}
+    {% if calculation.rules %}
+    <section class="cost-group">
+      <h4>Zuschläge und Abschläge</h4>
+      <table class="cost-components" aria-label="Zuschläge und Abschläge">
+        <thead><tr><th scope="col">Kostenart</th><th scope="col">Bezugsbetrag</th><th scope="col">Satz</th><th scope="col">Betrag netto</th></tr></thead>
+        <tbody>{% for rule in calculation.rules %}<tr>
+          <td data-label="Kostenart">{{ rule.description }}</td>
+          <td data-label="Bezugsbetrag">{{ money(rule.basis) }} {{ calculation.currency }}</td>
+          <td data-label="Satz">{% if rule.direction == 'ABSCHLAG' %}−{% endif %}{{ number(rule.rate * 100) }} %</td>
+          <td data-label="Betrag netto">{{ money(rule.amount) }} {{ calculation.currency }}</td>
+        </tr>{% endfor %}</tbody>
+      </table>
+    </section>
+    {% endif %}
+    <p class="cost-breakdown-total"><strong>Angebotspreis netto</strong><strong>{{ money(calculation.sales_price) }} {{ calculation.currency }}</strong></p>
+  </div>
+</details>

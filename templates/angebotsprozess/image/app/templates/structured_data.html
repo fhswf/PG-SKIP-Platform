@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Importierte Grundlagen{% endblock %}
+{% block content %}
+<a href="/internal-documents" class="back">← Zur internen Bibliothek</a>
+<section class="card">
+  <h2>{{ dataset.filename }}</h2>
+  <p>{{ dataset.data_type }} · Strukturversion 1.0.0 · Datenstand {{ dataset.tables.Metadaten[0].datenstand }}</p>
+  <form method="get" class="stacked-form">
+    <label>Tabellenblatt<select name="sheet">{% for name,entries in dataset.tables.items() %}<option value="{{ name }}" {% if name == sheet %}selected{% endif %}>{{ name }} ({{ entries|length }})</option>{% endfor %}</select></label>
+    <button>Blatt anzeigen</button>
+  </form>
+  <h3>{{ sheet }}</h3>
+  <p class="hint">Jeder Wert enthält seinen ursprünglichen Zellbeleg im Tooltip. „Leer“ ist ein fehlender optionaler Wert; 0 und FALSCH sind tatsächliche Werte.</p>
+  <div class="preview-table-wrap"><table class="preview-table">
+    <thead><tr><th>Excel-Zeile</th>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in rows %}<tr><td>{{ row._row }}</td>{% for column in columns %}<td title="{{ row._sources[column] }}">{% if row[column] is none %}<em>Leer</em>{% elif row[column] is sameas true %}WAHR{% elif row[column] is sameas false %}FALSCH{% else %}{{ row[column] }}{% endif %}<small class="source">{{ row._sources[column].split('!')[-1] }}</small></td>{% endfor %}</tr>
+    {% else %}<tr><td colspan="{{ columns|length + 1 }}">Keine Datensätze in diesem Blatt.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="row-actions">{% if page > 1 %}<a href="?sheet={{ sheet|urlencode }}&amp;page={{ page - 1 }}">Vorherige Seite</a>{% endif %}<span>Seite {{ page }} · maximal 100 Zeilen</span>{% if has_next %}<a href="?sheet={{ sheet|urlencode }}&amp;page={{ page + 1 }}">Nächste Seite</a>{% endif %}</div>
+</section>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Ersatzteilbestand{% endblock %}
+{% block content %}
+<a href="/intern" class="back">← Zur Startseite</a>
+<section class="hero compact"><div><p class="eyebrow">Interne Bestandsverwaltung</p><h1>Ersatzteilbestand</h1><p>Bestandslisten importieren und einzelne Positionen bearbeiten.</p></div><span class="badge">{{ inventory|length }} Positionen</span></section>
+<section class="card">
+  <h2>Bestandsliste importieren</h2>
+  <p>CSV/XLSX mit Artikelnummer, Bezeichnung, Bestand und Einheit. SAP-Einkaufs- und Verkaufsdaten können als zusätzliche Spalten importiert werden.</p>
+  <form method="post" action="/inventory/import" enctype="multipart/form-data" class="upload-form">
+    <input type="file" name="file" accept=".csv,.xlsx" aria-label="Bestandsliste" required>
+    <button>Bestand importieren</button>
+  </form>
+  <p>Ein erneuter Import aktualisiert vorhandene Artikelnummern und überschreibt deren manuell bearbeitete Werte.</p>
+</section>
+<section>
+  <h2>Positionen bearbeiten</h2>
+  {% for item in inventory %}
+  <details class="card accordion" id="item-{{ item.id }}">
+    <summary><span><strong>{{ item.sku }}</strong><small>{{ item.description }}</small></span><span class="stock {% if item.stock > 0 %}available{% else %}missing{% endif %}">{{ '%g'|format(item.stock) }} {{ item.unit }}</span><span>Bearbeiten</span></summary>
+    <div class="accordion-content">
+      <form method="post" action="/inventory/{{ item.id }}/update" class="request-form">
+        <label>Artikelnummer<input name="sku" value="{{ item.sku }}" required></label>
+        <label>Bezeichnung<input name="description" value="{{ item.description }}" required></label>
+        <label>Bestand<input name="stock" type="number" min="0" step="any" value="{{ item.stock }}" required></label>
+        <label>Einheit<input name="unit" value="{{ item.unit }}" required></label>
+        <div class="wide">
+          <h3>SAP-Stammdaten</h3>
+          <div class="request-form">
+            <label>SAP-Artikelnummer<input name="sap_item_code" value="{{ item.sap_item_code|default('') }}" maxlength="100"></label>
+            <label>Lieferantennummer<input name="supplier_code" value="{{ item.supplier_code|default('') }}" maxlength="100"></label>
+            <label>Lagercode<input name="warehouse_code" value="{{ item.warehouse_code|default('') }}" maxlength="100"></label>
+            <label>Einkaufspreis netto<input name="purchase_price" type="number" min="0" step="any" value="{{ item.purchase_price|default('') }}"></label>
+            <label>Währung<input name="currency" value="{{ item.currency|default('') }}" maxlength="3" placeholder="EUR"></label>
+            <label>Bestelleinheit<input name="purchase_unit" value="{{ item.purchase_unit|default('') }}" maxlength="100"></label>
+            <label>Verkaufspreis netto<input name="sales_price" type="number" min="0" step="any" value="{{ item.sales_price|default('') }}"></label>
+            <label>Verkaufseinheit<input name="sales_unit" value="{{ item.sales_unit|default('') }}" maxlength="100"></label>
+          </div>
+        </div>
+        <button>Änderungen speichern</button>
+      </form>
+      <p>Importquelle: {{ item.source_name }} · Zuletzt aktualisiert: {{ item.updated_at }}</p>
+      <form method="post" action="/inventory/{{ item.id }}/delete" onsubmit="return confirm('Bestandsposition löschen?')"><button class="danger">Position löschen</button></form>
+    </div>
+  </details>
+  {% else %}<p class="empty">Noch keine Bestandsdaten. Importiere eine CSV- oder XLSX-Datei.</p>{% endfor %}
+</section>
+<script>
+  const target = document.getElementById(location.hash.slice(1));
+  if (target && target.tagName === 'DETAILS') target.open = true;
+</script>
+{% endblock %}

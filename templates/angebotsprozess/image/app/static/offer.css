@@ -1,0 +1,87 @@
+/* One task at a time: downloads, a single text editor, or an email draft. */
+#offer .offer-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 22px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+#offer .offer-navigation a,
+#offer .offer-section-navigation a {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 7px;
+  color: #52666f;
+  text-decoration: none;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+#offer .offer-navigation a:hover,
+#offer .offer-section-navigation a:hover { background: #f0f6f5; color: var(--navy); }
+#offer .offer-navigation a[aria-current="page"],
+#offer .offer-section-navigation a[aria-current="page"] {
+  background: #e2efed;
+  color: #145b54;
+  font-weight: 700;
+}
+#offer h3 { margin: 0 0 8px; color: var(--navy); }
+#offer .offer-downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#offer .offer-document {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#offer .offer-document-primary { background: #f0f8f6; border-color: #b9d8d3; }
+#offer .offer-document-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+#offer .offer-document-title h3 { margin: 0; }
+#offer .offer-format { color: #657a83; font-size: .73rem; letter-spacing: .04em; }
+#offer .offer-document p { margin: 0 0 8px; color: #52666f; font-size: .9rem; }
+#offer .offer-document-action { margin-top: auto; }
+#offer .offer-document .technical-generation-note { font-size: .8rem; color: #526e7a; }
+#offer .technical-generation-form { margin: 0; }
+#offer .technical-generation-form button { font-size: .8rem; }
+#offer .offer-internal-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 18px;
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: .84rem;
+  color: #687981;
+}
+#offer .offer-internal-download a { color: #326774; font-weight: 600; text-underline-offset: 3px; }
+#offer .offer-workspace { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+#offer .offer-section-navigation { display: grid; gap: 6px; }
+#offer .offer-editor { display: grid; gap: 16px; min-width: 0; border: 0; padding: 0; }
+#offer .offer-editor textarea { min-height: 300px; line-height: 1.6; font-weight: 400; }
+#offer .offer-editor button,
+#offer .offer-email .email-form > button,
+#offer .offer-email .send-form > button { justify-self: start; }
+#offer .offer-email { max-width: 780px; }
+#offer .offer-email input, #offer .offer-email textarea { font-weight: 400; }
+#offer .offer-email fieldset .check { display: flex; margin: 6px 0; overflow-wrap: anywhere; }
+#offer .offer-email .send-form { display: grid; gap: 12px; }
+#offer .offer-email .send-form .check { align-items: flex-start; }
+#offer .offer-email .send-form .check input { flex-shrink: 0; margin-top: 4px; }
+#offer .offer-notice { margin: 0 0 18px; padding: 10px 14px; background: #e2efed; color: #145b54; border-radius: 7px; font-size: .9rem; }
+#offer .offer-unsaved { margin: 0; color: #765b0b; font-size: .8rem; }
+#offer [hidden] { display: none !important; }
+@media (max-width: 760px) {
+  #offer .offer-downloads,
+  #offer .offer-workspace { grid-template-columns: minmax(0, 1fr); }
+  #offer .offer-document { padding: 18px; }
+  #offer .offer-document-action { width: 100%; }
+  #offer .offer-section-navigation { display: flex; flex-wrap: wrap; gap: 4px; }
+  #offer .offer-section-navigation a { font-size: .85rem; }
+  #offer .offer-internal-download { flex-direction: column; }
+  #offer .offer-navigation a { font-size: .85rem; padding: 9px 10px; }
+  #offer .offer-editor textarea { min-height: 240px; }
+}

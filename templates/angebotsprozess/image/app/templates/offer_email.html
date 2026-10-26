@@ -1,0 +1,23 @@
+<section class="offer-email" id="email" aria-labelledby="offer-email-title">
+    {% if request.query_params.get('offer_saved') == 'email' %}<p class="offer-notice" role="status">E-Mail-Entwurf gespeichert.</p>{% endif %}
+    {% if request.query_params.get('offer_saved') == 'sent' and email_draft and email_draft.status == 'Versendet' %}<p class="offer-notice" role="status">E-Mail versendet.</p>{% endif %}
+    <h3 id="offer-email-title">E-Mail vorbereiten</h3>
+    <p class="hint">Empfänger und Nachricht ergänzen und als Entwurf speichern.</p>
+    <form method="post" action="/processes/{{ process.id }}/email" class="email-form">
+      <label>Empfänger<input type="email" name="recipient" value="{{ email_draft.recipient if email_draft else '' }}" placeholder="kunde@example.com" required></label>
+      <label>Betreff<input name="subject" value="{{ email_draft.subject if email_draft else 'Angebot ' ~ process.offer_number ~ ' – ' ~ process.project_name }}" required></label>
+      <label>Nachricht<textarea name="body" rows="7" required>{{ email_draft.body if email_draft else 'Guten Tag,\n\nanbei erhalten Sie unser Angebot ' ~ process.offer_number ~ ' zum Projekt ' ~ process.project_name ~ '.\n\nFreundliche Grüße' }}</textarea></label>
+      <fieldset><legend>Anhänge auswählen</legend>
+        {% for artifact in artifacts %}{% if artifact.artifact_type != 'Materialvorschlag' %}<label class="check"><input type="checkbox" name="attachment_ids" value="{{ artifact.id }}" {% if artifact.id in email_attachment_ids %}checked{% endif %}> {{ artifact.filename }}</label>{% endif %}{% endfor %}
+      </fieldset>
+      <button>E-Mail-Entwurf speichern</button>
+    </form>
+    {% if email_draft %}
+    <form method="post" action="/processes/{{ process.id }}/email/send" class="send-form">
+      <label class="check"><input type="checkbox" name="confirm" required> Ich habe Empfänger, Text und Anhänge geprüft und bestätige den Versand ausdrücklich.</label>
+      <button {% if not smtp_configured or email_draft.status == 'Versendet' %}disabled{% endif %}>E-Mail senden</button>
+      {% if not smtp_configured %}<p class="hint">Der E-Mail-Versand ist noch nicht eingerichtet. Du kannst den Entwurf speichern.</p>{% endif %}
+      {% if email_draft.sent_at %}<p class="success">Versendet am {{ email_draft.sent_at }}</p>{% endif %}
+    </form>
+    {% endif %}
+</section>

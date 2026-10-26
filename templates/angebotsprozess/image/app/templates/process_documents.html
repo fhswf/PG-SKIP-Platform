@@ -1,0 +1,19 @@
+<details class="card accordion" id="documents" data-accordion-id="documents" {% if not documents or process.status in ['Angelegt', 'Dokumente hochladen', 'Automatische Verarbeitung läuft'] %}open{% endif %}>
+  <summary class="accordion-summary"><span><strong>1. Unterlagen hochladen</strong></span><span class="summary-count">{{ documents|length }} Datei(en)</span></summary>
+  <div class="accordion-content">
+    {% if processing_error %}<p class="error" role="alert">{{ processing_error }}</p>{% endif %}
+    <form method="post" action="/processes/{{ process.id }}/upload-documents" enctype="multipart/form-data" class="inline-form" id="document-upload-form">
+      <input type="file" name="files" multiple required aria-label="Kundenunterlagen auswählen" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.eml,.png,.jpg,.jpeg,.tif,.tiff" {% if busy %}disabled{% endif %}>
+      <button class="secondary" {% if busy %}disabled{% endif %}>Hochladen</button>
+    </form>
+    <div class="document-list">
+    {% for doc in documents %}<div><span><strong>{{ doc.original_name }}</strong><small>{{ doc.extraction_status }}</small></span><form method="post" action="/processes/{{ process.id }}/documents/{{ doc.id }}/delete"><button class="danger" {% if busy %}disabled{% endif %}>Löschen</button></form></div>{% else %}<p class="empty">Noch keine Kundenunterlagen hochgeladen.</p>{% endfor %}
+    </div>
+    <form method="post" action="/processes/{{ process.id }}/process-documents" class="stacked-form" id="process-generation-form">
+      <details class="calc-detail"><summary>Angebotsvorlage</summary><div class="disclosure-body">{% if reusable_templates %}<select name="template_id" aria-label="Vorlage für dieses Angebot">{% for tpl in reusable_templates %}<option value="{{ tpl.id }}" {% if process.selected_template_id == tpl.id %}selected{% endif %}>{{ tpl.name }}</option>{% endfor %}</select>{% else %}<p class="hint">Noch keine eigene Vorlage gespeichert. <a href="/templates">Vorlage hinzufügen</a></p>{% endif %}</div></details>
+      <div class="section-action"><button class="auto-button" {% if not documents or busy %}disabled{% endif %}>Dokumente verarbeiten</button></div>
+    </form>
+    {% if last_job and last_job.error %}<p class="error">Analyse fehlgeschlagen: {{ last_job.error }}</p>{% endif %}
+    {% if last_job and (last_job.result_mode or last_job.warning) %}<details class="calc-detail"><summary>Informationen zur Analyse{% if last_job.warning %} · Hinweis vorhanden{% endif %}</summary><div class="disclosure-body">{% if last_job.result_mode %}<p>Analysemodus: {{ last_job.result_mode }}</p>{% endif %}{% if last_job.warning %}<p class="warning">{{ last_job.warning }}</p>{% endif %}</div></details>{% endif %}
+  </div>
+</details>

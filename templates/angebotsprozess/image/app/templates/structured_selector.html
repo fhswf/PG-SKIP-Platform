@@ -1,0 +1,29 @@
+{% if structured_options.available and structured_options.profiles %}
+<details class="calculation-disclosure structured-selection" id="structured-configuration">
+  <summary>Grundlagen ändern<span>Lieferumfang · Mengen · Profil</span></summary>
+  <form method="post" action="/processes/{{ process.id }}/structured-calculation" class="stacked-form">
+    {% for assembly in structured_options.assemblies %}
+    <div class="structured-assembly">
+      <div class="structured-assembly-choice">
+        <label class="check"><input type="checkbox" name="assembly_id" value="{{ assembly.baugruppe_id }}" {% if assembly.baugruppe_id in structured_options.selected %}checked{% endif %}><strong>{{ assembly.bezeichnung }}</strong></label>
+        <label class="structured-quantity">Menge in {{ assembly.einheit_code }}<input type="number" name="quantity_{{ assembly.baugruppe_id }}" min="0.000001" step="any" value="{{ structured_options.selected.get(assembly.baugruppe_id,assembly.get('quantity') or '') }}" placeholder="Bedarf offen"></label>
+      </div>
+      {% if assembly.beschreibung %}<p>{{ assembly.beschreibung }}</p>{% endif %}
+      {% for conflict in assembly.get('conflicts',[])|unique %}<p class="warning">{{ conflict }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="form-grid">
+      <label>Kalkulationsprofil<select name="profil_id" required>{% for profile in structured_options.profiles %}<option value="{{ profile.profil_id }}" {% if structured_options.config.get('profil_id') == profile.profil_id %}selected{% endif %}>{{ profile.bezeichnung }} ({{ profile.zielwaehrung }})</option>{% endfor %}</select></label>
+      <label>Kalkulationsstichtag<input type="date" name="calculation_date" value="{{ structured_options.config.get('calculation_date',structured_options.default_date) }}" required></label>
+    </div>
+    {% for entry in structured_options.suppliers %}<label>Lieferant für {{ entry.article.bezeichnung }}<select name="supplier_{{ entry.article.artikel_id }}"><option value="">Eindeutigen gültigen Preis verwenden</option>{% for supplier in entry.choices %}<option value="{{ supplier.id }}" {% if structured_options.config.get('supplier_choices',{}).get(entry.article.artikel_id) == supplier.id %}selected{% endif %}>{{ supplier.name }}</option>{% endfor %}</select></label>{% endfor %}
+    <label>Angebotsannahmen und Abweichungen<textarea name="scope_notes" rows="2" placeholder="Optionale Ergänzungen zum Angebotsentwurf">{{ structured_options.config.get('scope_notes','') }}</textarea></label>
+    <button {% if process.status in ['Analyse läuft','Automatische Verarbeitung läuft'] %}disabled{% endif %}>Auswahl übernehmen und neu berechnen</button>
+    {% if structured_active %}
+      {% set ledger = calculation.get('material_items', []) + calculation.get('cost_lines', []) + calculation.get('rules', []) %}
+      {% set sources = ledger|map(attribute='source_locator')|list|workbook_sources %}
+      {% if sources %}<div class="calculation-evidence"><h3>Verwendete Tabellen</h3><ul>{% for source in sources %}<li>{{ source }}</li>{% endfor %}</ul></div>{% endif %}
+    {% endif %}
+  </form>
+</details>
+{% endif %}

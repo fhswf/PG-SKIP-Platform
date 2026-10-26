@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ process.offer_number }}{% endblock %}
+{% block content %}
+{% set busy = process.status in ['Analyse läuft', 'Automatische Verarbeitung läuft'] %}
+{% set approved_count = requirements|selectattr('approved')|list|length %}
+{% set review_count = requirements|length - approved_count %}
+{% set active_stage = 4 if sections and calculation.complete else (3 if sections else (2 if requirements else 1)) %}
+<a href="/" class="back">← Übersicht</a>
+<section class="hero compact"><div><p class="eyebrow">{{ process.customer }}</p><h1>{{ process.project_name }}</h1><p>Angebot {{ process.offer_number }} · {{ process.currency }}</p></div>
+  <div class="process-actions"><span class="badge large" id="current-status">{{ process.status }}</span>
+    <form method="post" action="/processes/{{ process.id }}/delete" onsubmit="return confirm('Vorgang {{ process.offer_number }} einschließlich aller Kundendokumente und erzeugten Dateien endgültig löschen?')"><button class="danger" {% if busy %}disabled{% endif %}>Vorgang löschen</button></form>
+  </div>
+</section>
+<nav aria-label="Angebotsprozess"><ol class="steps process-steps">
+{% for number,label,target in [(1,'Unterlagen','documents'),(2,'Anforderungen','requirements'),(3,'Kalkulation','calculation'),(4,'Angebot','offer')] %}
+  <li class="{% if number == active_stage %}active{% elif number < active_stage %}done{% endif %}">{% if number < 3 or sections %}<a href="#{{ target }}" {% if number == active_stage %}aria-current="step"{% endif %}>{{ number }}. {{ label }}</a>{% else %}<span aria-disabled="true">{{ number }}. {{ label }}</span>{% endif %}</li>
+{% endfor %}
+</ol></nav>
+{% include 'process_documents.html' %}
+{% include 'process_requirements.html' %}
+{% if sections %}
+  {% include 'structured_calculation.html' %}
+  {% include 'offer_output.html' %}
+  <script src="{{ url_for('static', path='/offer.js') }}" defer></script>
+{% endif %}
+<script>
+(() => {
+  const storagePrefix = `angebotsprozess:ui-v2:${location.pathname}:`;
+  document.querySelectorAll('details[data-accordion-id]').forEach((element) => {
+    const key = storagePrefix + element.dataset.accordionId;
+    try {
+      const stored = sessionStorage.getItem(key);
+      if (stored !== null && !element.dataset.forceOpen) element.open = stored === 'open';
+    } catch (_) {}
+    element.addEventListener('toggle', () => {
+      try { sessionStorage.setItem(key, element.open ? 'open' : 'closed'); } catch (_) {}
+    });
+  });
+  const revealTarget = () => {
+    if (!location.hash) return;
+    let target;
+    try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (_) { return; }
+    for (let element = target; element; element = element.parentElement) {
+      if (element instanceof HTMLDetailsElement) element.open = true;
+    }
+    target?.scrollIntoView({block: 'start'});
+  };
+  revealTarget();
+  window.addEventListener('hashchange', revealTarget);
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (link && link.hash === location.hash) revealTarget();
+  });
+})();
+{% if busy or price_explanation_pending %}
+setInterval(async()=>{try{const r=await fetch('/processes/{{ process.id }}/status');if(!r.ok)return;const s=await r.json();document.querySelector('#current-status').textContent=s.status;if(!['Analyse läuft','Automatische Verarbeitung läuft'].includes(s.status)&&!s.price_explanation_pending&&(!s.job||!['queued','running'].includes(s.job.status)))location.reload()}catch(_){}},2000);
+{% endif %}
+</script>
+{% endblock %}

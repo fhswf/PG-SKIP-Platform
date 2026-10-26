@@ -1,0 +1,49 @@
+{% macro money(value) -%}{{ '{:,.2f}'.format(value)|replace(',', '_')|replace('.', ',')|replace('_', '.') }}{%- endmacro %}
+{% set missing = calculation.missing|unique|list %}
+{% set warnings = calculation.warnings|reject('in', missing)|unique|list %}
+{% set busy = process.status in ['Analyse läuft', 'Automatische Verarbeitung läuft'] %}
+<details class="card accordion" id="calculation" data-accordion-id="calculation" open>
+  <summary class="accordion-summary"><span><strong>3. Preis und Zusammenfassung</strong></span><span class="summary-count">{% if calculation.complete %}Berechnet{% else %}Preis offen{% endif %}</span></summary>
+  <div class="accordion-content">
+    <div class="calculation-overview">
+      <div class="calculation-price">
+        <span class="calculation-eyebrow">Angebotspreis netto</span>
+        <strong>{% if calculation.complete %}{{ money(calculation.sales_price) }} <span>{{ calculation.currency }}</span>{% else %}Noch offen{% endif %}</strong>
+        {% if calculation.complete %}<span>Berechneter Angebotsentwurf</span>{% endif %}
+      </div>
+      {% if calculation.complete %}<a class="button" href="#offer">Zum Angebot</a>{% endif %}
+    </div>
+    <div class="calculation-scope">
+      <h3>Enthaltener Lieferumfang</h3>
+      <ul>{% for assembly in structured_options.assemblies %}{% if assembly.baugruppe_id in structured_options.selected %}<li><strong>{{ '%g'|format(structured_options.selected[assembly.baugruppe_id]|float) }} {{ {'STK':'Stück','SATZ':'Satz'}.get(assembly.einheit_code,assembly.einheit_code) }}</strong> {{ assembly.bezeichnung }}</li>{% endif %}{% endfor %}</ul>
+    </div>
+    {% if structured_error %}<p class="error" role="alert">{{ structured_error }}</p>{% endif %}
+    {% if missing %}<div class="calculation-notice warning" role="status">
+      {% if structured_options.available and not structured_options.profiles and structured_options.get('profile_currencies') %}
+      {% include 'calculation_currency.html' %}
+      {% else %}
+      <strong>Für die Berechnung fehlen noch Grundlagen.</strong><ul>{% for reason in missing %}<li>{{ reason }}</li>{% endfor %}</ul>
+      {% if not structured_options.available or not structured_options.profiles %}<p>Die <a href="/internal-documents">internen Kalkulationsgrundlagen</a> ergänzen und die Dokumente erneut verarbeiten.</p>
+      {% else %}<p>Die internen Tabellen oder die Auswahl unter „Grundlagen ändern“ korrigieren. Danach wird der Preis neu berechnet.</p>{% endif %}
+      {% endif %}
+    </div>{% endif %}
+    {% if warnings %}<div class="calculation-notice warning"><strong>Hinweise zum Angebotsentwurf</strong><ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul></div>{% endif %}
+    <section class="calculation-explanation" aria-labelledby="price-explanation-title">
+      <h3 id="price-explanation-title">So setzt sich der Preis zusammen</h3>
+      {% if price_explanation %}
+      <p>{{ price_explanation.summary }}</p>
+      {% if price_explanation.steps %}<ol class="calculation-explanation-steps">{% for step in price_explanation.steps %}<li><strong>{{ step.title }}</strong><p>{{ step.text }}</p>{% if step.formula %}<p class="calculation-formula">{{ step.formula }}</p>{% endif %}</li>{% endfor %}</ol>{% endif %}
+      {% if price_explanation.warning %}<p class="hint">{{ price_explanation.warning }}</p>{% endif %}
+      {% elif price_explanation_pending %}
+      <p class="hint" role="status">Die Preisberechnung wird erläutert …</p>
+      {% elif calculation.complete %}
+      <p class="hint">Die Preiszusammenfassung kann jetzt erstellt werden.</p>
+      <form method="post" action="/processes/{{ process.id }}/calculation/explain"><button class="secondary" {% if busy %}disabled{% endif %}>Preis zusammenfassen</button></form>
+      {% else %}
+      <p>Die Zusammenfassung folgt, sobald die fehlenden Grundlagen ergänzt sind. Ein vollständiger Angebotspreis kann erst dann ermittelt werden.</p>
+      {% endif %}
+      {% if calculation.complete %}{% include 'cost_breakdown.html' %}{% endif %}
+    </section>
+    {% include 'structured_selector.html' %}
+  </div>
+</details>

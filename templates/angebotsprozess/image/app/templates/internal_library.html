@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Interne Dokumente{% endblock %}
+{% block content %}
+<a href="/" class="back">← Zur Startseite</a>
+<section class="card internal-library" id="internal-documents">
+  <div class="section-title">
+    <div><h2>Interne Dokumente</h2><p>Preise und Grundlagen für alle Angebote.</p></div>
+    <span>{{ internal_documents|length }} {{ 'Datei' if internal_documents|length == 1 else 'Dateien' }}</span>
+  </div>
+
+  {% if import_error %}<p class="error" role="alert"><strong>Import nicht gespeichert:</strong> {{ import_error }} Bereits gespeicherte Daten bleiben erhalten.</p>{% endif %}
+
+  <form method="post" action="/internal-documents" enctype="multipart/form-data" class="library-upload">
+    <div class="library-upload-row">
+      <label for="library-files">Dateien hinzufügen<input id="library-files" type="file" name="files" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.eml,.png,.jpg,.jpeg,.tif,.tiff" multiple required aria-describedby="library-upload-hint"></label>
+      <button type="submit">Hochladen</button>
+    </div>
+    <p class="hint" id="library-upload-hint">Mehrere Dateien möglich. Strukturierte Material- und Kalkulationsdateien werden automatisch erkannt.</p>
+    <details class="library-options" {% if import_error %}open{% endif %}>
+      <summary>Upload-Optionen</summary>
+      <div class="library-option-fields">
+        <label for="library-type">Dokumenttyp<select id="library-type" name="document_type">{% for kind in ['Automatisch','Referenzdokument'] %}<option {% if upload_document_type|default('Automatisch') == kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+        <label class="check"><input type="checkbox" name="replace" {% if upload_replace %}checked{% endif %}>Vorhandene Material- und Kalkulationsdateien ersetzen</label>
+      </div>
+      <p class="hint">Referenzdokumente werden gespeichert und nicht für die Kalkulation importiert. Ersetzen aktualisiert Material- und Kalkulationsdateien nach erfolgreicher Prüfung.</p>
+    </details>
+  </form>
+
+  <p class="library-internal-note">Nur intern · Diese Dateien werden nicht automatisch an Kunden versendet.</p>
+
+  <div class="library-list-heading">
+    <h3>Gespeicherte Dateien</h3>
+    {% if structured.documents %}
+      {% if structured.ready %}<span class="library-state">Kalkulationsgrundlagen vollständig</span>
+      {% else %}<span class="library-state pending">Noch ergänzen: {% for kind in structured.missing %}{{ 'Materialkatalog' if kind == 'MATERIAL' else 'Kalkulationsgrundlagen' }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+    {% endif %}
+  </div>
+  <div class="internal-document-list">
+    {% for doc in internal_documents %}
+    {% set imported = structured.documents.get(doc.id) %}
+    <article class="library-document">
+      <div class="library-document-heading">
+        <div class="library-document-name">
+          <strong>{{ doc.original_name }}</strong>
+          <small>
+            {% if imported %}
+              {% if doc.document_type == 'Strukturdaten MATERIAL' %}Materialkatalog · {{ imported.counts.get('Artikel', 0) }} Artikel · {{ imported.counts.get('Baugruppen', 0) }} {{ 'Baugruppe' if imported.counts.get('Baugruppen', 0) == 1 else 'Baugruppen' }}
+              {% else %}Kalkulationsgrundlagen · {{ imported.counts.get('Leistungen', 0) }} Leistungen · {{ imported.counts.get('Zuschlaege', 0) }} Zuschlagsregeln{% endif %}
+            {% else %}{{ doc.document_type }}{% endif %}
+          </small>
+        </div>
+        <div class="row-actions">
+          {% if imported %}<a class="button secondary" href="/internal-documents/{{ doc.id }}/data">Daten prüfen</a>{% endif %}
+          <a class="button secondary" href="/internal-documents/{{ doc.id }}/download">Herunterladen</a>
+          <form method="post" action="/internal-documents/{{ doc.id }}/delete"><button class="danger">Löschen</button></form>
+        </div>
+      </div>
+    </article>
+    {% else %}<p class="empty">Noch keine internen Dokumente. Lade oben die ersten Dateien hoch.</p>{% endfor %}
+  </div>
+
+  <details class="library-help">
+    <summary>Welche Dateien kann ich verwenden?</summary>
+    <ul>
+      <li>Material- und Kalkulationsdateien als strukturierte XLSX-Dateien mit Metadaten und Strukturversion 1.0.0; leere Vorlagen zuerst befüllen.</li>
+      <li>Andere XLSX- und CSV-Dateien können unter „Upload-Optionen“ ausdrücklich als Referenz gespeichert werden.</li>
+      <li>Referenzunterlagen als PDF, Word, Text, E-Mail oder Bild.</li>
+    </ul>
+  </details>
+</section>
+{% endblock %}

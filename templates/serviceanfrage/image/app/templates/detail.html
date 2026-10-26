@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}{{ item.subject }}{% endblock %}
+{% block content %}
+{% set solved = item.status == 'Gelöst' %}
+{% set editable = item.status in ['Antwortentwurf', 'Freigegeben', 'Aktion erstellt', 'Rückfrage offen'] %}
+{% set csv_only = editable and csv_handoff %}
+{% set reply_error = customer_reply_error|default('') %}
+{% set reply_value = customer_reply_value|default('') %}
+{% set active_stage = 3 if reply_error or solved or item.processing_method or item.status in ['Freigegeben', 'Aktion erstellt', 'Rückfrage offen'] else (1 if item.status == 'Erfasst' else 2) %}
+{% set ai_draft = item.analysis_mode and 'LiteLLM' in item.analysis_mode %}
+{% set model_method_choice = ai_draft and (item.inquiry_needed is not none or item.direct_solution) %}
+{% set pending_inquiry = inquiry_action and item.status == 'Rückfrage offen' %}
+{% set method_labels = {'delegate': 'Intern weitergeben', 'inquire': 'Kundenrückfrage', 'complete': 'Anfrage abschließen'} %}
+{% set inquiry_history = actions|selectattr('data.inquiry')|list %}
+<a href="/intern" class="back">← Zur Arbeitsübersicht</a>
+<section class="hero compact service-hero">
+  <div><p class="eyebrow">{{ item.customer_name }}</p><h1>{{ item.subject }}</h1><p>{{ item.customer_email }} · Erfasst am {{ item.created_at[:10] }}</p></div>
+  <div class="process-actions">
+    <span class="badge" id="current-status">{% if solved %}Bearbeitung abgeschlossen{% else %}{{ status_labels.get(item.status, item.status) }}{% endif %}</span>
+    {% if solved %}<small>{{ 'Antwort versendet' if item.resolution_sent_at else 'Antwort noch nicht versendet' }}</small>{% endif %}
+    <form method="post" action="/requests/{{ item.id }}/delete" onsubmit="return confirm('Serviceanfrage einschließlich aller Entwürfe und Aktionen endgültig löschen?')"><button class="danger">Anfrage löschen</button></form>
+  </div>
+</section>
+<nav aria-label="Serviceanfrage"><ol class="steps service-steps">
+  {% for number, label, target in [(1, 'Anfrage analysieren', 'request'), (2, 'Weiterverarbeitung', 'review'), (3, 'Ausführung prüfen', 'resolution')] %}
+  <li class="{% if number == active_stage %}active{% elif number < active_stage %}done{% endif %}"><a href="#{{ target }}" {% if number == active_stage %}aria-current="step"{% endif %}>{{ number }}. {{ label }}</a></li>
+  {% endfor %}
+</ol></nav>
+
+<details class="card accordion service-stage" id="request" {% if active_stage == 1 %}open{% endif %}>
+  <summary><span><strong>1. Anfrage analysieren</strong></span><b>{{ 'Erfasst' if item.status == 'Erfasst' else 'Analysiert' }}</b></summary>
+  <div class="accordion-content">
+    <div class="original-request"><p>{{ item.request_text }}</p></div>
+    {% if item.status == 'Erfasst' %}
+    <form method="post" action="/requests/{{ item.id }}/analyze" data-analysis-form>
+      <button type="submit" data-busy-label="Anfrage wird analysiert …">{{ 'Mit KI analysieren' if analysis_uses_llm else 'Anfrage analysieren' }}</button>
+      <p class="analysis-progress" role="status" hidden>Die Anfrage wird analysiert. Das kann bis zu 90 Sekunden dauern.</p>
+    </form>
+    {% elif item.status in ['Antwortentwurf', 'Rückfrage offen'] or (item.status == 'Aktion erstellt' and item.processing_method == 'delegate' and item.selected_action in ['Materialbestellung', 'Vertriebsanfrage']) %}
+    <form method="post" action="/requests/{{ item.id }}/analyze" data-analysis-form onsubmit="return confirm('Die gespeicherten Entwürfe durch neue Vorschläge ersetzen? Eigene Änderungen werden überschrieben.')">
+      <input type="hidden" name="replace" value="true">
+      <button type="submit" class="secondary" data-busy-label="Vorschlag wird erneuert …">{{ 'KI-Vorschlag erneuern' if analysis_uses_llm else 'Antwortvorschlag erneuern' }}</button>
+      <p class="analysis-progress" role="status" hidden>Die Anfrage wird erneut analysiert. Das kann bis zu 90 Sekunden dauern.</p>
+    </form>
+    {% endif %}
+  </div>
+</details>
+
+<details class="card accordion service-stage" id="review" {% if active_stage == 2 %}open{% endif %}>
+  <summary><span><strong>2. Weiterverarbeitung</strong></span><b>{{ 'Abgeschlossen' if solved else method_labels.get(processing_method, '') if editable else 'Nach der Analyse' }}</b></summary>
+  <div class="accordion-content">
+    {% if item.category %}
+    <div class="analysis-overview">
+      <p class="eyebrow">Anliegen in Kürze</p>
+      <p class="request-summary">{% if ai_draft and not (item.analysis_summary|trim) %}KI-Zusammenfassung fehlt. Anfrage erneut analysieren.{% else %}{{ item.analysis_summary or item.request_text|truncate(240) }}{% endif %}</p>
+      {% if not ai_draft %}<p class="analysis-fallback" role="status">Ohne KI erstellt</p>{% endif %}
+      {% if item.spare_part_ref %}<p class="part-summary"><strong>{{ item.spare_part_ref }}</strong> · Bestand: {{ item.inventory_status }}</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if item.category %}
+    <dl class="processing-overview">
+      <div><dt>Kategorie</dt><dd>{{ item.category }}</dd></div>
+      <div><dt>Priorität</dt><dd>{{ item.priority }}</dd></div>
+      <div><dt>Weiterverarbeitung</dt><dd>{{ 'Anfrage abgeschlossen' if solved else method_labels.get(processing_method, 'Noch nicht eingeordnet') }}</dd></div>
+      {% if processing_method == 'delegate' and not solved %}<div><dt>Weitergabe als</dt><dd>{{ selected_forwarding_type }}</dd></div>{% endif %}
+    </dl>
+    {% endif %}
+    {% if editable %}
+    <details id="processing-adjustments" class="processing-adjustments">
+    <summary>Weiterverarbeitung ändern</summary>
+    <form id="processing-form" method="post" action="/requests/{{ item.id }}/processing" class="processing-form">
+      <div class="review-settings">
+        <label>Kategorie<select name="category">{% for category in categories %}<option {% if category == item.category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
+        <label>Priorität<select name="priority">{% for priority in priorities %}<option {% if priority == item.priority %}selected{% endif %}>{{ priority }}</option>{% endfor %}</select></label>
+      </div>
+      <fieldset class="processing-options"><legend>Weiterverarbeitung</legend>
+        {% for method, label in method_labels.items() %}
+        <label class="processing-option"><input type="radio" name="processing_method" value="{{ method }}" {% if method == processing_method %}checked{% endif %} required><strong>{{ label }}</strong>{% if method == recommended_method %}<span class="method-recommendation">{{ 'LLM-Empfehlung' if model_method_choice else 'Vorschlag' }}</span>{% endif %}</label>
+        {% endfor %}
+      </fieldset>
+      <div class="processing-forwarding" id="forwarding-selection" {% if processing_method != 'delegate' %}hidden{% endif %}>
+        <label>Weitergabe als<select name="action_type" id="forwarding-type">{% for action_type in forwarding_options %}<option value="{{ action_type }}" {% if action_type == selected_forwarding_type %}selected{% endif %}>{{ action_type }}</option>{% endfor %}</select></label>
+      </div>
+      <button type="submit">Änderungen übernehmen</button>
+    </form>
+    </details>
+    {% elif not solved %}<a class="next-step" href="#request">Anfrage analysieren</a>{% endif %}
+  </div>
+</details>
+
+<details class="card accordion service-stage" id="resolution" {% if active_stage == 3 %}open{% endif %}>
+  <summary><span><strong>3. Ausführung prüfen</strong></span><b>{% if solved %}{{ 'Versendet' if item.resolution_sent_at else 'E-Mail-Entwurf bereit' }}{% elif item.status == 'Aktion erstellt' %}Weitergabe vorbereitet{% elif item.status == 'Rückfrage offen' %}Rückfrage offen{% else %}{{ method_labels.get(processing_method, '') if editable else '' }}{% endif %}</b></summary>
+  <div class="accordion-content">
+    {% if reply_error and (csv_only or not (pending_inquiry and editable)) %}
+    <div class="customer-reply-feedback">
+      <p id="customer-reply-error" class="field-error" role="alert" {% if not reply_value %}tabindex="-1" autofocus{% endif %}>{{ reply_error }}</p>
+      {% if reply_value %}<label>Deine Kundenantwort<textarea rows="3" readonly autofocus aria-describedby="customer-reply-error">{{ reply_value }}</textarea></label>{% endif %}
+    </div>
+    {% endif %}
+    {% if csv_only %}
+    <div id="actions" class="action-list"><div><strong>{{ selected_forwarding_type }}</strong><a class="button" href="{{ csv_url }}">CSV herunterladen</a></div></div>
+    {% else %}
+    {% if editable and item.processing_method %}
+    <form id="response-form" method="post" action="/requests/{{ item.id }}/review" class="execution-form">
+      <input type="hidden" name="category" value="{{ item.category }}"><input type="hidden" name="priority" value="{{ item.priority }}">
+      <input type="hidden" name="processing_method" value="{{ processing_method }}"><input type="hidden" name="action_type" value="{{ selected_forwarding_type }}">
+      {% if processing_method == 'delegate' %}
+      <h2>{{ selected_forwarding_type }} vorbereiten</h2>
+      <label>Text für die interne Weitergabe<textarea name="internal_note" rows="9" minlength="5" maxlength="12000" required>{{ item.internal_note or '' }}</textarea></label>
+      {% elif processing_method == 'inquire' %}
+      <h2>Kundenrückfrage prüfen</h2>
+      <label>Rückfrage an den Kunden<textarea name="response_text" rows="10" minlength="5" required>{{ inquiry_text }}</textarea></label>
+      {% else %}
+      <h2>Kundenantwort prüfen</h2>
+      <label>Kundenantwort<textarea name="response_text" rows="10" minlength="5" required>{{ item.response_text or '' }}</textarea></label>
+      {% endif %}
+      <div class="execution-actions"><button type="submit" name="intent" value="save" class="secondary">Entwurf speichern</button><button type="submit" name="intent" value="{{ processing_method }}">{% if processing_method == 'delegate' %}Weitergabe als Entwurf erstellen{% elif processing_method == 'inquire' %}{{ 'Rückfrage aktualisieren' if pending_inquiry else 'Rückfrage vorbereiten' }}{% else %}Anfrage abschließen{% endif %}</button><a href="#processing-adjustments" class="next-step">Auswahl ändern</a></div>
+    </form>
+    {% elif solved %}<div class="original-request"><p>{{ item.response_text }}</p></div>
+    {% else %}<a class="next-step" href="#processing-adjustments">Weiterverarbeitung anpassen</a>{% endif %}
+
+    {% if inquiry_history %}
+    <section class="inquiry-history">
+      <h2>Kundenrückfragen</h2>
+      <div class="inquiry-content {% if pending_inquiry and editable %}has-prepared-inquiry{% endif %}">
+        <div class="inquiry-main inquiry-history-list">
+          {% for action in inquiry_history %}
+          <div class="inquiry-history-item"><div class="inquiry-state"><span class="badge">{% if action.status == 'Versandbereit' %}Entwurf bereit{% elif action.status == 'Wird versendet' %}Versand läuft{% else %}{{ action.status }}{% endif %}</span><span>An {{ action.data.recipient }}</span></div>{% if pending_inquiry and action.id == inquiry_action.id %}<p class="inquiry-question">{{ action.data.body }}</p>{% endif %}<div class="inquiry-email-actions"><a class="button secondary" href="/requests/{{ item.id }}/actions/{{ action.id }}/download">E-Mail herunterladen</a>{% if pending_inquiry and action.id == inquiry_action.id and action.status == 'Versandbereit' and smtp_configured %}<form method="post" action="/requests/{{ item.id }}/actions/{{ action.id }}/send"><button>Jetzt versenden</button></form>{% endif %}</div></div>
+          {% endfor %}
+        </div>
+        {% if pending_inquiry and editable %}
+        <form method="post" action="/requests/{{ item.id }}/customer-reply" class="customer-reply-form" data-analysis-form>
+          <input type="hidden" name="intent" value="analyze">
+          <h3>Kundenantwort erhalten?</h3>
+          <label>Neue Angaben des Kunden<textarea name="customer_reply" rows="3" minlength="1" maxlength="20000" required {% if reply_error %}aria-invalid="true" autofocus aria-describedby="customer-reply-error"{% endif %}>{{ reply_value }}</textarea></label>
+          {% if reply_error %}<p id="customer-reply-error" class="field-error" role="alert">{{ reply_error }}</p>{% endif %}
+          <button type="submit" class="secondary" data-busy-label="Antwort wird analysiert …">Antwort übernehmen und analysieren</button>
+          <p class="analysis-progress" role="status" hidden>Die Anfrage wird analysiert. Das kann bis zu 90 Sekunden dauern.</p>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <div id="actions">
+      <div class="action-list">{% for action in actions %}{% if action.status != 'Ersetzt' and not action.data.resolution and not action.data.inquiry %}<div><strong>{{ action.action_type }}</strong><div class="action-downloads">{% if action.action_type in csv_actions %}<a class="button" href="/requests/{{ item.id }}/actions/{{ action.id }}/csv-download">CSV herunterladen</a>{% else %}<a class="button secondary" href="/requests/{{ item.id }}/actions/{{ action.id }}/download">TXT herunterladen</a>{% endif %}</div></div>{% endif %}{% endfor %}</div>
+    </div>
+    {% if solved %}
+    <p class="send-status"><strong>Versandstatus:</strong> {{ 'Antwort versendet' if item.resolution_sent_at else 'Antwort noch nicht versendet' }}</p>
+    <div class="resolution-actions">{% for action in actions %}{% if action.data.resolution %}<div><span><strong>{{ action.data.subject }}</strong><small>An {{ action.data.recipient }} · {{ action.status }}</small></span><div class="resolution-buttons"><a class="button secondary" href="/requests/{{ item.id }}/actions/{{ action.id }}/download">E-Mail-Entwurf herunterladen</a>{% if action.status == 'Versandbereit' and not item.resolution_sent_at and smtp_configured %}<form method="post" action="/requests/{{ item.id }}/actions/{{ action.id }}/send"><button>Jetzt versenden</button></form>{% endif %}</div></div>{% endif %}{% endfor %}</div>
+    {% endif %}
+    {% endif %}
+  </div>
+</details>
+
+<details class="service-audit"><summary>Protokoll · {{ audits|length }} Ereignisse</summary><div class="audit"><ul>{% for audit in audits %}<li><time>{{ audit.created_at }}</time><strong>{{ audit.action }}</strong><span>{{ audit.details }}</span></li>{% endfor %}</ul></div></details>
+<script src="{{ url_for('static', path='/workflow.js') }}?v={{ static_version('workflow.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,18 @@
+<section id="offer-texts" aria-labelledby="offer-text-title">
+  {% if request.query_params.get('offer_saved') == 'text' %}<p class="offer-notice" role="status">Text gespeichert. Die Downloads sind aktualisiert.</p>{% endif %}
+  <h3 id="offer-text-title">Angebotstexte bearbeiten</h3>
+  <p class="hint">Textbereich auswählen, anpassen und speichern.</p>
+  {% if sections %}
+  {% set selected = (sections|selectattr('id','equalto',request.query_params.get('section','')|int(-1))|list|first) or (sections|first) %}
+  <div class="offer-workspace">
+    <nav class="offer-section-navigation" aria-label="Textbereich auswählen">
+      {% for section in sections %}<a href="/processes/{{ process.id }}?offer_view=texts&amp;section={{ section.id }}#offer" {% if section.id == selected.id %}aria-current="page"{% endif %}>{{ section.title }}</a>{% endfor %}
+    </nav>
+    <form method="post" action="/processes/{{ process.id }}/sections/{{ selected.id }}" class="offer-editor">
+      <label>Überschrift<input name="title" value="{{ selected.title }}" required></label>
+      <label>Inhalt<textarea name="content" rows="12" required>{{ selected.content }}</textarea></label>
+      <button>Text speichern</button>
+    </form>
+  </div>
+  {% else %}<p class="empty">Noch keine Angebotstexte vorhanden.</p>{% endif %}
+</section>

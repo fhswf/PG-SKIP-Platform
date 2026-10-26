@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Vorlage {{ template.name }}{% endblock %}
+{% block content %}
+<a href="/templates" class="back">← Zur Vorlagenbibliothek</a>
+<section class="hero compact">
+  <div><p class="eyebrow">Vorlagenbibliothek</p><h1>{{ template.name }}</h1><p>{{ template.description or 'Keine Beschreibung hinterlegt.' }}</p></div>
+  <span class="badge large">{{ template.usage_count }} Verwendung(en)</span>
+</section>
+
+<section class="card">
+  <h2>Name und Beschreibung</h2>
+  <form method="post" action="/templates/{{ template.id }}/metadata" class="stacked-form">
+    <label>Anzeigename<input name="display_name" value="{{ template.name }}" required></label>
+    <label>Beschreibung<textarea name="description" rows="4">{{ template.description }}</textarea></label>
+    <button class="secondary">Metadaten speichern</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Vorlage bearbeiten</h2>
+  <p class="hint">Bearbeite die Vorlage direkt im Dokument. Grundformatierungen und Tabellen werden gespeichert.</p>
+  <form method="post" action="/templates/{{ template.id }}/content" class="stacked-form" id="document-form">
+    <input type="hidden" name="revision" value="{{ preview.revision }}">
+    {% include "document_editor.html" %}
+    <div class="template-actions"><button type="submit">Änderungen speichern</button><a class="button secondary" href="/templates/{{ template.id }}/download">DOCX herunterladen</a></div>
+    <noscript>Zum Bearbeiten und Speichern bitte JavaScript aktivieren.</noscript>
+  </form>
+  <script src="{{ url_for('static', path='/document-editor.js') }}" defer></script>
+</section>
+{% endblock %}

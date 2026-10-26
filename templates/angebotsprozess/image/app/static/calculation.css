@@ -1,0 +1,94 @@
+#calculation h3 { margin: 28px 0 12px; }
+#calculation .requirement-item, #calculation .inventory-item { margin-bottom: 12px; }
+#calculation .calculation-line-form { display: grid; gap: 12px; }
+#calculation .section-action { display: flex; gap: 10px; align-items: center; }
+#calculation .form-grid { margin-bottom: 14px; }
+.calculation-table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+.calculation-table th, .calculation-table td { border-bottom: 1px solid #d8e1e4; padding: 10px; text-align: left; }
+.calculation-table th:last-child, .calculation-table td:last-child { text-align: right; }
+.calculation-overview { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 24px; background: #f1f7f8; border: 1px solid var(--line); border-radius: 10px; }
+.calculation-overview.is-approved { background: #edf7f3; }
+.calculation-price { display: grid; gap: 5px; }
+.calculation-price > strong { font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.3; color: #073c4b; }
+.calculation-price > strong span { font-size: .65em; }
+.calculation-eyebrow, .calculation-price > span:last-child { color: #526e7a; font-size: .9rem; }
+.calculation-keyfigures { display: grid; gap: 12px; margin: 0; min-width: 240px; }
+.calculation-keyfigures > div { display: flex; justify-content: space-between; gap: 20px; }
+.calculation-keyfigures dt { color: #526e7a; }
+.calculation-keyfigures dd { margin: 0; font-weight: 600; white-space: nowrap; }
+#calculation .calculation-scope h3 { margin-top: 22px; font-size: 1rem; }
+.calculation-scope ul { padding-left: 20px; }
+.calculation-scope li { margin: 6px 0; }
+.calculation-notice { margin: 16px 0; border-radius: 8px; }
+.calculation-notice ul { margin: 8px 0; }
+.calculation-approval { margin: 22px 0; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.calculation-approved { margin: 18px 0; }
+.calculation-disclosure { margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; }
+.calculation-disclosure > summary { padding: 15px 16px; cursor: pointer; color: #073c4b; font-weight: 600; }
+.calculation-disclosure > summary > span { float: right; margin-left: 12px; color: #647d89; font-size: .85rem; font-weight: 400; }
+.calculation-disclosure[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.calculation-disclosure > :not(summary) { margin-left: 16px; margin-right: 16px; }
+.calculation-disclosure > :last-child { margin-bottom: 16px; }
+.calculation-disclosure > .preview-table-wrap { margin: 0; }
+.calculation-disclosure > .calculation-table { width: calc(100% - 32px); }
+.structured-selection { margin: 18px 0; }
+.structured-assembly { padding: 14px; border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; }
+.structured-assembly-choice { display: flex; gap: 20px; align-items: center; justify-content: space-between; }
+.structured-assembly-choice > .check { flex: 1; }
+.structured-quantity { min-width: 110px; max-width: 170px; }
+.calculation-source { margin: 8px 0; font-size: .86rem; font-weight: 400; text-align: left; }
+.calculation-source > summary { color: #3a6879; cursor: pointer; white-space: nowrap; }
+.calculation-source-content { max-height: 240px; overflow: auto; overflow-wrap: anywhere; padding: 10px 12px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; background: #f7fafb; font-weight: 400; line-height: 1.5; }
+.calculation-source-content p { margin: 0 0 12px; }
+.calculation-source-content p:last-child { margin-bottom: 0; }
+.calculation-source-content small.source { display: block; }
+#calculation .source, #calculation .source-list { white-space: normal; overflow-wrap: anywhere; }
+.calculation-compact-table { width: 100%; table-layout: auto; }
+.calculation-compact-table th, .calculation-compact-table td { padding: 12px; vertical-align: top; }
+.calculation-compact-table td:first-child { min-width: 140px; }
+.calculation-compact-table td:last-child { width: 130px; max-width: 260px; }
+.calculation-compact-table .calculation-source { margin: 0; }
+.calculation-number { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calculation-table th { font-weight: 500; }
+.calculation-table td { white-space: nowrap; vertical-align: top; font-variant-numeric: tabular-nums; }
+.calculation-table th:first-child { text-align: left; width: 65%; }
+.calculation-total th, .calculation-total td { font-weight: 700; border-top: 2px solid var(--line); }
+.calculation-disclosure summary:focus-visible, .calculation-source summary:focus-visible { outline: 3px solid #138a81; outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 640px) {
+  .calculation-overview { flex-direction: column; align-items: stretch; padding: 18px; gap: 20px; }
+  .calculation-keyfigures { min-width: 0; }
+  .calculation-disclosure > summary > span { float: none; display: block; margin: 5px 0 0 18px; }
+  .structured-assembly-choice { flex-direction: column; align-items: stretch; gap: 8px; }
+  .structured-quantity { max-width: none; }
+  .calculation-approval .section-action { align-items: stretch; flex-direction: column; }
+  .calculation-approval button { width: 100%; }
+  .calculation-source-content { max-height: 200px; }
+}
+.calculation-explanation{margin:22px 0;padding:20px;border:1px solid var(--line);border-radius:10px;background:#fafcfc}
+.calculation-explanation>h3{margin-top:0}
+.calculation-explanation-steps{display:grid;gap:16px;padding-left:22px}
+.calculation-explanation-steps p{margin:5px 0}
+.calculation-formula{font-variant-numeric:tabular-nums;font-weight:600;color:var(--navy);overflow-wrap:anywhere}
+#calculation .calculation-explanation h3{margin-top:0}
+.calculation-explanation>p,.calculation-explanation-steps{max-width:78ch}
+.calculation-recovery{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0 2px}
+.calculation-recovery label{min-width:170px;max-width:280px}
+.calculation-recovery button{white-space:normal}
+.calculation-download-note{margin:20px 0 0;color:#526e7a;font-size:.86rem}
+#calculation .calculation-evidence h3{margin-top:14px;font-size:.9rem}
+.calculation-evidence{font-size:.82rem;color:#526e7a;overflow-wrap:anywhere}
+.calculation-evidence ul{display:grid;gap:5px;padding-left:18px}
+@media(max-width:600px){.calculation-explanation{padding:14px}.calculation-explanation-steps{padding-left:18px}}
+@media(max-width:600px){.calculation-recovery{align-items:stretch;flex-direction:column}.calculation-recovery label{max-width:none}}
+.cost-breakdown{margin-top:24px;background:#fff}
+.cost-breakdown-content{min-width:0}
+.cost-group+.cost-group{margin-top:24px}
+.cost-group h4{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0 10px;color:var(--navy)}
+.cost-group h4 span{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cost-components{width:100%;border-collapse:collapse;font-size:.85rem}
+.cost-components th,.cost-components td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top;font-variant-numeric:tabular-nums}
+.cost-components th{color:#526e7a;font-weight:600}
+.cost-components th:first-child,.cost-components td:first-child{text-align:left;width:42%;overflow-wrap:anywhere}
+.cost-components td:not(:first-child){white-space:nowrap}
+.cost-breakdown-total{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:24px 0 4px;padding-top:16px;border-top:2px solid var(--line);color:var(--navy)}
+@media(max-width:760px){.cost-components thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.cost-components,.cost-components tbody,.cost-components tr,.cost-components td{display:block}.cost-components tr{padding:12px 0;border-bottom:1px solid var(--line)}.cost-components td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0}.cost-components td:first-child{display:block;width:auto;font-weight:600;padding-bottom:8px}.cost-components td:not(:first-child){white-space:normal;text-align:right}.cost-components td:not(:first-child)::before{content:attr(data-label);color:#526e7a;text-align:left;flex-shrink:0}}

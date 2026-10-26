@@ -1,0 +1,19 @@
+      <input type="hidden" name="content_html" id="document-content">
+      <div class="word-editor">
+        <div class="editor-placeholders">
+          <strong>Platzhalter einfügen</strong>
+          <div class="placeholder-list">{% for placeholder in supported_placeholders|default(preview.supported_placeholders) %}<button type="button" class="secondary" data-placeholder="{{ placeholder }}" aria-label="{{ placeholder }} einfügen">{{ placeholder }}</button>{% endfor %}</div>
+          <p class="hint">Per Klick an der Cursorposition einfügen. Im Text kannst du Platzhalter bearbeiten, ersetzen oder löschen. Die aufgeführten Platzhalter werden beim Erstellen des Angebots automatisch ausgefüllt.</p>
+        </div>
+        <div class="editor-toolbar" role="toolbar" aria-label="Textformatierung">
+          <button type="button" data-command="bold" aria-label="Fett"><strong>F</strong></button>
+          <button type="button" data-command="italic" aria-label="Kursiv"><em>K</em></button>
+          <button type="button" data-command="underline" aria-label="Unterstrichen"><u>U</u></button>
+          <button type="button" data-command="formatBlock" data-value="p">Text</button>
+          <button type="button" data-command="formatBlock" data-value="h2">Überschrift</button>
+          <button type="button" data-command="insertUnorderedList">Aufzählung</button>
+          <button type="button" data-command="undo">Rückgängig</button>
+          <button type="button" data-command="redo">Wiederholen</button>
+        </div>
+        <div class="document-canvas" id="document-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Vorlageninhalt" spellcheck="true">{{ preview.editor_html|safe }}</div>
+      </div>

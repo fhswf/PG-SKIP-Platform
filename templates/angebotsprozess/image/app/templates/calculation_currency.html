@@ -1,0 +1,12 @@
+{% set profile_currencies = structured_options.get('profile_currencies', []) %}
+<strong>Vorgang in {{ process.currency }}; Kalkulationsgrundlagen in {{ profile_currencies|join(', ') }}.</strong>
+<p>Für die automatische Berechnung müssen Vorgang und Kalkulationsprofil dieselbe Währung verwenden.</p>
+<form method="post" action="/processes/{{ process.id }}/calculation/currency" class="calculation-recovery">
+  {% if profile_currencies|length == 1 %}
+  <input type="hidden" name="currency" value="{{ profile_currencies[0] }}">
+  <button {% if busy %}disabled{% endif %}>In {{ profile_currencies[0] }} neu berechnen</button>
+  {% else %}
+  <label>Angebotswährung<select name="currency" required>{% for currency in profile_currencies %}<option>{{ currency }}</option>{% endfor %}</select></label>
+  <button {% if busy %}disabled{% endif %}>Mit gewählter Währung neu berechnen</button>
+  {% endif %}
+</form>

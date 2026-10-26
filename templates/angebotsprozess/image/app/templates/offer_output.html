@@ -1,0 +1,44 @@
+{% set offer_view = request.query_params.get('offer_view', 'documents') %}
+{% if offer_view not in ['documents', 'texts', 'email'] %}{% set offer_view = 'documents' %}{% endif %}
+<details class="card accordion" id="offer" data-accordion-id="exports" {% if 'offer_view' in request.query_params %}data-force-open="true"{% endif %} {% if artifacts or 'offer_view' in request.query_params %}open{% endif %}>
+  <summary class="accordion-summary"><span><strong>4. Angebot ausgeben</strong><small>Dokumente herunterladen und bei Bedarf bearbeiten</small></span><span class="summary-count">{{ artifacts|length }} Dokumente</span></summary>
+  <div class="accordion-content">
+    <nav class="offer-navigation" aria-label="Angebotsausgabe">
+      {% for view,label in [('documents','Dokumente'),('texts','Texte bearbeiten'),('email','E-Mail vorbereiten')] %}
+      <a href="/processes/{{ process.id }}?offer_view={{ view }}#offer" {% if offer_view == view %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    {% if offer_view == 'texts' %}
+      {% include 'offer_texts.html' %}
+    {% elif offer_view == 'email' %}
+      {% include 'offer_email.html' %}
+    {% else %}
+      <div id="exports">
+        <div class="offer-downloads">
+          {% for kind,description in [('Angebot','Angebotsentwurf mit Lieferumfang und Gesamtpreis.'),('Technische Beschreibung','Technische Ausführung und vereinbarte Leistungen.')] %}
+          {% set document = artifacts|selectattr('artifact_type','equalto',kind)|list|first %}
+          {% if document %}
+          <article class="offer-document{% if kind == 'Angebot' %} offer-document-primary{% endif %}">
+            <div class="offer-document-title"><h3>{{ kind }}</h3><span class="offer-format">DOCX</span></div>
+            <p>{{ description }}</p>
+            {% if kind == 'Technische Beschreibung' %}
+              {% if technical_description and technical_description.mode != 'LiteLLM' and technical_description.warning %}<p class="technical-generation-note" role="status">{{ technical_description.warning }}</p>{% endif %}
+              {% if technical_llm_available and (not technical_description or technical_description.mode != 'LiteLLM') %}
+              <form method="post" action="/processes/{{ process.id }}/technical-description" class="technical-generation-form" onsubmit="const button=this.querySelector('button');button.disabled=true;button.textContent='Beschreibung wird erstellt …';">
+                <button class="secondary" {% if busy or price_explanation_pending %}disabled{% endif %}>Mit LLM formulieren</button>
+              </form>
+              {% endif %}
+            {% endif %}
+            <a class="button{% if kind != 'Angebot' %} secondary{% endif %} offer-document-action" href="/processes/{{ process.id }}/artifacts/{{ document.id }}">{{ 'Angebot' if kind == 'Angebot' else 'Beschreibung' }} herunterladen ↓</a>
+          </article>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% for document in artifacts if document.artifact_type == 'Materialvorschlag' %}
+        <div class="offer-internal-download"><a href="/processes/{{ process.id }}/artifacts/{{ document.id }}">Interne Kalkulation herunterladen (XLSX)</a><span>Stückliste, Kosten und Quellen · nur intern</span></div>
+        {% endfor %}
+        {% if not artifacts %}<p class="empty">Nach der Dokumentverarbeitung stehen hier die Angebotsdokumente bereit.</p>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+</details>

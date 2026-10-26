@@ -1,0 +1,22 @@
+<details class="card accordion" id="requirements" data-accordion-id="requirements" {% if process.status in ['Analyse läuft', 'Anforderungen zu prüfen', 'Anforderungen freigegeben'] %}open{% endif %}>
+  <summary class="accordion-summary"><span><strong>2. Anforderungen prüfen</strong><small>Einzeln öffnen, bearbeiten und freigeben</small></span><span class="summary-count">{{ requirements|length }} Fundstellen</span></summary>
+  <div class="accordion-content">
+    <p>{% if review_count %}{{ review_count }} von {{ requirements|length }} Anforderungen sind noch offen.{% elif requirements %}{{ requirements|length }} Anforderungen übernommen. Prüfe insbesondere Lieferumfang, Beistellungen und offene Punkte.{% else %}Nach der Analyse kannst du hier die erkannten Anforderungen prüfen.{% endif %}</p>
+    <div class="compact-list">
+    {% for req in requirements %}
+      <details class="requirement-item">
+        <summary><span class="category-chip">{{ req.category }}</span><span class="item-preview">{{ req.requirement_text }}</span><span class="confidence">{% if req.approved %}Übernommen{% else %}Offen{% endif %}</span></summary>
+        <form method="post" action="/processes/{{ process.id }}/requirements/{{ req.id }}" class="requirement">
+          <div class="requirement-meta"><select name="category" aria-label="Kategorie">{% for category in requirement_categories %}<option value="{{ category }}" {% if req.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select><span>{{ (req.confidence * 100)|round|int }} % Konfidenz</span></div>
+          <textarea name="requirement_text" required>{{ req.requirement_text }}</textarea>
+          <label>Typ<select name="kind">{% for kind in ['Anforderung','Option','Klärungspunkt'] %}<option {% if req.kind == kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+          <div class="source">{% set sources = req.source_locator|workbook_sources %}Quelle: {% if sources %}{{ sources|join('; ') }}{% else %}{{ document_names.get(req.document_id,'Kundenunterlagen') }}{% endif %}</div>
+          <label class="check"><input type="checkbox" name="approved" {% if req.approved %}checked{% endif %}> einzeln geprüft</label>
+          <button class="secondary">Änderung speichern</button>
+        </form>
+      </details>
+    {% else %}<p class="empty">Nach der Analyse erscheinen hier die extrahierten Anforderungen samt Quelle.</p>{% endfor %}
+    </div>
+    <p class="internal-data-note"><a href="/internal-documents">Interne Preis- und Kalkulationsgrundlagen verwalten</a> · {{ internal_document_count }} Dokument(e)</p>
+  </div>
+</details>

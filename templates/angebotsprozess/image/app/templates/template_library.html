@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Vorlagenbibliothek{% endblock %}
+{% block content %}
+<a href="/" class="back">← Zur Startseite</a>
+  <section class="card template-library" id="templates">
+    <div class="template-library-heading">
+      <h2>Vorlagenbibliothek</h2>
+      <p>Angebotsvorlagen erstellen, hochladen und wiederverwenden.</p>
+    </div>
+    <div class="template-library-options">
+      <section class="template-create" aria-labelledby="template-create-heading">
+        <h3 id="template-create-heading">Neue Vorlage</h3>
+        <p>Im Online-Editor mit einer leeren Vorlage beginnen.</p>
+        <a class="button" href="/templates/new">Vorlage online erstellen</a>
+      </section>
+      <section class="template-import" aria-labelledby="template-import-heading">
+        <h3 id="template-import-heading">Vorhandene DOCX-Vorlage hochladen</h3>
+        <form method="post" action="/templates" enctype="multipart/form-data" class="template-upload">
+          <label>DOCX-Datei<input type="file" name="file" accept=".docx" required></label>
+          <div class="template-upload-fields">
+            <label>Anzeigename <span>(optional)</span><input name="display_name" maxlength="150" placeholder="Dateiname wird übernommen"></label>
+            <label>Beschreibung <span>(optional)</span><textarea name="description" rows="2" maxlength="1000" placeholder="Wofür ist diese Vorlage gedacht?"></textarea></label>
+          </div>
+          <button type="submit">Vorlage hochladen</button>
+        </form>
+      </section>
+    </div>
+    <div class="template-list-heading">
+      <h3>Gespeicherte Vorlagen</h3>
+      <span>{{ reusable_templates|length }} {% if reusable_templates|length == 1 %}Vorlage{% else %}Vorlagen{% endif %}</span>
+    </div>
+    <div class="template-list">
+      {% for tpl in reusable_templates %}
+      <div class="template-entry">
+        <span><strong>{{ tpl.name }}</strong>{% if tpl.description %}<small>{{ tpl.description }}</small>{% endif %}<small>Aktualisiert {{ (tpl.updated_at or tpl.created_at)[:10] }}{% if tpl.usage_count %} · in {{ tpl.usage_count }} {% if tpl.usage_count == 1 %}Vorgang{% else %}Vorgängen{% endif %} verwendet{% endif %}</small></span>
+        <div class="template-entry-actions">
+          <a class="button secondary" href="/templates/{{ tpl.id }}">Bearbeiten</a>
+          <form method="post" action="/templates/{{ tpl.id }}/delete" onsubmit="return confirm('Vorlage wirklich löschen?')">
+            <button type="submit" class="danger" aria-label="Vorlage {{ tpl.name }} löschen" {% if tpl.usage_count %}disabled title="Die Vorlage wird noch in Vorgängen verwendet und kann deshalb nicht gelöscht werden."{% endif %}>Löschen</button>
+          </form>
+        </div>
+      </div>
+      {% else %}<p class="empty">Noch keine eigene Vorlage gespeichert.</p>{% endfor %}
+    </div>
+  </section>
+{% endblock %}

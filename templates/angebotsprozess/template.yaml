@@ -1,0 +1,124 @@
+apiVersion: platform.skip.io/v1alpha1
+kind: AppTemplate
+metadata:
+  name: angebotsprozess
+
+spec:
+  displayName: Angebotsprozess
+  summary: Kundendokumente analysieren und Angebotsentwürfe erstellen
+  version: 1.3.0
+  author: SKIP Platform Team
+  categories: [sales]
+  tags: [documents, sales, automation, offer-generation]
+  description:
+    format: markdown
+    file: README.md
+
+  parameters:
+    - name: llmAccess
+      displayName: LiteLLM verwenden
+      description: Die Plattform erzeugt automatisch einen LLM-Zugang. Bei Deaktivierung arbeitet die Anwendung mit lokalen Regeln und Dokumentensuche.
+      type: boolean
+      default: true
+    - name: llmModel
+      displayName: LiteLLM-Modell
+      description: Modellalias des Plattform-Gateways; wird nur bei aktiviertem LiteLLM verwendet.
+      type: enum
+      default: mistral-small
+      values:
+        - name: mistral-small
+          displayName: Mistral Small
+        - name: mistral-large
+          displayName: Mistral Large
+    - name: storageSize
+      displayName: Persistenter Speicher
+      type: string
+      pattern: "^[0-9]+(Mi|Gi)$"
+      default: 20Gi
+    - name: image
+      displayName: Container-Image
+      description: Aus image/Dockerfile gebautes und im Cluster verfügbares Image.
+      type: string
+      default: ghcr.io/fhswf/pg-skip-applications/angebotsprozess:latest
+      advanced: true
+    - name: defaultUser
+      displayName: Standardbenutzer
+      description: Zuordnung der Daten ohne vorgeschaltete Mitarbeiteranmeldung.
+      type: string
+      default: developer@skip.de
+      advanced: true
+    - name: smtpHost
+      displayName: SMTP-Server
+      description: Optionaler Mailserver. disabled deaktiviert den Versand.
+      type: string
+      default: disabled
+      advanced: true
+    - name: smtpPort
+      displayName: SMTP-Port
+      type: integer
+      default: 587
+      minimum: 1
+      maximum: 65535
+      advanced: true
+    - name: smtpFrom
+      displayName: E-Mail-Absender
+      type: string
+      default: angebote@skip.local
+      advanced: true
+    - name: smtpStartTls
+      displayName: SMTP STARTTLS verwenden
+      type: boolean
+      default: true
+      advanced: true
+
+  capabilities:
+    - name: llm
+      type: llm-access
+      class: standard
+      when: ${parameters.llmAccess}
+      properties:
+        models: ["${parameters.llmModel}"]
+
+  components:
+    - name: web
+      image: ${parameters.image}
+      ports:
+        - name: http
+          containerPort: 8080
+      expose:
+        - name: http
+          type: tcp
+          port: http
+      env:
+        - name: DATA_DIR
+          value: /data
+        - name: DEFAULT_USER
+          value: ${parameters.defaultUser}
+        - name: LITELLM_ENABLED
+          value: ${parameters.llmAccess}
+        - name: LITELLM_MODEL
+          value: ${parameters.llmModel}
+        - name: SMTP_HOST
+          value: ${parameters.smtpHost}
+        - name: SMTP_PORT
+          value: ${parameters.smtpPort}
+        - name: SMTP_FROM
+          value: ${parameters.smtpFrom}
+        - name: SMTP_STARTTLS
+          value: ${parameters.smtpStartTls}
+
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 4Gi
+      storage:
+        size: ${parameters.storageSize}
+        mountPath: /data
+      bindings:
+        - capability: llm
+          env:
+            endpoint: LITELLM_BASE_URL
+            credential: LITELLM_API_KEY

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div><p class="eyebrow">Service & After Sales</p><h1>Serviceanfragen</h1><p>Anfrage öffnen, Antwort prüfen, abschließen oder weitergeben.</p></div>
+  <span class="user">{{ owner }}</span>
+</section>
+
+<nav class="service-tools" aria-label="Serviceverwaltung"><a class="button" href="/anfrage" target="_blank" rel="noopener">Neue Anfrage erfassen ↗</a><a href="/inventory">Ersatzteilbestand ({{ inventory_count }})</a><a href="/knowledge">Wissensbasis ({{ knowledge_count }})</a></nav>
+<section id="service-requests">
+  <div class="section-title"><h2>Arbeitsübersicht</h2><span>{{ requests|length }} von {{ total_count }}</span></div>
+  <nav class="quick-filters" aria-label="Schnellfilter"><a class="button secondary" href="/intern#service-requests" {% if not filters.status and not filters.priority %}aria-current="page"{% endif %}>Alle</a><a class="button secondary" href="/intern?status=open#service-requests" {% if filters.status == 'open' and not filters.priority %}aria-current="page"{% endif %}>Offen</a><a class="button secondary" href="/intern?status=open&amp;priority=hoch#service-requests" {% if filters.status == 'open' and filters.priority == 'hoch' %}aria-current="page"{% endif %}>Hohe Priorität · offen</a><a class="button secondary" href="/intern?status=Gel%C3%B6st#service-requests" {% if filters.status == 'Gelöst' %}aria-current="page"{% endif %}>Gelöst</a></nav>
+  <form method="get" action="/intern#service-requests" class="card request-filters">
+    <label class="search">Suche<input type="search" name="q" value="{{ filters.q }}" placeholder="Betreff, Kunde, E-Mail oder Anfrage-Text"></label>
+    <label>Status<select name="status"><option value="">Alle Status</option><option value="open" {% if filters.status == 'open' %}selected{% endif %}>Offen</option>{% for value, label in statuses.items() %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <details class="filter-options" {% if filters.category or filters.priority or filters.sort != 'updated' %}open{% endif %}>
+      <summary>Weitere Filter und Sortierung</summary>
+      <div>
+        <label>Kategorie<select name="category"><option value="">Alle Kategorien</option>{% for value in categories %}<option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ value }}</option>{% endfor %}<option value="unassigned" {% if filters.category == 'unassigned' %}selected{% endif %}>Noch nicht zugeordnet</option></select></label>
+        <label>Priorität<select name="priority"><option value="">Alle Prioritäten</option>{% for value in priorities %}<option value="{{ value }}" {% if filters.priority == value %}selected{% endif %}>{{ value }}</option>{% endfor %}<option value="unassigned" {% if filters.priority == 'unassigned' %}selected{% endif %}>Noch nicht zugeordnet</option></select></label>
+        <label>Sortierung<select name="sort">{% for value, label in sort_options.items() %}<option value="{{ value }}" {% if filters.sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      </div>
+    </details>
+    <div class="filter-actions"><button>Filter anwenden</button><a class="button secondary" href="/intern#service-requests">Zurücksetzen</a></div>
+  </form>
+  <div class="request-list">
+    {% for item in requests %}
+    <article class="request-card">
+      <a class="request-card-main" href="/requests/{{ item.id }}"><span><strong>{{ item.subject }}</strong><small>{{ item.customer_name }} · {{ item.created_at[:10] }}</small></span><span class="request-meta">{% if item.category %}<b>{{ item.category }}</b>{% endif %}{% if item.priority %}<b class="priority {{ item.priority }}">{{ item.priority }}</b>{% endif %}<em>{{ status_labels.get(item.status, item.status) }}</em>{% if item.status == 'Gelöst' %}<em>{{ 'Antwort versendet' if item.resolution_sent_at else 'Antwort noch nicht versendet' }}</em>{% endif %}</span></a>
+      {% if request_actions.get(item.id) %}
+      <ul class="request-follow-ups" aria-label="Folgeaktionen zu {{ item.subject }}">
+        {% for action in request_actions[item.id] %}
+        <li><a href="/requests/{{ item.id }}#actions"><span class="follow-up-marker" aria-hidden="true">↳</span><span><strong>{{ action.action_type }}</strong><small>Erstellt am {{ action.created_at[:10] }} · {{ action.status }}{% if action.status == 'Entwurf' %} · noch nicht übermittelt{% endif %}</small></span><span class="follow-up-open">Ansehen →</span></a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </article>
+    {% else %}<p class="empty">{% if total_count %}Keine Serviceanfragen passen zu den gewählten Filtern.{% else %}Noch keine Serviceanfragen erfasst.{% endif %}</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

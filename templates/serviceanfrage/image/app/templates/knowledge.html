@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Wissensbasis{% endblock %}
+{% block content %}
+<a href="/intern" class="back">← Zur Startseite</a>
+<div>
+  <section class="card" id="knowledge">
+    <div class="section-title"><div><h2>Wissensbasis</h2><p>Handbücher, Servicehinweise und interne Dokumente.</p></div><span>{{ documents|length }}</span></div>
+    <form method="post" action="/knowledge" enctype="multipart/form-data" class="upload-form">
+      <input type="file" name="file" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.png,.jpg,.jpeg,.tif,.tiff" required>
+      <button>Dokument hochladen</button>
+    </form>
+    <div class="managed-list">
+      {% for doc in documents %}<div><span><strong>{{ doc.original_name }}</strong><small>{{ doc.extraction_status }} · SHA-256 {{ doc.sha256[:10] }}…</small></span><span class="row-actions"><a class="button secondary" href="/knowledge/{{ doc.id }}/download">Öffnen</a><form method="post" action="/knowledge/{{ doc.id }}/delete" onsubmit="return confirm('Wissensdokument löschen?')"><button class="danger">Löschen</button></form></span></div>{% else %}<p class="empty">Noch keine Wissensdokumente.</p>{% endfor %}
+    </div>
+  </section>
+
+
+</div>
+{% endblock %}
