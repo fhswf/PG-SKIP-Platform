@@ -47,8 +47,8 @@ spec:
       class: standard
       properties:
         models:
-          - mistral-small
-          - mistral-large
+          - mistral/mistral-small
+          - mistral/mistral-large
 
   # Zwei Komponenten: die Web-UI und ihre Datenbank. Jede wird zu einer eigenen
   # Application-Instanz (`<app>-open-webui`, `<app>-postgres`) mit Deployment,
