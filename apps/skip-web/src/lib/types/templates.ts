@@ -44,3 +44,20 @@ export type TemplateDetails = TemplateSummary & {
 	configurationSchema: Record<string, unknown>;
 	formHints: Record<string, unknown>;
 };
+
+// Antworten von skip-api /api/template-sources (nur fuer Admins).
+export type TemplateSource = {
+	name: string;
+	type: 'local' | 'github';
+	repository: string | null;
+	ref: string | null;
+	path: string | null;
+	editable: boolean;
+};
+
+export type TemplateReloadResult = { templates: number; errors: string[] };
+
+export type TemplateSourceMutationResult = {
+	source: TemplateSource;
+	reload: TemplateReloadResult;
+};

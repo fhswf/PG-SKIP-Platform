@@ -142,11 +142,24 @@ def load_sources_file(path: Path) -> TemplateSourcesConfig:
         ) from exc
 
 
-def load_template_loaders_from_env(default_root: Path) -> list[TemplateLoader]:
-    """Reihenfolge: TEMPLATE_SOURCES_FILE, TEMPLATE_SOURCES, TEMPLATES_DIR."""
-    cache_dir = Path(
+def template_cache_dir_from_env() -> Path:
+    return Path(
         os.environ.get("TEMPLATES_CACHE_DIR", "").strip() or DEFAULT_CACHE_DIR
     )
+
+
+def load_template_loaders_from_env(default_root: Path) -> list[TemplateLoader]:
+    cache_dir = template_cache_dir_from_env()
+    return [
+        build_loader(spec, cache_dir)
+        for spec in load_source_specs_from_env(default_root)
+    ]
+
+
+def load_source_specs_from_env(
+    default_root: Path,
+) -> list[LocalSourceSpec | GitHubSourceSpec]:
+    """Reihenfolge: TEMPLATE_SOURCES_FILE, TEMPLATE_SOURCES, TEMPLATES_DIR."""
     sources_file = os.environ.get("TEMPLATE_SOURCES_FILE", "").strip()
     shorthand = os.environ.get("TEMPLATE_SOURCES", "").strip()
 
@@ -169,7 +182,7 @@ def load_template_loaders_from_env(default_root: Path) -> list[TemplateLoader]:
         root = os.environ.get("TEMPLATES_DIR", "").strip() or str(default_root)
         specs = [LocalSourceSpec(name="local", path=root)]
 
-    return [build_loader(spec, cache_dir) for spec in specs]
+    return specs
 
 
 def build_loader(

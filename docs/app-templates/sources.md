@@ -85,7 +85,11 @@ TEMPLATE_SOURCES="github:fhswf/skip-templates@v1.3.0#templates,local:/srv/extra"
 
 Das Helm-Chart (`deploy/apps/skip-api`) schreibt `templateSources` aus den Values
 in die ConfigMap `skip-api-template-sources` und setzt `TEMPLATE_SOURCES_FILE`.
-Default ist dieses Repo auf GitHub. Lokal überschreibt der `Tiltfile` die Quellen
+Default ist die Quelle `builtin` (`type: local`, `path: /app/templates`): Der
+Image-Build (`.github/workflows/build-images.yaml`) baut den `templates/`-Ordner
+des Repos in das skip-api-Image ein. Der Katalog hat damit denselben Stand wie der
+Image-Tag und braucht keinen Zugriff auf GitHub; GitHub-Quellen lassen sich
+zusätzlich in den Values eintragen. Lokal überschreibt der `Tiltfile` die Quellen
 mit `[{name: local, type: local, path: /app/templates}]` und synchronisiert
 `templates/` in den Pod.
 

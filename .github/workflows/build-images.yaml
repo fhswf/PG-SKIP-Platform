@@ -27,16 +27,26 @@ jobs:
         include:
           - image: skip-api
             context: .
-            dockerfile: infrastructure/skip-api/Dockerfile
+            dockerfile: apps/skip-api/Dockerfile
           - image: skip-web
-            context: infrastructure/skip-web
-            dockerfile: infrastructure/skip-web/Dockerfile
+            context: apps/skip-web
+            dockerfile: apps/skip-web/Dockerfile
           - image: capability-operator
             context: .
-            dockerfile: infrastructure/capability-operator/Dockerfile
+            dockerfile: apps/capability-operator/Dockerfile
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+
+      # skip-api bringt den Template-Katalog aus templates/ im Image mit
+      # (/app/templates, Quelle "builtin" im Helm-Chart).
+      - name: Check Bundled Templates
+        if: matrix.image == 'skip-api'
+        run: |
+          if ! ls templates/*/template.yaml; then
+            echo "::error::No templates found in templates/*/template.yaml"
+            exit 1
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

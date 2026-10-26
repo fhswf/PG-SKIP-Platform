@@ -62,6 +62,13 @@ class AbstractTemplateService(ABC):
     def reload(self) -> TemplateReloadResult:
         raise NotImplementedError
 
+    @abstractmethod
+    def replace_loaders(
+        self, loaders: Sequence[TemplateLoader]
+    ) -> TemplateReloadResult:
+        """Tauscht die Quellen aus und laedt den Katalog neu."""
+        raise NotImplementedError
+
 
 class FileSystemTemplateService(AbstractTemplateService):
 
@@ -246,6 +253,12 @@ class FileSystemTemplateService(AbstractTemplateService):
             templates=len(templates),
             errors=errors,
         )
+
+    def replace_loaders(
+        self, loaders: Sequence[TemplateLoader]
+    ) -> TemplateReloadResult:
+        self.loaders = list(loaders)
+        return self.reload()
 
     def _discover(self, root: Path) -> list[Path]:
         # Ein Ordner mit template.yaml ist ein einzelnes Template,

@@ -6,14 +6,21 @@
 	let { data }: { data: PageData } = $props();
 
 	let selected: string | null = $state(null);
+
+	let isAdmin = $derived(data.user?.groups?.includes('skip-admins') ?? false);
 </script>
 
 <div class="container mx-auto px-4 py-8">
-	<div class="mb-8">
-		<h1 class="text-2xl font-semibold tracking-tight">Templates</h1>
-		<p class="text-muted-foreground mt-1 text-sm">
-			Wähle eine der Vorlagen aus, um sie zu deployen.
-		</p>
+	<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+		<div>
+			<h1 class="text-2xl font-semibold tracking-tight">Templates</h1>
+			<p class="text-muted-foreground mt-1 text-sm">
+				Wähle eine der Vorlagen aus, um sie zu deployen.
+			</p>
+		</div>
+		{#if isAdmin}
+			<Button href="/templates/sources" variant="outline">Quellen verwalten</Button>
+		{/if}
 	</div>
 
 	{#if data.templates.length === 0}

@@ -31,12 +31,17 @@ config:
 
 # Quellen des Template-Katalogs (siehe docs/app-templates/sources.md).
 # `ref` fuer produktive Umgebungen auf einen Tag oder Commit-SHA pinnen.
+# Default: der im Image eingebaute Katalog (Stand des Image-Tags).
 templateSources:
-  - name: skip
-    type: github
-    repository: fhswf/PG-SKIP-Platform
-    ref: main
-    path: templates
+  - name: builtin
+    type: local
+    path: /app/templates
+  # Zusaetzliche Quelle aus GitHub:
+  # - name: skip
+  #   type: github
+  #   repository: fhswf/PG-SKIP-Platform
+  #   ref: v0.1.0
+  #   path: templates
 
 templateCache:
   sizeLimit: 512Mi

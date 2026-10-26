@@ -25,6 +25,7 @@ def test_template_catalog_rest_api() -> None:
         "jupyter-notebook",
         "marimo",
         "open-webui",
+        "vision-quality-workbench",
     }
     assert "displayName" in listing.json()[0]
 
