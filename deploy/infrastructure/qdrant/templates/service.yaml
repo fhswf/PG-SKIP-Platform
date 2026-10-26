@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "skip-qdrant.name" . }}
+  labels:
+    {{- include "skip-qdrant.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "skip-qdrant.labels" . | nindent 4 }}
+  ports:
+    - name: http
+      protocol: TCP
+      port: 6333
+      targetPort: http
+    - name: grpc
+      protocol: TCP
+      port: 6334
+      targetPort: grpc

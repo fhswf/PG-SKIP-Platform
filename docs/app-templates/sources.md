@@ -83,8 +83,15 @@ TEMPLATE_SOURCES="github:fhswf/skip-templates@v1.3.0#templates,local:/srv/extra"
 | `TEMPLATES_CACHE_DIR` | Cache für entpackte Snapshots (Default: `$TMPDIR/skip-templates`) |
 | `GITHUB_TEMPLATES_TOKEN` | Token für private Repos und höhere Rate-Limits (im Secret `platform-env`) |
 
-Das lokale Overlay setzt `TEMPLATE_SOURCES_FILE` leer und nutzt weiter das
-gemountete `templates/` über `TEMPLATES_DIR`.
+Das Helm-Chart (`deploy/apps/skip-api`) schreibt `templateSources` aus den Values
+in die ConfigMap `skip-api-template-sources` und setzt `TEMPLATE_SOURCES_FILE`.
+Default ist die Quelle `builtin` (`type: local`, `path: /app/templates`): Der
+Image-Build (`.github/workflows/build-images.yaml`) baut den `templates/`-Ordner
+des Repos in das skip-api-Image ein. Der Katalog hat damit denselben Stand wie der
+Image-Tag und braucht keinen Zugriff auf GitHub; GitHub-Quellen lassen sich
+zusätzlich in den Values eintragen. Lokal überschreibt der `Tiltfile` die Quellen
+mit `[{name: local, type: local, path: /app/templates}]` und synchronisiert
+`templates/` in den Pod.
 
 ## Verhalten beim Laden
 
@@ -98,7 +105,7 @@ gemountete `templates/` über `TEMPLATES_DIR`.
 `POST /api/templates/reload` holt neue Versionen und meldet Probleme:
 
 ```bash
-curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload
+curl -X POST -H 'X-User: dev@skip.de' http://localhost:8000/api/templates/reload
 # {"templates": 3, "errors": []}
 ```
 

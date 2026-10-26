@@ -27,3 +27,15 @@ class TemplateAssetNotFoundError(TemplateError):
 
 class TemplateSourceError(TemplateError):
     pass
+
+
+class TemplateSourceNotFoundError(TemplateError):
+    def __init__(self, name: str):
+        super().__init__(f"Template source '{name}' not found")
+        self.name = name
+
+
+class TemplateSourceAlreadyExistsError(TemplateError):
+    def __init__(self, name: str):
+        super().__init__(f"Template source '{name}' already exists")
+        self.name = name

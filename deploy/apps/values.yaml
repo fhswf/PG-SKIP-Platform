@@ -1,0 +1,51 @@
+# Gemeinsame Werte fuer alle Subcharts (.Values.global)
+global:
+  # Öffentliche Services sind über <app-name>.<domain> erreichbar
+  platform:
+    scheme: http
+    domain: localhost   # überschreiben mit --set (PLATFORM_HOST)
+    port: 8080          # leer bei Standardport (80/443)
+
+  # Namespace des Infrastruktur-Releases (deploy/infrastructure)
+  infraNamespace: skip-infra
+
+  image:
+    registry: ghcr.io/fhswf/pg-skip-platform  # lokal: skip-registry.localhost:5001
+    tag: ""  # leer = appVersion des jeweiligen Charts; lokal: dev
+    pullPolicy: IfNotPresent
+
+
+  imagePullSecrets: []
+  #  - name: ghcr-pull
+
+  # Authentik
+  oidc:
+    slug: skip-platform
+
+
+# skip-api
+skip-api:
+  enabled: true
+  config:
+    SKIP_ENV: production  # lokal: local (Dev-Auth-Fallback)
+    ALLOWED_NAMESPACES: team-data
+  secret:
+    s3AccessKey: ""         # wie silo.auth.rootUser (deploy/infrastructure), --set S3_ACCESS_KEY
+    s3SecretKey: ""         # wie silo.auth.rootPassword, --set S3_SECRET_KEY
+    authentikApiToken: ""   # überschreiben mit --set
+
+
+# skip-web
+skip-web:
+  enabled: true
+  secret:
+    oidcClientId: skip-platform  # wie sso.skipPlatform.clientId (deploy/infrastructure)
+    oidcClientSecret: ""         # überschreiben mit --set (SKIP_OIDC_CLIENT_SECRET)
+
+
+# capability-operator
+capability-operator:
+  enabled: true
+  secret:
+    litellmMasterKey: ""  # überschreiben mit --set (LITELLM_MASTER_KEY)
+    qdrantApiKey: ""      # überschreiben mit --set (QDRANT_API_KEY), wie qdrant.auth.apiKey (deploy/infrastructure)

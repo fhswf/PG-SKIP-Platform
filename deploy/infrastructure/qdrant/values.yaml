@@ -1,0 +1,35 @@
+fullnameOverride: skip-qdrant
+
+image:
+  repository: docker.io/qdrant/qdrant
+  tag: "v1.19.2"
+  pullPolicy: IfNotPresent
+
+# Master-Key (voller Zugriff, zugleich Signierschluessel fuer JWT-Tokens) und
+# optionaler Read-only-Key. Leer = vorhandenes Secret <fullnameOverride>
+# behalten bzw. zufaellig erzeugen.
+auth:
+  apiKey: ""
+  readOnlyApiKey: ""
+
+# JWT-RBAC: per Master-Key signierte Tokens mit Zugriff auf einzelne
+# Collections. Grundlage fuer die Capability vector-db (capability-operator).
+jwtRbac: true
+
+persistence:
+  size: 10Gi
+  storageClass: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# Web-Dashboard (/dashboard auf Port 6333); erfordert den API-Key.
+ingress:
+  enabled: false
+  className: traefik
+  host: qdrant.localhost

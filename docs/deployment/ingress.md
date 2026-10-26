@@ -104,7 +104,7 @@ kubectl get ingress -A
 # authentik         authentik            traefik   auth.localhost
 # platform-system   platform-backend     traefik   api.localhost
 # platform-system   skip-web             traefik   localhost
-# team-data         my-notebook-jupyter  traefik   my-notebook.team-data.apps.localhost
+# team-data         my-notebook-jupyter  traefik   my-notebook.team-data.infrastructure.localhost
 
 curl -I -H "Host: auth.localhost" http://localhost:8080/          # Authentik
 curl -H "Host: api.localhost" http://localhost:8080/healthz       # Backend

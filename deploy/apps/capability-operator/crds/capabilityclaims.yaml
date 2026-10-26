@@ -1,0 +1,177 @@
+# CRD für CapabilityClaims.
+#
+# Ein CapabilityClaim ist die Anforderung einer Anwendung an einen
+# Plattform-Service (z. B. LLM-Zugang). Der Capability-Operator
+# (apps/capability-operator) implementiert die CRD und liefert sie daher aus.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: capabilityclaims.platform.skip.io
+spec:
+  group: platform.skip.io
+  scope: Namespaced
+  names:
+    kind: CapabilityClaim
+    listKind: CapabilityClaimList
+    plural: capabilityclaims
+    singular: capabilityclaim
+    shortNames:
+      - claim
+      - claims
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Type
+          type: string
+          jsonPath: .spec.type
+        - name: Ready
+          type: string
+          jsonPath: .status.conditions[?(@.type=="Ready")].status
+        - name: Reason
+          type: string
+          jsonPath: .status.conditions[?(@.type=="Ready")].reason
+        - name: Endpoint
+          type: string
+          jsonPath: .status.binding.endpoint
+          priority: 1
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: CapabilityClaim fordert einen Plattform-Service für eine Anwendung an.
+          required:
+            - spec
+          properties:
+            spec:
+              type: object
+              description: Gewünschter Zustand des CapabilityClaims.
+              required:
+                - type
+              properties:
+                type:
+                  type: string
+                  description: |-
+                    Typ der angeforderten Capability, z. B. `llm-access`.
+                    Der Wert bestimmt, welcher Provisioner den Claim bearbeitet,
+                    und kann nach dem Anlegen nicht mehr geändert werden.
+                  minLength: 1
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: spec.type ist unveränderlich
+                properties:
+                  type: object
+                  description: |-
+                    Capability-spezifische Parameter. Welche Felder erwartet
+                    werden, legt der jeweilige Provisioner fest.
+                  x-kubernetes-preserve-unknown-fields: true
+                  properties:
+                    models:
+                      type: array
+                      description: |-
+                        Nur für `llm-access`: Modelle, die der virtuelle Key
+                        verwenden darf.
+                      minItems: 1
+                      items:
+                        type: string
+                        minLength: 1
+                    collections:
+                      type: array
+                      description: |-
+                        Nur für `vector-db`: Qdrant-Collections, die vorab
+                        angelegt werden und auf die das Token beschränkt ist.
+                      minItems: 1
+                      items:
+                        type: object
+                        required:
+                          - name
+                          - size
+                        properties:
+                          name:
+                            type: string
+                            pattern: "^[a-z0-9][a-z0-9-]*$"
+                            description: Name ohne Präfix (`<namespace>_<claim>_`).
+                          size:
+                            type: integer
+                            minimum: 1
+                            description: Vektordimension.
+                          distance:
+                            type: string
+                            enum: [Cosine, Dot, Euclid, Manhattan]
+                            default: Cosine
+                            description: Distanzmetrik.
+            status:
+              type: object
+              description: Vom Operator beobachteter Zustand des CapabilityClaims.
+              properties:
+                binding:
+                  type: object
+                  description: |-
+                    Verbindungsdaten, mit denen Anwendungen den Plattform-Service
+                    konsumieren.
+                  properties:
+                    endpoint:
+                      type: string
+                      description: Endpunkt des Plattform-Services.
+                    secretRef:
+                      type: object
+                      description: Secret im Namespace des Claims mit den Zugangsdaten.
+                      required:
+                        - name
+                      properties:
+                        name:
+                          type: string
+                          description: Name des Secrets.
+                        key:
+                          type: string
+                          description: Schlüssel im Secret, unter dem die Zugangsdaten liegen.
+                conditions:
+                  type: array
+                  description: Conditions repräsentieren den Status des CapabilityClaims.
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys:
+                    - type
+                  items:
+                    type: object
+                    required:
+                      - type
+                      - status
+                      - reason
+                      - message
+                      - lastTransitionTime
+                    properties:
+                      type:
+                        type: string
+                        description: Typ der Condition, z. B. `Ready`.
+                        maxLength: 316
+                      status:
+                        type: string
+                        description: Status der Condition.
+                        enum:
+                          - "True"
+                          - "False"
+                          - Unknown
+                      reason:
+                        type: string
+                        description: Programmatischer Grund für den letzten Übergang (CamelCase).
+                        minLength: 1
+                        maxLength: 1024
+                        pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      message:
+                        type: string
+                        description: Menschenlesbare Beschreibung des Übergangs.
+                        maxLength: 32768
+                      lastTransitionTime:
+                        type: string
+                        description: Zeitpunkt des letzten Statuswechsels.
+                        format: date-time
+                      observedGeneration:
+                        type: integer
+                        description: metadata.generation, auf der die Condition basiert.
+                        format: int64
+                        minimum: 0

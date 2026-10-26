@@ -1,0 +1,35 @@
+{{- $p := .Values.global.platform -}}
+{{- $issuer := printf "%s/application/o/%s/" (include "skip-api.publicUrl" (list . "auth")) .Values.global.oidc.slug -}}
+{{- $authInternal := printf "http://skip-authentik-server.%s.svc.cluster.local" .Values.global.infraNamespace -}}
+{{- $defaults := dict
+  "APPS_DOMAIN" (printf "apps.%s" $p.domain)
+  "APPS_SCHEME" $p.scheme
+  "APPS_PUBLIC_PORT" (toString ($p.port | default ""))
+  "OIDC_ISSUER_URL" $issuer
+  "OIDC_JWKS_URL" (printf "%s/application/o/%s/jwks/" $authInternal .Values.global.oidc.slug)
+  "AUTHENTIK_API_URL" $authInternal
+  "S3_ENDPOINT_URL" (printf "http://skip-silo.%s.svc.cluster.local:9000" .Values.global.infraNamespace)
+  "TEMPLATE_SOURCES_FILE" "/etc/skip/template-sources.yaml"
+  "TEMPLATES_CACHE_DIR" "/var/cache/skip/templates"
+-}}
+# Nicht-geheime Konfiguration; Secrets im Secret {{ include "skip-api.secretName" . }}.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "skip-api.fullname" . }}-config
+  labels:
+    {{- include "skip-api.labels" . | nindent 4 }}
+data:
+  {{- range $k, $v := merge (deepCopy .Values.config) $defaults }}
+  {{ $k }}: {{ toString $v | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "skip-api.fullname" . }}-template-sources
+  labels:
+    {{- include "skip-api.labels" . | nindent 4 }}
+data:
+  template-sources.yaml: |
+    {{- dict "sources" .Values.templateSources | toYaml | nindent 4 }}

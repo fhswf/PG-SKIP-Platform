@@ -1,0 +1,46 @@
+fullnameOverride: skip-web
+
+# Leer = <global.image.registry>/skip-web:<appVersion>
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: ""
+
+replicaCount: 1
+
+service:
+  port: 80
+
+ingress:
+  enabled: true
+  className: traefik
+  host: skip   # skip.<global.platform.domain>
+
+# Service-Name von skip-api im selben Namespace
+apiUrl: http://skip-api
+
+# Umgebungsvariablen (ConfigMap). Überschreiben die aus global.* abgeleiteten
+# Standardwerte (API_URL, OIDC_ISSUER_URL, OIDC_TOKEN_URL, ORIGIN).
+config:
+  AUTH_DIRECT_REDIRECT: "false"
+  # Unbegrenzte Request-Groesse fuer Storage-Uploads
+  BODY_SIZE_LIMIT: Infinity
+
+# Secret mit OIDC_CLIENT_ID und OIDC_CLIENT_SECRET.
+# existingSecret gesetzt = kein Secret anlegen.
+secret:
+  existingSecret: ""
+  oidcClientId: ""
+  oidcClientSecret: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

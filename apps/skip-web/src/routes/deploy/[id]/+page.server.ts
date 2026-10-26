@@ -1,7 +1,8 @@
 import { env } from '$env/dynamic/private';
 import { getApiAuthHeaders } from '$lib/server/auth';
 import type { PageServerLoad, Actions } from './$types';
-import { fail, redirect } from '@sveltejs/kit';
+import type { TemplateDetails } from '$lib/types/templates';
+import { error, fail, redirect } from '@sveltejs/kit';
 
 export const load: PageServerLoad = async ({ fetch, params, locals }) => {
 	const headers = getApiAuthHeaders(locals);
@@ -11,12 +12,15 @@ export const load: PageServerLoad = async ({ fetch, params, locals }) => {
 		fetch(`${env.API_URL}/api/namespaces`, { headers })
 	]);
 
+	if (templateRes.status === 404) {
+		throw error(404, `Template '${params.id}' nicht gefunden`);
+	}
 	if (!templateRes.ok) {
-		throw new Error(`Template '${params.id}' not found`);
+		throw error(templateRes.status, `Template '${params.id}' konnte nicht geladen werden`);
 	}
 
 	// Enthaelt parameters, capabilities, components sowie die JSON-Schema-Sicht.
-	const template = await templateRes.json();
+	const template: TemplateDetails = await templateRes.json();
 
 	let allowedNamespaces: string[] = ['team-data'];
 	if (nsRes.ok) {

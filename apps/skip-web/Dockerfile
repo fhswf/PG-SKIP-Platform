@@ -15,7 +15,7 @@ COPY . .
 RUN npm run build && npm prune --omit=dev
 
 # Production: adapter-node. Konfiguration zur Laufzeit ueber Umgebungsvariablen
-# (API_URL, OIDC_*, ORIGIN, ...), siehe deploy/apps/skip-web.
+# (API_URL, OIDC_*, ORIGIN, ...), siehe deploy/infrastructure/skip-web.
 FROM node:22.18-slim
 ENV NODE_ENV=production
 WORKDIR /app

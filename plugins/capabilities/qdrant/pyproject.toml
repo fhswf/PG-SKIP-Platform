@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skip-capability-qdrant"
+version = "0.1.0"
+description = "Capability-Plugin `vector-db`: Qdrant-Collections mit beschraenktem JWT fuer CapabilityClaims"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "skip-capability-sdk",
+    "kubernetes>=36.0.3",
+    "requests>=2.32",
+    "pyjwt>=2.8",
+]
+
+# Name = `spec.type` der Claims, die dieses Plugin bearbeitet.
+[project.entry-points."skip.capabilities"]
+vector-db = "skip_capability_qdrant:QdrantCapability"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,70 @@
+fullnameOverride: skip-api
+
+# Leer = <global.image.registry>/skip-api:<appVersion>
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: ""
+
+replicaCount: 1
+
+service:
+  port: 80
+
+# Die API wird von skip-web clusterintern aufgerufen; Ingress nur bei Bedarf.
+ingress:
+  enabled: false
+  className: traefik
+  host: api   # api.<global.platform.domain>
+
+# Umgebungsvariablen (ConfigMap). Überschreiben die aus global.* abgeleiteten
+# Standardwerte (APPS_*, OIDC_*, AUTHENTIK_API_URL, S3_ENDPOINT_URL).
+config:
+  SKIP_ENV: production
+  ALLOWED_NAMESPACES: team-data
+  APPS_INGRESS_CLASS: traefik
+  # Vom capability-operator unterstuetzte Capability-Typen (passend zu CAPABILITY_PLUGINS)
+  CAPABILITY_TYPES: llm-access,vector-db
+  # Objektspeicher (silo, deploy/infrastructure); S3_ENDPOINT_URL wird abgeleitet
+  S3_BUCKET_NAME: skip-storage
+  S3_REGION: us-east-1
+
+# Quellen des Template-Katalogs (siehe docs/app-templates/sources.md).
+# `ref` fuer produktive Umgebungen auf einen Tag oder Commit-SHA pinnen.
+# Default: der im Image eingebaute Katalog (Stand des Image-Tags).
+templateSources:
+  - name: builtin
+    type: local
+    path: /app/templates
+  # Zusaetzliche Quelle aus GitHub:
+  # - name: skip
+  #   type: github
+  #   repository: fhswf/PG-SKIP-Platform
+  #   ref: v0.1.0
+  #   path: templates
+
+templateCache:
+  sizeLimit: 512Mi
+
+# Secret mit S3_ACCESS_KEY, S3_SECRET_KEY, AUTHENTIK_API_TOKEN und optional
+# GITHUB_TEMPLATES_TOKEN. existingSecret gesetzt = kein Secret anlegen.
+secret:
+  existingSecret: ""
+  s3AccessKey: ""
+  s3SecretKey: ""
+  authentikApiToken: ""
+  githubTemplatesToken: ""  # nur fuer private Template-Repos
+
+rbac:
+  create: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -109,6 +109,70 @@ def test_render_optional_capability_when_enabled() -> None:
     }
 
 
+def _identity_template() -> AppTemplate:
+    return _template(
+        capabilities=[{"name": "llm", "type": "identity", "when": "${parameters.debug}"}]
+    )
+
+
+def test_render_rejects_unsupported_capability_type() -> None:
+    with pytest.raises(InvalidDeploymentError, match="'identity' .* nicht unterstuetzt"):
+        render_application(_identity_template(), "demo-app", {"debug": "true"})
+
+
+def test_render_ignores_unsupported_capability_when_disabled() -> None:
+    rendered = render_application(_identity_template(), "demo-app", {"debug": "false"})
+    assert rendered.claims == []
+
+
+def test_render_capability_types_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CAPABILITY_TYPES", "llm-access, identity")
+    rendered = render_application(_identity_template(), "demo-app", {"debug": "true"})
+    assert [claim.type for claim in rendered.claims] == ["identity"]
+
+
+def test_render_vector_db_binding() -> None:
+    template = _template(
+        capabilities=[
+            {
+                "name": "vectors",
+                "type": "vector-db",
+                "properties": {"collections": [{"name": "docs", "size": 4}]},
+            }
+        ],
+        components=[
+            {
+                "name": "app",
+                "image": "img",
+                "bindings": [
+                    {
+                        "capability": "vectors",
+                        "env": {
+                            "endpoint": "QDRANT_URL",
+                            "credential": "QDRANT_API_KEY",
+                            "collectionPrefix": "QDRANT_COLLECTION_PREFIX",
+                        },
+                    }
+                ],
+            }
+        ],
+    )
+    rendered = render_application(template, "demo-app", {})
+    [claim] = rendered.claims
+    assert claim.type == "vector-db"
+    assert claim.properties == {"collections": [{"name": "docs", "size": 4}]}
+    refs = {
+        item["name"]: item["valueFrom"]["secretKeyRef"]
+        for item in rendered.components[0].spec["env"]
+    }
+    secret = "demo-app-vectors-credentials"
+    assert refs == {
+        "QDRANT_URL": {"name": secret, "key": "endpoint"},
+        "QDRANT_API_KEY": {"name": secret, "key": "api-key"},
+        "QDRANT_COLLECTION_PREFIX": {"name": secret, "key": "collection-prefix"},
+    }
+
+
 def test_render_multiple_components_with_cross_references() -> None:
     template = _template(components=[
         {
@@ -133,13 +197,13 @@ def test_render_multiple_components_with_cross_references() -> None:
     ])
     rendered = render_application(
         template, "shop", {"replicasLabel": 50}, namespace="team-data",
-        urls=AppsUrlSettings(domain="apps.example.org", scheme="https", port="", ingress_class="nginx"),
+        urls=AppsUrlSettings(domain="infrastructure.example.org", scheme="https", port="", ingress_class="nginx"),
     )
     web, db = rendered.components
     assert (web.instance, db.instance) == ("shop-web", "shop-db")
     assert web.url == "https://shop.team-data.apps.example.org" and db.url is None
     assert web.spec["ingress"] == {
-        "enabled": True, "host": "shop.team-data.apps.example.org",
+        "enabled": True, "host": "shop.team-data.infrastructure.example.org",
         "className": "nginx", "portName": "web",
     }
     env = {item["name"]: item["value"] for item in web.spec["env"]}

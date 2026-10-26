@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: qdrant
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
+    targetRevision: 52-merge-infra-repo # TODO: set to main later
+    path: deploy/infrastructure/qdrant
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: qdrant
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true

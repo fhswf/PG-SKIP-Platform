@@ -1,0 +1,10 @@
+**
+!src/
+!src/**
+!app.py
+!pyproject.toml
+!uv.lock
+!README.md
+src/**/__pycache__/
+src/**/*.pyc
+src/**/*.egg-info/

@@ -8,7 +8,10 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /app
 
+# Build-Kontext ist die Repo-Wurzel: templates/ wird als Template-Katalog
+# eingebaut (/app/templates, Quelle "builtin" im Helm-Chart).
 COPY . .
+RUN test -n "$(find templates -mindepth 2 -maxdepth 2 -name template.yaml)"
 
 RUN uv sync --frozen --package skip-api
 

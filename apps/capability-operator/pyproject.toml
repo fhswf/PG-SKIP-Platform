@@ -18,10 +18,11 @@ dependencies = [
 # Start ueber die Entry-Point-Gruppe `skip.capabilities`.
 [project.optional-dependencies]
 litellm = ["skip-capability-litellm"]
-all = ["capability-operator[litellm]"]
+qdrant = ["skip-capability-qdrant"]
+all = ["capability-operator[litellm,qdrant]"]
 
 # Nur das Paket `capability_operator` wird installiert. `main.py` wird per Pfad
-# gestartet, weil ein Modul `main` mit apps/skip-api/main.py im gemeinsamen
+# gestartet, weil ein Modul `main` mit infrastructure/skip-api/main.py im gemeinsamen
 # Workspace-venv kollidieren wuerde.
 [tool.setuptools.packages.find]
 where = ["."]

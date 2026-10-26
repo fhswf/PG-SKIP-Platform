@@ -61,7 +61,7 @@ def _service(objects: CustomObjects) -> KubernetesDeployService:
     return KubernetesDeployService(
         template_service=FileSystemTemplateService.from_root(TEMPLATES),
         allowed_namespaces={"team-data"},
-        urls=AppsUrlSettings(domain="apps.localhost", port="8080"),
+        urls=AppsUrlSettings(domain="infrastructure.localhost", port="8080"),
         custom_objects=lambda: objects,
         extensions=lambda: extensions,
     )
@@ -105,7 +105,7 @@ def test_deploy_renders_jupyter_from_enum_parameters() -> None:
     assert spec["volumeMounts"] == [{"name": "data", "mountPath": "/home/jovyan/work"}]
     assert spec["ingress"] == {
         "enabled": True,
-        "host": "my-notebook.team-data.apps.localhost",
+        "host": "my-notebook.team-data.infrastructure.localhost",
         "className": "traefik",
         "portName": "notebook",
     }

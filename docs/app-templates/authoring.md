@@ -112,6 +112,31 @@ Was passiert damit beim Deploy:
 - `parameters` werden validiert (Enum-Werte, Muster, Typen) und über `${parameters.…}` in die Komponente eingesetzt. Enum-Werte dürfen beliebige Zusatzfelder tragen (`cpu`, `memory`, `image`, …), die per `${parameters.size.cpu}` erreichbar sind.
 - Für jede aktive Capability legt das Backend einen `CapabilityClaim` `<app>-<capability>` an. Der `capability-operator` provisioniert den Dienst und schreibt `endpoint` und `api-key` in das Secret `<app>-<capability>-credentials`.
 - `bindings` verdrahten dieses Secret als Umgebungsvariablen (`secretKeyRef`), ohne dass das Template Secrets oder Endpunkte kennen muss.
+
+!!! example "Vektorspeicher (`vector-db`)"
+    Eine Capability vom Typ `vector-db` legt die angegebenen Qdrant-Collections vorab an. Das Token in `api-key` darf nur auf diese Collections zugreifen und keine neuen anlegen. Der volle Collection-Name ist `<collection-prefix><name>`. Im Binding stellt `collectionPrefix` den Präfix bereit:
+
+    ```yaml
+    capabilities:
+      - name: vectors
+        type: vector-db
+        class: standard
+        properties:
+          collections:
+            - name: docs
+              size: 1024        # Vektordimension des Embedding-Modells
+              distance: Cosine  # Cosine | Dot | Euclid | Manhattan
+    components:
+      - name: app
+        bindings:
+          - capability: vectors
+            env:
+              endpoint: QDRANT_URL
+              credential: QDRANT_API_KEY
+              collectionPrefix: QDRANT_COLLECTION_PREFIX
+    ```
+
+    `size` und `distance` einer bestehenden Collection lassen sich nicht nachträglich ändern. Siehe `plugins/capabilities/qdrant/README.md`.
 - Aus jeder Komponente entsteht eine `Application`-Instanz `<app>-<komponente>`; KRO erzeugt Deployment, ServiceAccount, einen Service (wenn `expose` gesetzt ist) und ein PVC (wenn `storage` gesetzt ist).
 
 !!! tip "Mehrere Komponenten"
@@ -123,11 +148,11 @@ Optional: `README.md` (über `description.file`) und ein Logo (`logo.file`) im s
 
 ## 🚀 Schritt 3: Testen
 
-`templates/` ist als Host-Volume in den k3d-Cluster gemountet und das Backend liest `template.yaml` direkt von dort. Es ist kein Apply-Schritt nötig, nur ein erneutes Einlesen des Katalogs:
+Tilt synchronisiert `templates/` nach `/app/templates` im skip-api-Pod, das Backend lädt den Katalog beim Neustart von dort. Es ist kein Apply-Schritt nötig; zum Prüfen:
 
 ```bash
-curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload
-curl -s -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/streamlit | jq .parameters
+curl -X POST -H 'X-User: dev@skip.de' http://localhost:8000/api/templates/reload
+curl -s -H 'X-User: dev@skip.de' http://localhost:8000/api/templates/streamlit | jq .parameters
 ```
 
 1. `make test` – die Backend-Tests laden alle Templates aus `templates/` und schlagen fehl, wenn eine `template.yaml` ungültig ist (z. B. ein Binding auf eine unbekannte Capability oder ein `expose` auf einen unbekannten Port).

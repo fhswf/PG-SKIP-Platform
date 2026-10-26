@@ -1,0 +1,18 @@
+# Beispiel: Eine Anwendung fordert Vektorspeicher in Qdrant an.
+#
+# Der Operator legt die Collection `cap-test_my-vectors_docs` an und schreibt
+# ein darauf beschränktes JWT in das Secret `my-vectors-credentials`
+# (Schlüssel `api-key`, `endpoint`, `collection-prefix`) im selben Namespace.
+# Endpunkt und Secret-Referenz stehen anschließend in `.status.binding`.
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: my-vectors
+  namespace: cap-test
+spec:
+  type: vector-db
+  properties:
+    collections:
+      - name: docs
+        size: 1024
+        distance: Cosine

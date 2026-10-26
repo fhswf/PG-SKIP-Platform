@@ -22,12 +22,18 @@ from .errors import InvalidDeploymentError
 REFERENCE_RE = re.compile(r"\$\{\s*([A-Za-z0-9_][A-Za-z0-9_.-]*)\s*}")
 INSTANCE_NAME_RE = re.compile(r"^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")
 
-# Konventionen des capability-operators (apps/capability-operator/capabilities/litellm)
+# Konventionen des capability-operators (infrastructure/capability-operator/capabilities/litellm)
 CLAIM_API_VERSION = "platform.skip.io/v1alpha1"
 CLAIM_KIND = "CapabilityClaim"
 CLAIM_PLURAL = "capabilityclaims"
 CLAIM_SECRET_KEY = "api-key"
 CLAIM_ENDPOINT_KEY = "endpoint"
+CLAIM_COLLECTION_PREFIX_KEY = "collection-prefix"
+
+# Vom capability-operator bediente Typen (Entry Points der Plugins unter
+# plugins/capabilities); muss zu dessen CAPABILITY_PLUGINS passen.
+CAPABILITY_TYPES_ENV = "CAPABILITY_TYPES"
+DEFAULT_CAPABILITY_TYPES = frozenset({"llm-access", "vector-db"})
 
 DATA_VOLUME = "data"
 TRUE_VALUES = {"true", "1", "yes", "on"}
@@ -45,6 +51,14 @@ def claim_name(app_name: str, capability_name: str) -> str:
 
 def claim_secret_name(name: str) -> str:
     return f"{name}-credentials"
+
+
+def supported_capability_types() -> frozenset[str]:
+    """Liest CAPABILITY_TYPES (kommagetrennt); leer = DEFAULT_CAPABILITY_TYPES."""
+    raw = os.environ.get(CAPABILITY_TYPES_ENV, "").strip()
+    if not raw:
+        return DEFAULT_CAPABILITY_TYPES
+    return frozenset(name.strip() for name in raw.split(",") if name.strip())
 
 
 @dataclass(frozen=True)
@@ -68,7 +82,7 @@ class ClaimPlan:
 class AppsUrlSettings:
     """Wie Apps von aussen erreichbar sind (Ingress-Host und daraus die URL)."""
 
-    domain: str = "apps.localhost"
+    domain: str = "infrastructure.localhost"
     ingress_class: str = "traefik"
     scheme: str = "http"
     port: str = "8080"  # leer = Standardport des Schemas
@@ -76,7 +90,7 @@ class AppsUrlSettings:
     @classmethod
     def from_env(cls) -> "AppsUrlSettings":
         return cls(
-            domain=os.environ.get("APPS_DOMAIN", "apps.localhost").strip(),
+            domain=os.environ.get("APPS_DOMAIN", "infrastructure.localhost").strip(),
             ingress_class=os.environ.get("APPS_INGRESS_CLASS", "traefik").strip(),
             scheme=os.environ.get("APPS_SCHEME", "http").strip() or "http",
             port=os.environ.get("APPS_PUBLIC_PORT", "8080").strip(),
@@ -301,9 +315,17 @@ def render_application(
 
     declared = {item.name for item in spec.capabilities}
     claims: list[ClaimPlan] = []
+    supported = supported_capability_types()
     for capability in spec.capabilities:
         if not renderer.truthy(capability.when):
             continue
+        # Ohne passendes Plugin bliebe der Claim fehlgeschlagen und die App
+        # liefe ohne ihre Bindings an -- lieber frueh mit klarer Meldung ablehnen.
+        if capability.type not in supported:
+            raise InvalidDeploymentError(
+                f"Capability-Typ '{capability.type}' ('{capability.name}') wird von "
+                "dieser Plattform nicht unterstuetzt"
+            )
         claims.append(
             ClaimPlan(
                 name=claim_name(app_name, capability.name),
@@ -386,6 +408,10 @@ def _render_component(
             env.append(_secret_env(binding.env.endpoint, secret, CLAIM_ENDPOINT_KEY))
         if binding.env.credential:
             env.append(_secret_env(binding.env.credential, secret, CLAIM_SECRET_KEY))
+        if binding.env.collectionPrefix:
+            env.append(
+                _secret_env(binding.env.collectionPrefix, secret, CLAIM_COLLECTION_PREFIX_KEY)
+            )
 
     ports_by_name = {port.name: port for port in component.ports}
     spec: dict[str, Any] = {

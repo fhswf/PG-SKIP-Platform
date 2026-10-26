@@ -1,0 +1,40 @@
+fullnameOverride: skip-capability-operator
+
+# Leer = <global.image.registry>/capability-operator:<appVersion>
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: ""
+
+# Leer = http://skip-litellm.<global.infraNamespace>.svc.cluster.local:4000
+litellm:
+  baseUrl: ""
+  publicBaseUrl: ""  # Endpunkt fuer Workloads; leer = baseUrl
+
+# Leer = http://skip-qdrant.<global.infraNamespace>.svc.cluster.local:6333
+qdrant:
+  url: ""
+  publicUrl: ""  # Endpunkt fuer Workloads; leer = url
+
+# Weitere Umgebungsvariablen (z. B. CAPABILITY_PLUGINS)
+env: {}
+
+# Secret mit LITELLM_MASTER_KEY und QDRANT_API_KEY. existingSecret gesetzt = kein Secret anlegen.
+secret:
+  existingSecret: ""
+  litellmMasterKey: ""
+  qdrantApiKey: ""  # optional; ohne Key bleibt vector-db CapabilityUnavailable
+
+rbac:
+  create: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

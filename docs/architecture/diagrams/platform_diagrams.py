@@ -42,7 +42,7 @@ def context():
         user = User("Platform user\nIndividuals / teams")
         templates = Git("Template catalog\nLocal files / Git snapshots")
         with Cluster("SKIP self-service platform"):
-            portal = Svelte("Portal + API\nCatalog / apps / files / teams")
+            portal = Svelte("Portal + API\nCatalog / infrastructure / files / teams")
             apps = Deployment("User applications\nNotebooks / Open WebUI / Marimo")
         identity = Vault("Authentik\nIdentity / groups / app sharing")
         storage = Server("S3 object storage\nLocal: Silo / external: MinIO")
@@ -52,7 +52,7 @@ def context():
         portal >> Edge(label="Read templates") >> templates
         portal >> control("Deploy and manage") >> apps
         portal >> Edge(label="OIDC / group management") >> identity
-        user >> Edge(label="Use deployed apps") >> apps
+        user >> Edge(label="Use deployed infrastructure") >> apps
         portal >> Edge(label="Files / shares / signed URLs") >> storage
         apps >> Edge(label="Virtual API key") >> llm
         llm >> models
@@ -104,7 +104,7 @@ def runtime():
 
 def deployment():
     with diagram("03 | SKIP - application deployment flow", "03-deployment"):
-        form = Svelte("1. Submit form\nPOST /api/apps")
+        form = Svelte("1. Submit form\nPOST /api/infrastructure")
         template = Git("AppTemplate file\nParameters + components\n+ capability bindings")
         with Cluster("skip-api - synchronous request"):
             validate = FastAPI("2. Validate\nUser / namespace / limits\nTemplate parameters")

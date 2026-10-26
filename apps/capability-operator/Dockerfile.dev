@@ -1,0 +1,24 @@
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV UV_LINK_MODE=copy
+ENV PATH="/root/.local/bin:${PATH}"
+
+ENV WATCHFILES_FORCE_POLLING=true
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv tool install watchfiles
+
+WORKDIR /app
+
+COPY . .
+
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --package capability-operator --extra all
+
+CMD ["watchfiles", "--filter", "python", \
+     "uv run --no-sync kopf run apps/capability-operator/main.py --standalone --all-namespaces", \
+     "apps/capability-operator", "packages", "plugins"]

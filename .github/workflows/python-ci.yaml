@@ -34,7 +34,7 @@ jobs:
         run: uv sync --all-packages --group dev --frozen
 
       - name: Lint
-        run: uv run ruff check apps packages plugins
+        run: uv run ruff check infrastructure packages plugins
 
       - name: Test
-        run: uv run pytest apps/skip-api apps/capability-operator packages/skip-capability-sdk plugins/capabilities
+        run: uv run pytest infrastructure/skip-api infrastructure/capability-operator packages/skip-capability-sdk plugins/capabilities
