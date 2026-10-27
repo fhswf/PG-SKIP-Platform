@@ -6,7 +6,7 @@ metadata:
 spec:
   displayName: Serviceanfrage
   summary: Serviceanfragen erfassen, analysieren und bearbeiten
-  version: 0.1.0
+  version: 0.1.1
   author: SKIP Platform Team
   categories: [service]
   tags: [service, support, maintenance, spare-parts]
@@ -86,8 +86,8 @@ spec:
         - name: http
           containerPort: 8080
       expose:
-        - name: http
-          type: tcp
+        - name: web
+          type: http
           port: http
       env:
         - name: DATA_DIR

@@ -19,7 +19,7 @@ def workflow_template(request):
 
 
 def render(template, **values):
-    # Simulate an enabled public gateway: these applications must stay private.
+    # Simulate an enabled public gateway: the web UI gets an ingress and app URL.
     return render_application(
         template,
         app_name="workflow",
@@ -40,10 +40,15 @@ def test_explicitly_disabled_llm_keeps_application_usable(workflow_template):
     assert "LITELLM_API_KEY" not in env
     assert "LITELLM_BASE_URL" not in env
     assert env["SMTP_HOST"]["value"] == "disabled"
-    assert component.spec["ingress"] == {"enabled": False}
-    assert component.url is None
+    assert component.spec["ingress"] == {
+        "enabled": True,
+        "host": "workflow.employees.apps.example.test",
+        "className": "traefik",
+        "portName": "web",
+    }
+    assert component.url == "http://workflow.employees.apps.example.test:8080"
     assert component.spec["servicePorts"] == [
-        {"name": "http", "port": 8080, "targetPort": "http"}
+        {"name": "web", "port": 8080, "targetPort": "http"}
     ]
     assert env["DATA_DIR"]["value"] == "/data"
     assert component.spec["storage"]["enabled"] is True
@@ -73,7 +78,7 @@ def test_default_and_enabled_llm_bind_endpoint_and_key_from_selected_claim(
             "secretKeyRef": {"name": "workflow-llm-credentials", "key": key}
         }
         assert "value" not in env[variable]
-    assert result.components[0].spec["ingress"] == {"enabled": False}
+    assert result.components[0].spec["ingress"]["enabled"] is True
 
 
 def test_existing_deployment_settings_remain_configurable(workflow_template):
