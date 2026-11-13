@@ -39,16 +39,20 @@
   failed_when: namespace_result.rc != 0 and "AlreadyExists" not in namespace_result.stderr
   changed_when: namespace_result.rc == 0
 
+- name: Check if ArgoCD is already installed
+  ansible.builtin.command: helm status argocd -n argocd
+  register: argocd_status
+  ignore_errors: yes
+  changed_when: false
+
 - name: Install ArgoCD via Helm
   when: argocd_status.rc != 0
   ansible.builtin.command: >-
     helm install argocd argo/argo-cd \
       -n argocd \
-      --version "{{ argocd_version | default('7.0.22') }}" \
-      --set server.extraArgs."{'enable-insecure-registry': 'true'}" \
-      --namespace argocd
-      --create-namespace
+      --version {{ argocd_chart_version }} \
+      --create-namespace \
+      --wait \
+      --timeout 300s
   register: argocd_install
   changed_when: argocd_install.rc == 0
-  vars:
-    argocd_version: "7.0.22"
