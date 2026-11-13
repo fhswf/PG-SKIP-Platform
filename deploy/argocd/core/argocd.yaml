@@ -1,17 +1,23 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: authentik
+  name: argocd
   namespace: argocd
 spec:
   project: default
+
   source:
-    repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
-    targetRevision: 52-merge-infra-repo # TODO: set to main later
-    path: deploy/infrastructure/authentik
+    repoURL: git@github.com:fhswf/PG-SKIP-Infrastructure.git
+    targetRevision: main
+    path: apps/core/argocd
+
   destination:
     server: https://kubernetes.default.svc
-    namespace: authentik
+    namespace: argocd
+
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true

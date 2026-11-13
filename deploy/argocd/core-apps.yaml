@@ -1,17 +1,23 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: silo
+  name: core-apps
   namespace: argocd
 spec:
   project: default
+
   source:
-    repoURL: git@github.com:fhswf/PG-SKIP-Platform.git
-    targetRevision: 52-merge-infra-repo # TODO: set to main later
-    path: deploy/infrastructure/silo
+    repoURL: git@github.com:fhswf/PG-SKIP-Infrastructure.git
+    targetRevision: main
+    path: argocd/core
+
   destination:
     server: https://kubernetes.default.svc
-    namespace: silo
+    namespace: argocd
+
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - CreateNamespace=true
