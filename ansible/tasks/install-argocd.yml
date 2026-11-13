@@ -34,14 +34,14 @@
       ansible.builtin.command: helm repo update
       changed_when: false
 
-    - name: Check if ArgoCD is already installed
-      ansible.builtin.command: helm status argocd -n argocd
-      register: argocd_status
-      changed_when: false
-      failed_when: argocd_status.rc != 0 and 'release: not found' not in argocd_status.stderr
+    # - name: Check if ArgoCD is already installed
+    #   ansible.builtin.command: helm status argocd -n argocd
+    #   register: argocd_status
+    #   changed_when: false
+    #   failed_when: argocd_status.rc != 0 and 'release: not found' not in argocd_status.stderr
 
     - name: Install ArgoCD via Helm
-      when: argocd_status.rc != 0
+      # when: argocd_status.rc != 0
       ansible.builtin.command: >-
         helm install argocd argo/argo-cd
         -n argocd
