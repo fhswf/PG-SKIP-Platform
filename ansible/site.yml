@@ -16,7 +16,8 @@
   vars:
     k3s_version: "{{ k3s.version }}"
     k3s_server_ip: "{{ ansible_host }}"
-    argocd_chart_version: "7.5.7"
+    # Helm-Chart argo/argo-cd 10.9.0 liefert ArgoCD v3.5.2 (siehe argocd.version in versions.yml)
+    argocd_chart_version: "10.9.0"
     # Alle durch dieses Playbook verwalteten Installationsparameter.
     k3s_install_exec: >-
       server --write-kubeconfig-mode 0644

@@ -22,37 +22,32 @@
         path: /tmp/get-helm-3
         state: absent
 
-- name: Add Argo CD repository
-  ansible.builtin.command: helm repo add argo https://argoproj.github.io/argo-helm
-  register: repo_add
-  changed_when: repo_add.rc == 0
-  ignore_errors: yes
+- name: Install and check ArgoCD
+  environment:
+    KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  block:
+    - name: Add Argo CD repository
+      ansible.builtin.command: helm repo add argo https://argoproj.github.io/argo-helm --force-update
+      changed_when: false
 
-- name: Update repository using Helm
-  ansible.builtin.command: helm repo update
-  changed_when: true
-  ignore_errors: yes
+    - name: Update repository using Helm
+      ansible.builtin.command: helm repo update
+      changed_when: false
 
-- name: Create argocd namespace
-  ansible.builtin.command: k3s kubectl create namespace argocd
-  register: namespace_result
-  failed_when: namespace_result.rc != 0 and "AlreadyExists" not in namespace_result.stderr
-  changed_when: namespace_result.rc == 0
+    - name: Check if ArgoCD is already installed
+      ansible.builtin.command: helm status argocd -n argocd
+      register: argocd_status
+      changed_when: false
+      failed_when: argocd_status.rc != 0 and 'release: not found' not in argocd_status.stderr
 
-- name: Check if ArgoCD is already installed
-  ansible.builtin.command: helm status argocd -n argocd
-  register: argocd_status
-  ignore_errors: yes
-  changed_when: false
-
-- name: Install ArgoCD via Helm
-  when: argocd_status.rc != 0
-  ansible.builtin.command: >-
-    helm install argocd argo/argo-cd \
-      -n argocd \
-      --version {{ argocd_chart_version }} \
-      --create-namespace \
-      --wait \
-      --timeout 300s
-  register: argocd_install
-  changed_when: argocd_install.rc == 0
+    - name: Install ArgoCD via Helm
+      when: argocd_status.rc != 0
+      ansible.builtin.command: >-
+        helm install argocd argo/argo-cd
+        -n argocd
+        --version {{ argocd_chart_version }}
+        --create-namespace
+        --wait
+        --timeout 300s
+      register: argocd_install
+      changed_when: argocd_install.rc == 0
