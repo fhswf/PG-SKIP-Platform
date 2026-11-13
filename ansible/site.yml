@@ -132,7 +132,14 @@
         replace: "https://{{ k3s_server_ip }}:6443"
 
     # -------------------------------------------------------
-    # 4. Cluster-Status prüfen
+    # 4. ArgoCD vorbereiten (Helm installieren)
+    # -------------------------------------------------------
+
+    - name: ArgoCD und Helm vorbereiten
+      import_tasks: tasks/install-argocd.yml
+
+    # -------------------------------------------------------
+    # 5. Cluster-Status prüfen
     # -------------------------------------------------------
 
     - name: Betriebsbereitschaft des Knotens prüfen
