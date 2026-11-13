@@ -34,14 +34,25 @@
       ansible.builtin.command: helm repo update
       changed_when: false
 
-    # - name: Check if ArgoCD is already installed
-    #   ansible.builtin.command: helm status argocd -n argocd
-    #   register: argocd_status
-    #   changed_when: false
-    #   failed_when: argocd_status.rc != 0 and 'release: not found' not in argocd_status.stderr
+    - name: Wait until the Kubernetes API is ready
+      ansible.builtin.command: k3s kubectl get --raw=/readyz
+      register: k8s_ready
+      changed_when: false
+      until: k8s_ready.rc == 0
+      retries: 20
+      delay: 3
+
+    - name: Check if ArgoCD is already installed
+      ansible.builtin.command: helm status argocd -n argocd --kubeconfig /etc/rancher/k3s/k3s.yaml
+      register: argocd_status
+      changed_when: false
+      failed_when: argocd_status.rc != 0
+      until: argocd_status.rc == 0
+      retries: 10
+      delay: 5
 
     - name: Install ArgoCD via Helm
-      # when: argocd_status.rc != 0
+      when: argocd_status.rc != 0
       ansible.builtin.command: >-
         helm install argocd argo/argo-cd
         -n argocd
