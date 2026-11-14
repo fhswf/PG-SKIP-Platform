@@ -21,10 +21,7 @@ harbor:
   chart_version: "1.16.0"
   app_version: "v2.12.0"
 
-traefik:
-  manifest: "deploy/infrastructure/traefik/kustomization.yaml"
-  chart_version: "33.2.1"
-  app_version: "v3.2.2"
+# Traefik: im k3s mitgeliefert (Version folgt k3s.version), nicht separat installiert.
 
 sealed_secrets:
   manifest: "infrastructure/core/sealed-secrets/helmrelease.yaml"
