@@ -19,10 +19,13 @@
     # Helm-Chart argo/argo-cd 10.9.0 liefert ArgoCD v3.5.2 (siehe argocd.version in versions.yml)
     argocd_chart_version: "10.9.0"
     # Alle durch dieses Playbook verwalteten Installationsparameter.
+    # Traefik und servicelb (klipper) bleiben aktiviert: Traefik belegt Port 80/443 des Knotens.
     k3s_install_exec: >-
       server --write-kubeconfig-mode 0644
       --tls-san {{ k3s_server_ip | quote }}
-      --disable servicelb --disable traefik
+    # Wildcard-DNS (nip.io) als Standard; mit einer echten Domain überschreiben (-e platform_host=...).
+    platform_host: "{{ ansible_host }}.nip.io"
+    argocd_host: "argocd.{{ platform_host }}"
 
   tasks:
 

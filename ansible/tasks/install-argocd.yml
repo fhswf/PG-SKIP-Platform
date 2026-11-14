@@ -42,23 +42,59 @@
       retries: 20
       delay: 3
 
-    - name: Check if ArgoCD is already installed
-      ansible.builtin.command: helm status argocd -n argocd --kubeconfig /etc/rancher/k3s/k3s.yaml
-      register: argocd_status
+    # k3s legt Traefik als HelmChart an; das Deployment erscheint erst nach dem Start.
+    - name: Wait until the Traefik deployment exists
+      ansible.builtin.command: k3s kubectl -n kube-system get deploy/traefik
+      register: traefik_exists
       changed_when: false
-      failed_when: argocd_status.rc != 0
-      until: argocd_status.rc == 0
-      retries: 10
+      until: traefik_exists.rc == 0
+      retries: 30
       delay: 5
 
-    - name: Install ArgoCD via Helm
-      when: argocd_status.rc != 0
+    - name: Wait until Traefik is rolled out
+      ansible.builtin.command: k3s kubectl -n kube-system rollout status deploy/traefik --timeout=180s
+      changed_when: false
+
+    - name: Ensure working directory exists
+      ansible.builtin.file:
+        path: /var/lib/skip
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Write ArgoCD Helm values
+      ansible.builtin.copy:
+        dest: /var/lib/skip/argocd-values.yaml
+        owner: root
+        group: root
+        mode: '0600'
+        content: |
+          global:
+            domain: "{{ argocd_host }}"
+          configs:
+            params:
+              server.insecure: true   # TLS endet nicht in Argo CD; Zugriff per HTTP ueber Traefik
+          server:
+            ingress:
+              enabled: true
+              ingressClassName: traefik
+
+    # upgrade --install: idempotent, wendet geaenderte Werte auch auf bestehende Releases an.
+    - name: Install or upgrade ArgoCD via Helm
       ansible.builtin.command: >-
-        helm install argocd argo/argo-cd
+        helm upgrade --install argocd argo/argo-cd
         -n argocd
         --version {{ argocd_chart_version }}
         --create-namespace
+        -f /var/lib/skip/argocd-values.yaml
         --wait
         --timeout 300s
       register: argocd_install
-      changed_when: argocd_install.rc == 0
+      changed_when: "'STATUS: deployed' in argocd_install.stdout"
+
+    - name: Show ArgoCD URL
+      ansible.builtin.debug:
+        msg:
+          - "ArgoCD: http://{{ argocd_host }}  (Benutzer: admin)"
+          - "Passwort: k3s kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d"
