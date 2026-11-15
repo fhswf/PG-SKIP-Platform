@@ -98,3 +98,16 @@
         msg:
           - "ArgoCD: http://{{ argocd_host }}  (Benutzer: admin)"
           - "Passwort: k3s kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d"
+
+    # App-of-Apps Manifest auf Zielserver kopieren
+    - name: Copy App-of-Apps Manifest to server
+      ansible.builtin.copy:
+        src: "{{playbook_dir}}/../deploy/argocd/core-apps.yaml"
+        dest: /var/lib/skip/core-apps.yaml
+
+    # Core-Apps-Repo hinzufügen
+    - name: Add Core-Apps-Repo
+      ansible.builtin.command: >-
+        kubectl apply -f /var/lib/skip/core-apps.yaml
+
+
