@@ -26,6 +26,7 @@
     # Wildcard-DNS (nip.io) als Standard; mit einer echten Domain überschreiben (-e platform_host=...).
     platform_host: "{{ ansible_host }}.nip.io"
     argocd_host: "argocd.{{ platform_host }}"
+    deploy_key: "{{ lookup('ansible.builtin.env', 'GH_DEPLOY_KEY') }}"
 
   tasks:
 
