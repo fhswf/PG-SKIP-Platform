@@ -89,3 +89,19 @@ Dieses Skript führt automatisch `ansible-playbook -i ansible/inventory.ini ansi
 - **Idempotenz**: Der Playbook kann mehrmals ausgeführt werden. Bereits installierte Komponenten werden erkannt und nicht erneut installiert.
 - **Neustart**: Falls ein Systemneustart nach Paketupdates erforderlich ist, wird dies am Ende der Installation angezeigt. Ein automatischer Neustart erfolgt nicht.
 - **kubeconfig**: Die Kubernetes-Konfiguration wird nach erfolgreicher Installation unter `./kubeconfig` gespeichert und kann für den Zugriff auf das Cluster verwendet werden. -->
+
+## Schritt 4: Schritte nach der Installation
+
+Passwort ArgoCD anfordern
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+```
+## Schritt 5: Deploy-Key generieren und hinzufügen
+
+Key auf dem Zielserver generieren
+```bash
+Befehl eintragen
+```
+
+
+
