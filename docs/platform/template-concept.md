@@ -1,87 +1,184 @@
 # Template-Konzept & KRO-Modell
 
-Dieses Kapitel beschreibt die konzeptionelle Idee hinter dem Template-System der SKIP Plattform, die Gründe für den Einsatz von **KRO (Kube Resource Orchestrator)** sowie die zugrunde liegenden Abstraktionsebenen. Der konkrete syntaktische Aufbau einer `template.yaml`-Datei ist im Kapitel [Aufbau & Schema (AppTemplate)](../capabilities-templates-apps/templates/structure.md) dokumentiert.
+Dieses Kapitel beschreibt die konzeptionelle Architektur des Template-Systems der SKIP Plattform, die Aufgaben des **Kube Resource Orchestrator (KRO)** sowie das Zusammenspiel der Custom Resources im Kubernetes-Cluster.
+
+*(Hinweis: Das vollständige YAML-Schema zum Schreiben eigener Vorlagen ist im Kapitel [Aufbau & Schema (AppTemplate)](../capabilities-templates-apps/templates/structure.md) beschrieben.)*
 
 ---
 
-## Motivation: Warum Templates?
+## Problemstellung und Zielsetzung
 
-Das direkte Bereitstellen von Anwendungen auf Kubernetes erfordert Kenntnisse über `Deployments`, `Services`, `PersistentVolumeClaims`, `Ingresses`, `ServiceAccounts`, RBAC und Secret-Management.
+Das direkte Ausrollen einer Anwendung auf Kubernetes erfordert das koordinierte Erstellen und Verknüpfen zahlreicher Einzelressourcen:
 
-Das Template-Konzept abstrahiert diese Komplexität in zwei Richtungen:
+- `Deployment` für Container-Image, Startbefehle, Umgebungsvariablen und Ressourcenlimits
+- `Service` für die clusterinterne Erreichbarkeit und Namensauflösung (DNS)
+- `Ingress` für das externe HTTP-Routing über den Reverse Proxy (Traefik)
+- `PersistentVolumeClaim` (PVC) für zustandsbehaftete Daten
+- `ServiceAccount` und `Secret`-Ressourcen für Identitäten und Zugangsdaten
 
-- **Für Anwender**: Konfiguration erfolgt über ein dynamisch generiertes Web-Formular mit fachlichen Parametern (z. B. Ressourcenprofil, Speichergröße, optionaler LLM-Zugang) ohne Kubernetes-Zugriff.
-- **Für Template-Autoren**: Anwendungen werden deklarativ in einer einzigen YAML-Datei (`AppTemplate`) beschrieben, ohne pro Anwendung ein eigenes Helm-Chart, einen Kubernetes-Operator oder eine eigene CRD pflegen zu müssen.
+Würde das Plattform-Backend (`skip-api`) alle diese Einzelressourcen direkt über die Kubernetes-API verwalten, müsste die gesamte Orchestrierungs-, Reihenfolge- und Statuslogik im Backend-Code gepflegt werden.
 
----
+Das Template-Konzept der SKIP Plattform löst diese Herausforderung durch eine klare Aufgabenteilung:
 
-## Technologie: KRO (Kube Resource Orchestrator)
-
-Anstelle prozeduraler Deployment-Logik im Backend definiert die Plattform eine einzige generische `ResourceGraphDefinition` (RGD) für KRO (`deploy/crds/application-rgd.yaml`):
-
-- KRO erzeugt daraus automatisch die Custom Resource Definition `applications.kro.run`.
-- Jede Komponenten-Instanz einer deployten Anwendung wird durch `skip-api` in eine `Application`-CR übersetzt.
-- KRO übernimmt im Cluster die Erstellung der abhängigen Ressourcen (`ServiceAccount`, `PVC`, `Service`, `Ingress`, `Deployment`) sowie die kontinuierliche Statusaggregation (`availableReplicas`, `readyReplicas`).
+- **Für Endnutzer**: Anwendungen werden über einfache, fachliche Parameter (wie Modellvariante, Speichergröße oder Ressourcenprofil) konfiguriert.
+- **Für Template-Autoren**: Eine Anwendung wird deklarativ in einer einzigen `template.yaml`-Datei (`kind: AppTemplate`) beschrieben, ohne Helm-Charts oder eigene Operatoren entwickeln zu müssen.
+- **Für die Plattform**: `skip-api` übersetzt ein `AppTemplate` in wenige standardisierte Custom Resources, während KRO und der `capability-operator` die Umsetzung im Cluster übernehmen.
 
 ---
 
 ## Die drei Abstraktionsebenen
 
+Die Plattform trennt die statische Vorlage im Katalog von den dynamischen Laufzeitressourcen im Kubernetes-Cluster in drei Ebenen:
+
 ```mermaid
-classDiagram
-    class AppTemplate {
-        <<Datei templates/name/template.yaml>>
-        +List~Parameter~ parameters
-        +List~Capability~ capabilities
-        +List~Component~ components
-    }
+flowchart TB
+    subgraph Layer1["Ebene 1: Katalog-Vorlage (Dateisystem / Git)"]
+        Template["AppTemplate (skip.io/v1alpha1)<br/>templates/&lt;name&gt;/template.yaml"]
+    end
 
-    class Application_CR {
-        <<kro.run/v1alpha1, generiert aus der RGD>>
-        +String image
-        +int port
-        +List~EnvVar~ env
-        +Resources resources
-        +Storage storage
-        +Status status
-    }
+    subgraph Layer2["Ebene 2: Plattform-Custom-Resources (Kubernetes API)"]
+        AppCR["Application CR (kro.run/v1alpha1)<br/>&lt;app&gt;-&lt;komponente&gt;"]
+        ClaimCR["CapabilityClaim CR (platform.skip.io/v1alpha1)<br/>&lt;app&gt;-&lt;capability&gt;"]
+    end
 
-    class CapabilityClaim_CR {
-        <<platform.skip.io/v1alpha1>>
-        +String type
-        +Map properties
-        +Binding status.binding
-    }
+    subgraph Layer3["Ebene 3: Native Kubernetes-Ressourcen (Ziel-Namespace)"]
+        SA["ServiceAccount"]
+        PVC["PersistentVolumeClaim (optional)"]
+        Svc["Service (optional)"]
+        Ing["Ingress (optional)"]
+        Dep["Deployment (Pod)"]
+        Sec["Secret &lt;claim&gt;-credentials"]
+    end
 
-    AppTemplate ..> Application_CR : skip-api rendert
-    AppTemplate ..> CapabilityClaim_CR : skip-api legt an (Owner: Application)
-    CapabilityClaim_CR ..> Application_CR : Secret per secretKeyRef in env
+    Template -->|skip-api rendert je Komponente| AppCR
+    Template -->|skip-api erzeugt je aktivierter Capability| ClaimCR
+    AppCR -.->|ownerReference| ClaimCR
+
+    AppCR -->|KRO Controller erzeugt| SA
+    AppCR -->|KRO Controller erzeugt| PVC
+    AppCR -->|KRO Controller erzeugt| Svc
+    AppCR -->|KRO Controller erzeugt| Ing
+    AppCR -->|KRO Controller erzeugt| Dep
+
+    ClaimCR -->|capability-operator erzeugt| Sec
+    Sec -.->|secretKeyRef in env| Dep
 ```
 
-| Ebene | Ressource | Speicherort | Erzeuger |
+| Ebene | Ressource & API-Gruppe | Speicherort | Verantwortliche Komponente |
 | :--- | :--- | :--- | :--- |
-| **1. Katalog (Deklaration)** | `AppTemplate` (YAML-Datei) | `templates/<name>/template.yaml` oder Git-Quelle | Template-Autor |
-| **2. Workload-Instanz** | `Application` (`kro.run/v1alpha1`) | Ziel-Namespace (`user-*` / `team-*`) | `skip-api` beim Deployment |
-| **3. Plattformdienst-Anforderung** | `CapabilityClaim` (`platform.skip.io/v1alpha1`) | Ziel-Namespace | `skip-api` beim Deployment; verarbeitet durch `capability-operator` |
+| **1. Vorlage** | `AppTemplate` (`skip.io/v1alpha1`) | Lokales Verzeichnis (`templates/`) oder GitHub-Repository | Template-Autor; eingelesen durch `skip-api` |
+| **2a. Workload-Instanz** | `Application` (`kro.run/v1alpha1`) | Mandanten-Namespace (`user-*` / `team-*`) | Erstellt durch `skip-api`; überwacht durch KRO |
+| **2b. Dienstanforderung** | `CapabilityClaim` (`platform.skip.io/v1alpha1`) | Mandanten-Namespace (`user-*` / `team-*`) | Erstellt durch `skip-api`; verarbeitet durch `capability-operator` |
+| **3. Laufzeitressourcen** | `Deployment`, `Service`, `Ingress`, `PVC`, `ServiceAccount`, `Secret` | Mandanten-Namespace (`user-*` / `team-*`) | Erstellt durch KRO bzw. `capability-operator` |
 
 ---
 
-## Die generische `Application`-RGD
+## Funktionsweise von KRO (Kube Resource Orchestrator)
 
-`deploy/crds/application-rgd.yaml` modelliert eine generische Anwendungskomponente:
+**KRO** ist ein Kubernetes-Controller, der es ermöglicht, eigene zusammengesetzte Ressourcen über eine `ResourceGraphDefinition` (RGD) zu definieren.
 
-- **Typisierte Listen**: Da KRO in CEL-Ausdrücken keine neuen Objekte konstruieren kann, rendert `skip-api` Listen wie `env`, `ports` und `volumes` bereits im Kubernetes-Format und übergibt sie 1:1 an die RGD.
-- **Bedingte Ressourcen (`includeWhen`)**: `PVC` (nur bei `storage.enabled`), `Service` (nur bei vorhandenen `servicePorts`) und `Ingress` (nur bei `ingress.enabled`) werden nur bei Bedarf erzeugt.
-- **Leere Listen auslassen**: Über `size(x) > 0 ? x : null` werden permanente Reconciliation-Deltas vermieden.
-- **Optionale Status-Zugriffe**: `?` und `orValue(0)` verhindern Fehler, solange `availableReplicas` vor dem ersten Pod-Start nicht gesetzt ist.
-- **Labels**: Alle erzeugten Ressourcen tragen `app.kubernetes.io/part-of: <app>` und `app.kubernetes.io/component: <komponente>` zur Gruppierung durch `skip-api`.
+In der SKIP Plattform gibt es genau eine zentrale RGD: `application` (`deploy/infrastructure/templates/application-rgd.yaml`).
+
+1. **CRD-Generierung**: Sobald die `ResourceGraphDefinition` mit dem Namen `application` im Cluster installiert wird, generiert und registriert KRO automatisch die Custom Resource Definition `applications.kro.run` (`apiVersion: kro.run/v1alpha1`, `kind: Application`).
+2. **Abhängigkeitsgraph (DAG)**: KRO analysiert die CEL-Ausdrücke (Common Expression Language) innerhalb der RGD und ermittelt daraus automatisch die Erstellungsreihenfolge der abhängigen Ressourcen.
+3. **Kontinuierliche Reconciliation**: Ändert sich eine `Application`-Ressource oder weicht eine untergeordnete Ressource vom Sollzustand ab, gleicht KRO den Zustand im Cluster selbstständig ab.
+4. **Status-Rückführung**: KRO liest Laufzeitinformationen aus dem erzeugten `Deployment` (wie `availableReplicas` und `readyReplicas`) aus und schreibt sie in das `.status`-Feld der `Application`-Ressource zurück.
 
 ---
 
-## Zusammenspiel von Backend, KRO und Operator
+## Aufbau der generischen `Application`-RGD
 
-1. **Bootstrap**: `make bootstrap` (bzw. ArgoCD) installiert die `Application`-RGD und die `CapabilityClaim`-CRD.
-2. **Deploy**: `skip-api` validiert die Parameter, prüft alle `Application`-Instanzen per Dry-Run, legt sie an und erstellt die `CapabilityClaim`s mit `ownerReferences` auf alle Instanzen der App.
-3. **KRO-Reconciliation**: KRO erzeugt die Kubernetes-Workloads. Pods warten in `CreateContainerConfigError`, bis benötigte Claim-Secrets existieren.
-4. **Operator-Provisioning**: Der `capability-operator` legt externe Ressourcen und Secrets an; die Pods starten automatisch.
-5. **Löschen**: Das Entfernen der `Application`-Instanzen löst über Kubernetes Garbage Collection automatisch das Löschen der `CapabilityClaim`s, Secrets und externen Credentials aus.
+Jede Komponente eines `AppTemplate` (zum Beispiel ein Web-Server, ein Worker oder eine lokale Datenbank) wird beim Deployment in eine eigene `Application`-Instanz mit dem Namen `<app>-<komponente>` übersetzt.
+
+### Schema der `Application`-Ressource
+
+Die `Application`-RGD definiert im Abschnitt `spec.schema` die Eingabefelder, die `skip-api` beim Rendern befüllt:
+
+- **Gruppierungsfelder**: `app` (Name der Gesamtanwendung) und `component` (Name der Komponente innerhalb des Templates).
+- **Container-Definition**: `image` (Pflichtfeld), `command` (`[]string`), `args` (`[]string`), `ports` (`[]ContainerPort`) und `env` (`[]EnvVar` inklusive `valueFrom.secretKeyRef`).
+- **Ressourcenlimits**: `resources.requests` und `resources.limits` für `cpu` und `memory`.
+- **Persistenter Speicher**: `storage.enabled` (`boolean`), `storage.size` (`string`) sowie die zugehörigen `volumes` und `volumeMounts`.
+- **Netzwerk & Routing**: `servicePorts` (`[]ServicePort`) für den Kubernetes-Service sowie `ingress.enabled`, `ingress.host`, `ingress.className` und `ingress.portName` für den externen HTTP-Zugriff.
+
+### Erzeugte Zielressourcen und Bedingungen
+
+Aus einer `Application`-Instanz erzeugt KRO bis zu fünf Kubernetes-Ressourcen:
+
+```mermaid
+flowchart LR
+    App["Application CR<br/>&lt;app&gt;-&lt;komponente&gt;"]
+
+    SA["1. ServiceAccount<br/>(immer)"]
+    PVC["2. PersistentVolumeClaim<br/>(includeWhen: storage.enabled)"]
+    Svc["3. Service<br/>(includeWhen: size(servicePorts) > 0)"]
+    Ing["4. Ingress<br/>(includeWhen: ingress.enabled)"]
+    Dep["5. Deployment<br/>(referenziert ServiceAccount)"]
+
+    App --> SA
+    App --> PVC
+    App --> Svc
+    App --> Ing
+    App --> Dep
+    SA -->|serviceAccountName| Dep
+    PVC -.->|claimName| Dep
+    Svc -.->|backend.service| Ing
+```
+
+| Ressourcen-ID | Kubernetes Kind | Bedingung (`includeWhen`) | Beschreibung |
+| :--- | :--- | :--- | :--- |
+| `serviceAccount` | `ServiceAccount` | *(immer)* | Dedizierter ServiceAccount für den Pod der Komponente |
+| `storage` | `PersistentVolumeClaim` | `${schema.spec.storage.enabled}` | Fordert ein `ReadWriteOnce`-Volume in der Größe `storage.size` an |
+| `service` | `Service` | `${size(schema.spec.servicePorts) > 0}` | ClusterIP-Service unter dem DNS-Namen `<app>-<komponente>` |
+| `ingress` | `Ingress` | `${schema.spec.ingress.enabled}` | Routet HTTP-Traffic für `ingress.host` über Traefik auf den Service |
+| `deployment` | `Deployment` | *(immer)* | Startet den Anwendungs-Container (`replicas: 1`) mit allen Mounts und Umgebungsvariablen |
+
+---
+
+## Technische Entwurfsentscheidungen in der RGD
+
+Beim Entwurf der `Application`-RGD (`deploy/infrastructure/templates/application-rgd.yaml`) wurden vier technische Besonderheiten von KRO und Kubernetes berücksichtigt:
+
+### 1. Vorab gerenderte, typisierte Listen
+KRO unterstützt in CEL-Ausdrücken keine dynamische Konstruktion verschachtelter Listenobjekte zur Laufzeit. Deshalb definiert die RGD eigene Datentypen (`EnvVar`, `ContainerPort`, `ServicePort`, `Volume`, `VolumeMount`). Das Backend `skip-api` erzeugt diese Listen beim Rendern bereits exakt im Kubernetes-Format und übergibt sie 1:1 an die `Application`-Ressource.
+
+### 2. Vermeidung von Endlos-Reconciliation bei leeren Listen
+Der Kubernetes API-Server verwirft leere Listenfelder (wie `command: []` oder `env: []`) beim Speichern eines `Deployment`-Manifests. Würde die RGD eine leere Liste direkt übergeben, würde KRO bei jedem Abgleich einen Unterschied zwischen Soll- und Ist-Zustand feststellen und die Ressource permanent aktualisieren (`resource update in progress`).
+In der RGD werden leere Listen daher explizit durch `null` ersetzt:
+
+```yaml
+command: '${size(schema.spec.command) > 0 ? schema.spec.command : null}'
+args: '${size(schema.spec.args) > 0 ? schema.spec.args : null}'
+ports: '${size(schema.spec.ports) > 0 ? schema.spec.ports : null}'
+env: '${size(schema.spec.env) > 0 ? schema.spec.env : null}'
+```
+
+### 3. Definition des `Service` vor dem `Deployment`
+Das `Deployment` enthält in der RGD eine `readyWhen`-Bedingung:
+
+```yaml
+readyWhen:
+  - ${deployment.status.?availableReplicas.orValue(0) == deployment.spec.replicas}
+```
+
+Da KRO Ressourcen entsprechend ihrer Reihenfolge und Abhängigkeiten abarbeitet, ist der `Service` vor dem `Deployment` definiert. Dadurch existiert der DNS-Eintrag (`<app>-<komponente>`) bereits im Cluster, während die Container einer Multi-Komponenten-Anwendung starten und sich gegenseitig über ihre Hostnamen verbinden.
+
+### 4. Abgesicherte Status-Ausdrücke (`?` und `orValue(0)`)
+Solange ein `Deployment` neu angelegt ist und noch kein Pod den Zustand `Ready` erreicht hat, fehlt das Feld `status.availableReplicas` im Kubernetes-Objekt. Über den optionalen CEL-Zugriffsoperator `?` in Kombination mit `.orValue(0)` liefert die Statusberechnung in dieser Startphase zuverlässig den Wert `0`, ohne einen Auswertungsfehler in KRO auszulösen:
+
+```yaml
+status:
+  availableReplicas: ${deployment.status.?availableReplicas.orValue(0)}
+  readyReplicas: ${deployment.status.?readyReplicas.orValue(0)}
+  desiredReplicas: ${deployment.spec.replicas}
+```
+
+---
+
+## Zusammenspiel von `Application` und `CapabilityClaim`
+
+Benötigt ein `AppTemplate` externe Plattformdienste (definiert unter `spec.capabilities`), verbindet `skip-api` das KRO-Modell nahtlos mit dem `capability-operator`:
+
+1. **Namenskonvention**: Für eine Anwendung `my-app` und eine Capability `llm` plant `skip-api` einen `CapabilityClaim` mit dem Namen `my-app-llm` sowie das zugehörige Ziel-Secret `my-app-llm-credentials`.
+2. **Injektion über `secretKeyRef`**: In allen Komponenten, die ein `binding` auf diese Capability deklarieren, ergänzt `skip-api` automatisch Umgebungsvariablen, die auf die Schlüssel `endpoint`, `api-key` oder `collection-prefix` im Secret `my-app-llm-credentials` verweisen.
+3. **Synchronisation beim Start**: KRO legt das `Deployment` sofort an. Der Kubernetes-Kubelet wartet mit dem Start des Containers automatisch so lange, bis der `capability-operator` den Claim verarbeitet und das referenzierte Secret im Namespace erstellt hat.
+4. **Kaskadierendes Löschen (`ownerReferences`)**: `skip-api` trägt alle `Application`-Instanzen einer Anwendung als `ownerReferences` im `CapabilityClaim` ein. Wird die Anwendung gelöscht, entfernt die Kubernetes Garbage Collection zunächst die von KRO erzeugten Ressourcen und anschließend automatisch den `CapabilityClaim`. Der `capability-operator` widerruft daraufhin die externen Zugangsdaten und löscht das Secret.

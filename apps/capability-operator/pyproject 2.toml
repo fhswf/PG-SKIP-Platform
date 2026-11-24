@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "capability-operator"
+version = "0.1.0"
+description = "Kopf-Operator, der CapabilityClaims (platform.skip.io) provisioniert"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "kopf>=1.44.6",
+    "kubernetes>=36.0.3",
+    "requests>=2.32",
+]
+
+# Nur das Paket `capabilities` wird installiert. `main.py` wird per Pfad
+# gestartet, weil ein Modul `main` mit apps/skip-api/main.py im gemeinsamen
+# Workspace-venv kollidieren wuerde.
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["capabilities*"]
