@@ -61,39 +61,61 @@ markdown_extensions:
 
 nav:
   - Übersicht: index.md
-  - Erste Schritte:
-      - Schnellstart (Lokal testen): getting-started/quickstart.md
-  - Architektur:
-      - Systemaufbau: architecture/index.md
-      - Architekturdiagramme: architecture/diagram-atlas.md
-      - KRO & CRD Modell: architecture/kro-and-crds.md
-      - Template-Modell: architecture/template-model.md
-      - Deploy-Ablauf: architecture/deployment-flow.md
-      - Plattform- vs. Infrastruktur-Repository: architecture/repository-boundary.md
-  - Komponenten:
-      - Backend (skip-api): components/backend.md
-      - Frontend (skip-web): components/frontend.md
-      - Identity & SSO (Authentik): components/authentik.md
-      - Capability-Operator: components/capability-operator.md
-      - Shared Services (MinIO & LiteLLM): components/services.md
-  - Templates:
-      - Katalog & Vorlagen: app-templates/index.md
-      - Eigenes Template erstellen: app-templates/authoring.md
-      - Templates aus Git-Repositories: app-templates/sources.md
-  - Werkzeuge & Tools:
-      - Toolchain Übersicht: tools/index.md
-      - Entwickler-Befehle (Cheatsheet): tools/commands-guide.md
-  - Deployment & Betrieb:
-      - Lokales Deployment & Workflows: deployment/local.md
-      - Ingress & Netzwerk-Routing: deployment/ingress.md
-  - Referenz:
-      - Make-Targets: reference/make.md
-      - REST-API Referenz: reference/api.md
+  - User Manual:
+      - Deployment der Plattform: user-manual/deployment.md
+      - Oberfläche und Bedienung: user-manual/ui-and-usage.md
+      - Benutzerkonfiguration (Authentik): user-manual/user-management.md
+  - Architektur, Komponenten und Deployment:
+      - Infrastrukturarchitektur & Zusammenspiel: infrastructure/architecture.md
+      - Installation & Deployment-Ablauf:
+          - Server-Installation & Bootstrap: infrastructure/installation.md
+          - Lokales Deployment & Betrieb: infrastructure/deployment-local.md
+          - Ingress & Netzwerk-Routing: infrastructure/ingress.md
+      - Tools & Konfiguration:
+          - Tool-Übersicht: infrastructure/tools/index.md
+          - ArgoCD (GitOps): infrastructure/tools/argocd.md
+          - Authentik (Identity & Blueprint): infrastructure/tools/authentik.md
+          - Harbor (Container Registry): infrastructure/tools/harbor.md
+          - Sealed Secrets: infrastructure/tools/sealed-secrets.md
+          - Kubernetes, Helm & KRO: infrastructure/tools/kubernetes-helm-kro.md
+          - Basisdienste (S3, LiteLLM, Qdrant, PostgreSQL): infrastructure/tools/shared-services.md
+          - Entwickler-Befehle & Make-Targets: infrastructure/tools/commands.md
+  - Plattformarchitektur:
+      - Systemarchitektur & Komponenten: platform/architecture.md
+      - Template-Konzept & KRO-Modell: platform/template-concept.md
+      - Capability-Operator (Architektur & Funktionsweise): platform/capability-operator.md
+      - Deploy-Ablauf: platform/deployment-flow.md
+      - Backend (skip-api): platform/backend.md
+      - Frontend (skip-web): platform/frontend.md
+      - REST-API Referenz: platform/api-reference.md
+  - Capabilities, Templates und Apps:
+      - Templates:
+          - Aufbau & Schema (AppTemplate): capabilities-templates-apps/templates/structure.md
+          - Template erstellen & konfigurieren: capabilities-templates-apps/templates/authoring.md
+          - Template-Quellen (Lokal & Git): capabilities-templates-apps/templates/sources.md
+      - Capabilities:
+          - Übersicht & Neue Capabilities anlegen: capabilities-templates-apps/capabilities/index.md
+          - LLM-Gateway (llm-access / LiteLLM): capabilities-templates-apps/capabilities/llm-access.md
+          - Vektordatenbank (vector-db / Qdrant): capabilities-templates-apps/capabilities/vector-db.md
+          - Objektspeicher (MinIO / Silo): capabilities-templates-apps/capabilities/storage.md
+      - Apps:
+          - App-Übersicht: capabilities-templates-apps/apps/index.md
+          - Jupyter Notebook: capabilities-templates-apps/apps/jupyter.md
+          - Marimo Notebook: capabilities-templates-apps/apps/marimo.md
+          - Open WebUI: capabilities-templates-apps/apps/openwebui.md
+          - Angebotsprozess: capabilities-templates-apps/apps/angebotsprozess.md
+          - Serviceanfrage: capabilities-templates-apps/apps/serviceanfrage.md
+          - Vision Quality Workbench: capabilities-templates-apps/apps/vision.md
 
 extra:
   social:
     - icon: simple/github
-      link: https://github.com/fhswf/PG-SKIP
+      link: https://github.com/fhswf/PG-SKIP-Infrastructure
+      name: PG-SKIP-Infrastructure
     - icon: simple/github
       link: https://github.com/fhswf/PG-SKIP-Platform
+      name: PG-SKIP-Platform
+    - icon: simple/github
+      link: https://github.com/fhswf/PG-SKIP-Applications
+      name: PG-SKIP-Applications
 copyright: Copyright &copy; 2026 Projektgruppe SKIP der FH Südwestfalen | Dokumentation wurde mit Hilfe von KI erstellt.

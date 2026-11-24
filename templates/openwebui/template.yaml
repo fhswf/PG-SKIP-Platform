@@ -47,8 +47,9 @@ spec:
       class: standard
       properties:
         models:
-          - mistral-small
-          - mistral-large
+          - nemotron_super
+          - gpt-5.4-mini
+          - gpt-5.4
 
   # Zwei Komponenten: die Web-UI und ihre Datenbank. Jede wird zu einer eigenen
   # Application-Instanz (`<app>-open-webui`, `<app>-postgres`) mit Deployment,

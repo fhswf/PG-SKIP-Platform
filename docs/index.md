@@ -1,89 +1,84 @@
 # SKIP Plattform Dokumentation
 
-Willkommen zur offiziellen Dokumentation der **SKIP Plattform** der FH Südwestfalen.
+Dokumentation der **SKIP Plattform** der FH Südwestfalen.
 
-SKIP ist eine moderne, cloud-native Plattform zur deklarativen Bereitstellung, Verwaltung und Nutzung von Anwendungs-Templates (wie Jupyter Notebooks, Marimo Notebooks, APIs und Datenanalyse-Workspaces) auf Kubernetes.
+SKIP ist eine Kubernetes-basierte Plattform zur deklarativen Bereitstellung, Konfiguration und Verwaltung von Anwendungs-Templates (wie Jupyter Notebooks, Marimo Notebooks, Open WebUI und fachspezifische KI-Anwendungen) sowie zugehörigen Plattformdiensten.
 
----
+Dieses Portal bildet die zentrale Gesamtdokumentation aller drei Projekt-Repositories der SKIP Plattform ab:
 
-## 🎯 Was ist die SKIP Plattform?
-
-Die Bereitstellung von Entwicklungs- und Data-Science-Umgebungen auf Kubernetes ist oft mit komplexen YAML-Manifesten, RBAC-Konfigurationen, Ingress-Routen und Secret-Management verbunden. 
-
-**SKIP vereinfacht diesen Prozess radikal:**
-
-- **Deklarative Templates**: Anwendungen werden über **KRO (Kube Resource Orchestrator)** als composable Kubernetes-Ressourcen definiert.
-- **Benutzerfreundliches Web-Frontend**: Entwickler und Data Scientists können über eine moderne SvelteKit-Oberfläche per Klick vorkonfigurierte Tools starten.
-- **Dynamische Formulargenerierung**: Eingabefelder im Frontend werden vollautomatisch aus den OpenAPI-Schemas der Kubernetes-CRDs abgeleitet.
-- **Automatisiertes Provisioning**: Authentifizierungs-Token, Storage-Volumes und Secrets werden transparent vom Backend generiert und verwaltet.
-- **Anbindung an Shared Services**: Anbindung an Shared Services (MinIO, LiteLLM) des Infrastruktur-Repositorys – die Plattform betreibt sie nicht selbst, sondern konsumiert sie (siehe [Repository-Grenze](architecture/repository-boundary.md)).
-- **Capability-Operator**: Templates fordern Plattform-Capabilities (z. B. LLM-Zugang) deklarativ an; ein Kopf-Operator provisioniert die daraus entstehenden `CapabilityClaim`s, aktuell LiteLLM-Keys.
-- **Entwicklerfreundliche Toolchain**: Ein einziges `make init-local` genügt, um einen vollständigen lokalen k3d-Cluster mit allen Komponenten und Templates hochzufahren.
+| Repository | Zuständigkeit | Dokumentationsbereich |
+| :--- | :--- | :--- |
+| [PG-SKIP-Infrastructure](https://github.com/fhswf/PG-SKIP-Infrastructure) | Cluster-Betrieb, Ansible, ArgoCD, Netzwerk, Shared Services | [Architektur, Komponenten und Deployment](infrastructure/architecture.md) |
+| [PG-SKIP-Platform](https://github.com/fhswf/PG-SKIP-Platform) | Control Plane (`skip-api`), Web-UI (`skip-web`), `capability-operator`, KRO-CRDs, zentrale MkDocs-Doku | [Plattformarchitektur](platform/architecture.md) |
+| [PG-SKIP-Applications](https://github.com/fhswf/PG-SKIP-Applications) | Anwendungsquellcode, Container-Images, fachliche Templates | [Capabilities, Templates und Apps](capabilities-templates-apps/apps/index.md) |
 
 ---
 
-## 🚀 Schnellstart
+## Funktionsumfang
 
-Möchtest du die Plattform direkt lokal ausprobieren?
+- **Deklarative Templates**: Anwendungen werden als `AppTemplate` definiert und über den **KRO (Kube Resource Orchestrator)** in Kubernetes-Ressourcen (`Application` CRs) überführt.
+- **Web-Oberfläche (`skip-web`)**: Zentrales Portal für Template-Katalog, Deployment-Verwaltung, S3-Dateimanager und Team-Administration.
+- **Dynamische Formulargenerierung**: Eingabeformulare für das Deployment werden zur Laufzeit aus den Parametern und OpenAPI-Schemas der Templates erzeugt.
+- **Automatisiertes Provisioning**: Auth-Tokens, persistente Volumes, Secrets und Ingress-Routen werden durch das Backend (`skip-api`) und KRO verwaltet.
+- **Capability-Operator**: Templates fordern Plattformdienste (z. B. LLM-Gateway oder Vektordatenbank) deklarativ über `CapabilityClaim`-Ressourcen an. Der `capability-operator` provisioniert die Zugangsdaten über Plugins.
+- **Shared Services**: Integration von Authentik (Identity & SSO), MinIO/Silo (S3-Objektspeicher), LiteLLM (LLM-Gateway) und Qdrant (Vektordatenbank) aus dem Infrastruktur-Repository (siehe [Infrastrukturarchitektur](infrastructure/architecture.md)).
+
+---
+
+## Schnellstart (Lokale Entwicklungsumgebung)
 
 ```bash
-# 1. Lokalen k3d-Cluster erstellen, KRO booten, Images bauen und den Dev-Loop
-#    mit Live-Reload starten (= create-cluster + load-env + bootstrap + dev)
+# 1. Lokalen k3d-Cluster erstellen, KRO installieren, Images bauen und Dev-Loop starten
 make init-local
 
-# 2. Später wieder einsteigen, wenn der Cluster bereits existiert
+# 2. Wiedereinstieg bei bestehendem Cluster
 make dev
 ```
 
-Die Dienste sind anschließend über den k3d-Ingress (Traefik, Port 8080) erreichbar:
+Erreichbare Endpunkte über den Traefik-Ingress (Port 8080):
 
-- 🌐 **Web-Interface**: [http://localhost:8080](http://localhost:8080)
-- ⚙️ **Platform API**: [http://api.localhost:8080](http://api.localhost:8080) (oder [http://api.localhost:8080/docs](http://api.localhost:8080/docs) für Swagger UI)
+- **Web-Oberfläche**: [http://localhost:8080](http://localhost:8080)
+- **Platform API**: [http://api.localhost:8080](http://api.localhost:8080) (OpenAPI / Swagger UI: [http://api.localhost:8080/docs](http://api.localhost:8080/docs))
+- **Authentik (lokale Dev-Fixture)**: [http://auth.localhost:8080](http://auth.localhost:8080)
 
-👉 Ausführliche Schritt-für-Schritt-Anleitung: [Schnellstart-Guide](getting-started/quickstart.md)
+Detaillierte Anleitung: [Deployment der Plattform](user-manual/deployment.md).
 
 ---
 
-## 🧭 Dokumentationsstruktur
-
-Die Dokumentation gliedert sich in folgende Hauptbereiche:
+## Gliederung der Dokumentation
 
 ```mermaid
 graph TD
-    A[SKIP Dokumentation] --> B[🚀 Getting Started]
-    A --> C[🏗️ Architektur & Konzepte]
-    A --> D[🧩 Komponenten]
-    A --> E[📦 Templates]
-    A --> F[🛠️ Tools & Toolchain]
-    A --> G[🚢 Deployment & Betrieb]
-    A --> H[📖 Referenz]
+    A[SKIP Dokumentation] --> B[Übersicht]
+    A --> C[User Manual]
+    A --> D[Architektur, Komponenten und Deployment]
+    A --> E[Plattformarchitektur]
+    A --> F[Capabilities, Templates und Apps]
 
-    B --> B1[Schnellstart]
-    C --> C1[Systemaufbau]
-    C --> C2[KRO & CRDs]
-    D --> D1[Backend skip-api]
-    D --> D2[Frontend skip-web]
-    D --> D3[Anbindung an Shared Services: MinIO & LiteLLM]
-    D --> D4[Capability-Operator]
-    E --> E1[Katalog & Übersicht]
-    E --> E2[Eigene Templates erstellen]
-    F --> F1[Toolchain & Werkzeuge]
-    G --> G1[Lokales Deployment]
-    H --> H1[Make-Targets]
-    H --> H2[REST API Referenz]
+    C --> C1[Start der Plattform]
+    C --> C2[Oberfläche und Bedienung]
+    C --> C3[Benutzerkonfiguration]
+
+    D --> D1[Infrastruktur & Repository-Grenze]
+    D --> D2[Softwaretools & Toolchain]
+    D --> D3[Server-Installation & ArgoCD]
+    D --> D4[Lokales Deployment & Ingress]
+
+    E --> E1[Systemarchitektur & Diagramme]
+    E --> E2[KRO & CRD-Modell]
+    E --> E3[Backend & Frontend]
+    E --> E4[REST-API Referenz]
+
+    F --> F1[Capability-Operator & SDK]
+    F --> F2[Integration von Plattformservices]
+    F --> F3[Template-Modell & Erstellung]
+    F --> F4[Bestehende Apps & Templates]
 ```
 
-### 📚 Themen im Überblick
+### Bereiche im Überblick
 
-- **[Schnellstart](getting-started/quickstart.md)**: Voraussetzungen, Installation und Start der Plattform in wenigen Minuten.
-- **[Systemarchitektur](architecture/index.md)**: Schichtenmodell, Datenfluss und Zusammenspiel aller Komponenten.
-- **[KRO & CRD Modell](architecture/kro-and-crds.md)**: Wie der Kube Resource Orchestrator und `AppTemplate`-Ressourcen funktionieren.
-- **[Backend (`skip-api`)](components/backend.md)**: FastAPI-Backend, Kubernetes Client-Integration und Secret-Provisioning.
-- **[Frontend (`skip-web`)](components/frontend.md)**: SvelteKit Web-App, dynamische Formulargenerierung und Dashboard.
-- **[Identity & SSO (Authentik)](components/authentik.md)**: OIDC-Login, JWT-Validierung, persönliche Namespaces und App-Sharing über Authentik-Gruppen.
-- **[Capability-Operator](components/capability-operator.md)**: Capability-Operator: provisioniert CapabilityClaims, z. B. LiteLLM-Keys.
-- **[Shared Services](components/services.md)**: Anbindung an Shared Services (MinIO, LiteLLM) des Infrastruktur-Repositorys.
-- **[Templates](app-templates/index.md)**: Vorhandene Templates (Jupyter, Marimo, Open WebUI) und [Anleitung zur Template-Erstellung](app-templates/authoring.md).
-- **[Tools & Befehle](tools/index.md)**: Übersicht aller genutzten Werkzeuge sowie ein **[Befehls-Cheatsheet für kubectl, uv, make & kro](tools/commands-guide.md)**.
-- **[Lokales Deployment](deployment/local.md)**: Detaillierter Leitfaden für lokale Cluster und Test-Deployments.
-- **[Referenz](reference/make.md)**: Befehlsreferenz für die Make-Targets des `Makefile` und die [REST API](reference/api.md).
+1. **Übersicht**: Projektbeschreibung, Systemüberblick und Einstiegspunkte.
+2. **User Manual**: Inbetriebnahme aus Anwendersicht, Bedienung der Web-Oberfläche (`skip-web`) sowie Benutzer- und Rollenkonfiguration in Authentik.
+3. **Architektur, Komponenten und Deployment**: Eingesetzte Softwaretools (ArgoCD, Authentik, k3d/k3s, Skaffold, Helm, Kustomize), Server-Installation, lokaler Deployment-Ablauf, Ingress-Routing und Befehlsreferenz.
+4. **Plattformarchitektur**: Systemaufbau, Architekturdiagramme, Abstraktionsebenen (KRO & CRDs), Deploy-Ablauf, Backend (`skip-api`), Frontend (`skip-web`) und REST-API.
+5. **Capabilities, Templates und Apps**: Capability-Operator, Anbindung der Plattformservices (MinIO/Silo, LiteLLM, Qdrant), Erstellung und Konfiguration von Templates sowie Dokumentation der bestehenden Anwendungen.

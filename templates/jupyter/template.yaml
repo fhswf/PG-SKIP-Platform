@@ -105,8 +105,9 @@ spec:
       when: ${parameters.llmAccess}
       properties:
         models:
-          - mistral-small
-          - mistral-large
+          - nemotron_super
+          - gpt-5.4-mini
+          - gpt-5.4
 
     - name: vectors
       type: vector-db
