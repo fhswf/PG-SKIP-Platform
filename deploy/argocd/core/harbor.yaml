@@ -7,7 +7,7 @@ spec:
   project: default
 
   source:
-    repoURL: git@github.com:fhswf/PG-SKIP-Infrastructure.git
+    repoURL: https://github.com/fhswf/PG-SKIP-Infrastructure.git
     targetRevision: main
     path: apps/core/harbor
 
