@@ -7,9 +7,9 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/fhswf/PG-SKIP-Infrastructure.git
+    repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
     targetRevision: main
-    path: apps/services/control-plane
+    path: deploy/control-plane
     helm:
       valueFiles:
         - values-prod.yaml
@@ -17,8 +17,8 @@ spec:
         # Oeffentlicher Port der Plattform-URLs. Leer = Standardport (80/443),
         # sonst z.B. "8080". Betrifft skip-web ORIGIN, skip-api APPS_PUBLIC_PORT
         # und die OIDC-ISSUER-URL.
-        - name: global.platform.port
-          value: "30080"
+        # - name: global.platform.port
+          # value: "30080"
 
   destination:
     server: https://kubernetes.default.svc

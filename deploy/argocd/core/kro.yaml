@@ -7,9 +7,9 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/fhswf/PG-SKIP-Infrastructure.git
+    repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
     targetRevision: main
-    path: apps/core/kro
+    path: deploy/kro
 
   destination:
     server: https://kubernetes.default.svc
