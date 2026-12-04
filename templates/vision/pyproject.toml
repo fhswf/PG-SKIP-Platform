@@ -9,7 +9,7 @@ description = "Vision Quality Workbench: industrielle Bildprüfung"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "authlib==1.8.0",
+    "authlib==1.9.1",
     "dnspython==2.8.0",
     "kagglehub==1.0.2",
     "kagglesdk==0.1.37",
