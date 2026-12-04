@@ -12,7 +12,7 @@ dependencies = [
     "skip-capability-sdk",
     "kubernetes>=36.0.3",
     "requests>=2.32",
-    "pyjwt>=2.8",
+    "pyjwt>=2.15.0",
 ]
 
 # Name = `spec.type` der Claims, die dieses Plugin bearbeitet.
