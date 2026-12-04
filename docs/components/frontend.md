@@ -1,6 +1,6 @@
 # Frontend: `skip-web`
 
-Das Frontend der SKIP-Plattform (`apps/skip-web`) ist eine moderne Webanwendung, die auf **SvelteKit 2** und **Svelte 5 (Runes)** basiert.
+Das Frontend der SKIP-Plattform (`services/skip-web`) ist eine moderne Webanwendung, die auf **SvelteKit 2** und **Svelte 5 (Runes)** basiert.
 
 ---
 
@@ -67,7 +67,7 @@ Das Frontend der SKIP-Plattform (`apps/skip-web`) ist eine moderne Webanwendung,
 ## 📁 Verzeichnisstruktur
 
 ```
-apps/skip-web/
+services/skip-web/
 ├── src/
 │   ├── routes/
 │   │   ├── +layout.svelte        # Globales Layout (Sidebar, Theme, Auth-Header)

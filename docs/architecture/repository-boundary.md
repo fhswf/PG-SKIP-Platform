@@ -63,7 +63,7 @@ Repository:
 Für die aktuelle Struktur betrifft dies insbesondere:
 
 ```text
-apps/
+services/
 templates/
 skaffold.yaml
 deploy/skip-api/
@@ -103,7 +103,7 @@ Für CRDs und KRO-Ressourcen entscheidet die fachliche Eigentümerschaft:
 - Von der SKIP-Plattform definierte Application- und Template-Verträge bleiben
   in diesem Repository.
 - Die `CapabilityClaim`-CRD bleibt zusammen mit dem Operator, der sie
-  implementiert (`apps/capability-operator`, CRD unter `deploy/crds/`), und
+  implementiert (`services/capability-operator`, CRD unter `deploy/crds/`), und
   wird als Teil dessen Releases ausgeliefert.
 - CRDs von Drittanbietern werden im Infrastruktur-Repository installiert und
   dort auf eine konkrete Version festgelegt.
@@ -134,7 +134,7 @@ deploy/local/dependencies/
 
 ```text
 PG-SKIP-Platform/
-├── apps/
+├── services/
 │   ├── skip-api/
 │   ├── skip-web/
 │   └── capability-operator/

@@ -6,7 +6,6 @@ if k8s_context() != CLUSTER_CONTEXT:
     fail('Falscher kube-context %r, erwartet %r (make setup-local)' % (k8s_context(), CLUSTER_CONTEXT))
 
 PLATFORM_HOST = 'localhost'
-INFRA_NAMESPACE = 'skip-infra'
 APPS_NAMESPACE = 'skip-control-plane'
 # Platzhalter-Registry; Tilt ersetzt die Image-Referenzen durch die k3d-Registry.
 IMAGE_REGISTRY = 'skip-dev'
@@ -44,56 +43,50 @@ secret_env = {
     'S3_SECRET_KEY': env['S3_SECRET_KEY'],
     'QDRANT_API_KEY': env['QDRANT_API_KEY'],
 }
-watch_settings(ignore=['deploy/apps/charts', 'deploy/infrastructure/charts',
-                       'deploy/*/tmpcharts-*'])
+secret_env['APPS_NAMESPACE'] = APPS_NAMESPACE
 
+# Jede Komponente ist ein eigenes Helm-Release; scripts/helm-component.sh setzt
+# die Werte-Kette (deploy/global, deploy/<art>/<name>, env/local.yaml) und die
+# Secrets aus .env.
+HELM = 'scripts/helm-component.sh'
 
-KRO_INSTALL = ('helm upgrade --install kro oci://ghcr.io/kro-run/kro/kro --version 0.4.1 ' +
-               '-n kro --create-namespace --wait')
-
+# Infrastruktur (deploy/infra): Name -> Abhaengigkeiten
+INFRA = {
+    'kro': [],
+    'postgres': [],
+    'silo': [],
+    'qdrant': [],
+    # Application-RGD braucht die KRO-CRDs
+    'platform-config': ['kro'],
+    'authentik': ['postgres', 'platform-config'],
+    'litellm': ['postgres', 'platform-config'],
+}
+# Eigene Charts und, fuer platform-config, die globalen Werte
+INFRA_EXTRA_WATCH = {
+    'postgres': ['deploy/charts/postgres'],
+    'silo': ['deploy/charts/silo'],
+    'qdrant': ['deploy/charts/qdrant'],
+    'platform-config': ['deploy/charts/platform-config', 'deploy/global'],
+}
+INFRA_LINKS = {
+    'authentik': [link('http://auth.%s:8080' % PLATFORM_HOST, 'authentik')],
+    'litellm': [link('http://litellm.%s:8080/ui' % PLATFORM_HOST, 'litellm')],
+    'silo': [link('http://silo.%s:8080' % PLATFORM_HOST, 'silo-console')],
+    'qdrant': [link('http://qdrant.%s:8080/dashboard' % PLATFORM_HOST, 'qdrant-dashboard')],
+}
 
 if not cfg.get('no-infra', False):
-    local_resource('kro', cmd=KRO_INSTALL, labels=['infra'])
-
-    local_resource(
-        'infra',
-        resource_deps=['kro'],
-        cmd=' '.join([
-            'helm dependency build deploy/infrastructure &&',
-            'helm upgrade --install skip-platform deploy/infrastructure',
-            '-n %s --create-namespace --wait --timeout 15m' % INFRA_NAMESPACE,
-            '-f deploy/infrastructure/values.yaml',
-            '--set "authentik.server.ingress.hosts[0]=auth.%s"' % PLATFORM_HOST,
-            '--set "authentik.authentik.secret_key=$AUTHENTIK_SECRET"',
-            '--set "litellm.ingress.hosts[0].host=litellm.%s"' % PLATFORM_HOST,
-            '--set "litellm.masterkey=$LITELLM_MASTER_KEY"',
-            '--set "litellm.envVars.LITELLM_SALT_KEY=$LITELLM_SALT_KEY"',
-            '--set "litellm.envVars.STORE_MODEL_IN_DB=$LITELLM_STORE_MODEL_IN_DB"',
-            '--set "litellm.envVars.PROXY_BASE_URL=http://litellm.%s:8080"' % PLATFORM_HOST,
-            '--set "platform.domain=%s"' % PLATFORM_HOST,
-            '--set "sso.litellm.clientSecret=$LITELLM_OIDC_CLIENT_SECRET"',
-            '--set "sso.skipPlatform.clientSecret=$SKIP_OIDC_CLIENT_SECRET"',
-            '--set "sso.skipPlatform.apiToken=$AUTHENTIK_API_TOKEN"',
-            '--set "silo.auth.rootUser=$S3_ACCESS_KEY"',
-            '--set "silo.auth.rootPassword=$S3_SECRET_KEY"',
-            '--set "silo.ingress.enabled=true"',
-            '--set "silo.ingress.host=silo.%s"' % PLATFORM_HOST,
-            '--set "qdrant.auth.apiKey=$QDRANT_API_KEY"',
-            '--set "qdrant.ingress.enabled=true"',
-            '--set "qdrant.ingress.host=qdrant.%s"' % PLATFORM_HOST,
-        ]),
-        env=secret_env,
-        deps=['deploy/infrastructure'],
-        ignore=['deploy/infrastructure/charts', 'deploy/infrastructure/tmpcharts-*'],
-        labels=['infra'],
-        links=[
-            link('http://auth.%s:8080' % PLATFORM_HOST, 'authentik'),
-            link('http://litellm.%s:8080/ui' % PLATFORM_HOST, 'litellm'),
-            link('http://silo.%s:8080' % PLATFORM_HOST, 'silo-console'),
-            link('http://qdrant.%s:8080/dashboard' % PLATFORM_HOST, 'qdrant-dashboard'),
-        ],
-    )
-    infra_deps = ['infra']
+    for name, deps in INFRA.items():
+        local_resource(
+            name,
+            resource_deps=deps,
+            cmd='%s infra %s upgrade --wait --timeout 15m' % (HELM, name),
+            env=secret_env,
+            deps=['deploy/infra/%s' % name] + INFRA_EXTRA_WATCH.get(name, []),
+            labels=['infra'],
+            links=INFRA_LINKS.get(name, []),
+        )
+    infra_deps = INFRA.keys()
 else:
     infra_deps = []
 
@@ -101,10 +94,10 @@ else:
 # --- Images (Dockerfile.dev, Live-Update statt Rebuild) ---------------------
 
 # uv-Workspace: beide Python-Images brauchen alle Workspace-Mitglieder.
-PYTHON_CONTEXT = ['pyproject.toml', 'uv.lock', 'apps/skip-api', 'apps/capability-operator',
+PYTHON_CONTEXT = ['pyproject.toml', 'uv.lock', 'services/skip-api', 'services/capability-operator',
                   'packages', 'plugins']
-PYTHON_DEPS_FILES = ['pyproject.toml', 'uv.lock', 'apps/skip-api/pyproject.toml',
-                     'apps/capability-operator/pyproject.toml',
+PYTHON_DEPS_FILES = ['pyproject.toml', 'uv.lock', 'services/skip-api/pyproject.toml',
+                     'services/capability-operator/pyproject.toml',
                      'packages/skip-capability-sdk/pyproject.toml',
                      'plugins/capabilities/litellm/pyproject.toml',
                      'plugins/capabilities/qdrant/pyproject.toml']
@@ -112,8 +105,8 @@ PYTHON_LIVE_UPDATE = [
     # Neue Abhaengigkeiten: Image neu bauen (uv sync)
     fall_back_on(PYTHON_DEPS_FILES),
     # Workspace ist editable installiert; uvicorn bzw. watchfiles laden neu.
-    sync('apps/skip-api', '/app/apps/skip-api'),
-    sync('apps/capability-operator', '/app/apps/capability-operator'),
+    sync('services/skip-api', '/app/services/skip-api'),
+    sync('services/capability-operator', '/app/services/capability-operator'),
     sync('packages', '/app/packages'),
     sync('plugins', '/app/plugins'),
 ]
@@ -123,7 +116,7 @@ PYTHON_LIVE_UPDATE = [
 docker_build(
     '%s/skip-api' % IMAGE_REGISTRY,
     '.',
-    dockerfile='apps/skip-api/Dockerfile.dev',
+    dockerfile='services/skip-api/Dockerfile.dev',
     only=PYTHON_CONTEXT + ['templates'],
     live_update=PYTHON_LIVE_UPDATE + [sync('templates', '/app/templates')],
 )
@@ -131,71 +124,67 @@ docker_build(
 docker_build(
     '%s/capability-operator' % IMAGE_REGISTRY,
     '.',
-    dockerfile='apps/capability-operator/Dockerfile.dev',
+    dockerfile='services/capability-operator/Dockerfile.dev',
     only=PYTHON_CONTEXT,
     live_update=PYTHON_LIVE_UPDATE,
 )
 
 docker_build(
     '%s/skip-web' % IMAGE_REGISTRY,
-    'apps/skip-web',
-    dockerfile='apps/skip-web/Dockerfile.dev',
+    'services/skip-web',
+    dockerfile='services/skip-web/Dockerfile.dev',
     live_update=[
         # Abhaengigkeiten und Vite-/SvelteKit-Konfiguration: Image neu bauen
-        fall_back_on(['apps/skip-web/package.json', 'apps/skip-web/package-lock.json',
-                      'apps/skip-web/vite.config.ts', 'apps/skip-web/svelte.config.js']),
+        fall_back_on(['services/skip-web/package.json', 'services/skip-web/package-lock.json',
+                      'services/skip-web/vite.config.ts', 'services/skip-web/svelte.config.js']),
         # Vite-Dev-Server mit HMR
-        sync('apps/skip-web/src', '/app/src'),
-        sync('apps/skip-web/static', '/app/static'),
+        sync('services/skip-web/src', '/app/src'),
+        sync('services/skip-web/static', '/app/static'),
     ],
 )
 
 
 # --- Apps (skip-api, skip-web, capability-operator) ------------------------
 
-for path in ['deploy/apps/Chart.yaml', 'deploy/apps/values.yaml', 'deploy/apps/skip-api',
-             'deploy/apps/skip-web', 'deploy/apps/capability-operator']:
+for path in ['deploy/charts/skip-service', 'deploy/global', 'deploy/services']:
     watch_file(path)
 
-apps_yaml = local(
-    ' '.join([
-        'helm dependency build deploy/apps >/dev/null &&',
-        'helm template skip-control-plane deploy/apps -n %s --include-crds' % APPS_NAMESPACE,
-        '-f deploy/apps/values.yaml',
-        '--set "global.platform.domain=%s"' % PLATFORM_HOST,
-        '--set "global.infraNamespace=%s"' % INFRA_NAMESPACE,
-        '--set "global.image.registry=%s"' % IMAGE_REGISTRY,
-        '--set "global.image.tag=dev"',
-        '--set "skip-api.config.SKIP_ENV=local"',
-        '--set-json \'skip-api.templateSources=[{"name":"local","type":"local","path":"/app/templates"}]\'',
-        '--set "skip-api.secret.s3AccessKey=$S3_ACCESS_KEY"',
-        '--set "skip-api.secret.s3SecretKey=$S3_SECRET_KEY"',
-        '--set "skip-api.secret.authentikApiToken=$AUTHENTIK_API_TOKEN"',
-        '--set "skip-web.secret.oidcClientSecret=$SKIP_OIDC_CLIENT_SECRET"',
-        '--set "capability-operator.secret.litellmMasterKey=$LITELLM_MASTER_KEY"',
-        '--set "capability-operator.secret.qdrantApiKey=$QDRANT_API_KEY"',
-    ]),
-    env=secret_env,
-    echo_off=True,
-    quiet=True,
-)
+# Zusaetzliche Helm-Argumente je Dienst. skip-api liest den Katalog aus dem
+# per Live-Update synchronisierten /app/templates.
+SERVICES = {
+    'skip-api': '--set-json \'templateSources=[{"name":"local","type":"local","path":"/app/templates"}]\'',
+    'skip-web': '',
+    'capability-operator': '',
+}
+
+objects = []
+for name, extra_args in SERVICES.items():
+    rendered = local(
+        ' '.join([
+            '%s services %s template' % (HELM, name),
+            '--set "global.image.registry=%s"' % IMAGE_REGISTRY,
+            '--set "global.image.pullPolicy=IfNotPresent"',
+            extra_args,
+        ]),
+        env=secret_env,
+        echo_off=True,
+        quiet=True,
+    )
+    objects += [o for o in decode_yaml_stream(rendered) if o]
 
 # helm template setzt keinen Namespace in die Objekte; wie bei `helm install -n`
 # landen alle namespaced Objekte in APPS_NAMESPACE.
 CLUSTER_SCOPED = ['Namespace', 'CustomResourceDefinition', 'ClusterRole', 'ClusterRoleBinding']
-objects = [o for o in decode_yaml_stream(apps_yaml) if o]
 for o in objects:
     if o['kind'] not in CLUSTER_SCOPED:
         o['metadata']['namespace'] = APPS_NAMESPACE
 objects.insert(0, {'apiVersion': 'v1', 'kind': 'Namespace', 'metadata': {'name': APPS_NAMESPACE}})
 k8s_yaml(encode_yaml_stream(objects))
 
+# Die CapabilityClaim-CRD kommt aus platform-config (Infrastruktur).
 k8s_resource(
     new_name='skip-control-plane-base',
-    objects=[
-        '%s:namespace' % APPS_NAMESPACE,
-        'capabilityclaims.platform.skip.io:customresourcedefinition',
-    ],
+    objects=['%s:namespace' % APPS_NAMESPACE],
     labels=['apps'],
 )
 

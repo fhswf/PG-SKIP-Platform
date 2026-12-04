@@ -1,0 +1,12 @@
+sso:
+  litellm:
+    enabled: true
+    clientId: litellm
+    clientSecret: ""  # LITELLM_OIDC_CLIENT_SECRET
+  # OIDC-Provider fuer skip-web (deploy/services/skip-web)
+  skipPlatform:
+    enabled: true
+    host: skip        # skip.<global.platform.domain>, wie ingress.host von skip-web
+    clientId: skip-platform
+    clientSecret: ""  # SKIP_OIDC_CLIENT_SECRET, wie OIDC_CLIENT_SECRET von skip-web
+    apiToken: ""      # optional, Authentik-API-Token fuer skip-api (AUTHENTIK_API_TOKEN)

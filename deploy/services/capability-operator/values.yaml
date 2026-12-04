@@ -1,0 +1,54 @@
+appVersion: "0.2.0"
+
+fullnameOverride: skip-capability-operator
+containerName: operator
+
+# Kopf laeuft mit --standalone (ohne Peering): nie zwei Instanzen parallel.
+replicaCount: 1
+strategy:
+  type: Recreate
+
+env:
+  # LiteLLM und Qdrant (deploy/infra); *_PUBLIC_* = Endpunkt fuer Workloads,
+  # leer = derselbe wie der interne.
+  LITELLM_BASE_URL: '{{ include "skip-service.infraUrl" (list . "skip-litellm") }}:4000'
+  LITELLM_PUBLIC_BASE_URL: ""
+  QDRANT_URL: '{{ include "skip-service.infraUrl" (list . "skip-qdrant") }}:6333'
+  QDRANT_PUBLIC_URL: ""
+  # Weitere Variablen, z. B. CAPABILITY_PLUGINS
+
+secret:
+  data:
+    LITELLM_MASTER_KEY: ""   # wie masterkey in deploy/infra/litellm
+    QDRANT_API_KEY: ""       # wie auth.apiKey in deploy/infra/qdrant; ohne Key bleibt vector-db CapabilityUnavailable
+
+serviceAccount:
+  create: true
+rbac:
+  clusterRules:
+    # Claims beobachten; Kopf schreibt Annotationen und Finalizer auf die Ressource.
+    - apiGroups: ["platform.skip.io"]
+      resources: ["capabilityclaims"]
+      verbs: ["get", "list", "watch", "patch", "update"]
+    - apiGroups: ["platform.skip.io"]
+      resources: ["capabilityclaims/status", "capabilityclaims/finalizers"]
+      verbs: ["patch", "update"]
+    # Binding-Secrets in den Namespaces der Claims.
+    - apiGroups: [""]
+      resources: ["secrets"]
+      verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+    # Kopf scannt beim Start die CRDs, um die beobachteten Ressourcen aufzuloesen.
+    - apiGroups: ["apiextensions.k8s.io"]
+      resources: ["customresourcedefinitions"]
+      verbs: ["list", "watch"]
+    # Kopf meldet Handler-Ergebnisse als Events.
+    - apiGroups: ["", "events.k8s.io"]
+      resources: ["events"]
+      verbs: ["create", "patch"]
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

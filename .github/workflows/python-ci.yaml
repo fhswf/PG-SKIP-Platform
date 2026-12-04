@@ -3,8 +3,8 @@ name: Python CI
 on:
   pull_request:
     paths:
-      - "apps/skip-api/**"
-      - "apps/capability-operator/**"
+      - "services/skip-api/**"
+      - "services/capability-operator/**"
       - "packages/**"
       - "plugins/**"
       - "templates/**"   # skip-api-Tests laden die echten Templates

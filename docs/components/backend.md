@@ -1,6 +1,6 @@
 # Backend: `skip-api`
 
-Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine asynchrone **FastAPI**-Anwendung. Es fungiert als zentrale **Control Plane** zwischen dem Frontend (`skip-web`), Authentik (IdP) und dem Kubernetes API-Server.
+Das Backend der SKIP-Plattform (`services/skip-api`) ist eine asynchrone **FastAPI**-Anwendung. Es fungiert als zentrale **Control Plane** zwischen dem Frontend (`skip-web`), Authentik (IdP) und dem Kubernetes API-Server.
 
 ---
 
@@ -34,7 +34,7 @@ Das Backend der SKIP-Plattform (`apps/skip-api`) ist eine asynchrone **FastAPI**
 
 ### Verzeichnisstruktur
 ```
-apps/skip-api/
+services/skip-api/
 ├── main.py              # FastAPI-App, bindet Router ein (apps, auth, storage, teams)
 ├── auth/                # Authentifizierung & Autorisierung
 │   ├── oidc.py          #   PyJWT/JWKS-Validierung, Dependency get_current_user (lokal: X-User)

@@ -9,7 +9,7 @@ Vom Klick im Formular bis zur laufenden App:
 2. **Template rendern** — die API liest das AppTemplate aus `templates/<name>/`,
    validiert die Formularwerte gegen `spec.parameters` (Typen, Enum-Werte,
    Muster; unbekannte Felder → 422) und setzt sie per `${parameters.…}` in die
-   Komponente ein (`apps/skip-api/deploy/render.py`).
+   Komponente ein (`services/skip-api/deploy/render.py`).
 3. **Berechtigungen prüfen** — Namespace laut Authentik-Gruppen, Anzahl der
    eigenen Apps, CPU/Memory-Limits und Capability-Klassen laut
    `EntitlementProvider` (derzeit ein Mock, siehe Template-Modell).

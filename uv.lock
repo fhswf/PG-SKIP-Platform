@@ -238,7 +238,7 @@ wheels = [
 [[package]]
 name = "capability-operator"
 version = "0.2.0"
-source = { editable = "apps/capability-operator" }
+source = { editable = "services/capability-operator" }
 dependencies = [
     { name = "kopf" },
     { name = "skip-capability-sdk" },
@@ -258,7 +258,7 @@ qdrant = [
 
 [package.metadata]
 requires-dist = [
-    { name = "capability-operator", extras = ["litellm", "qdrant"], marker = "extra == 'all'", editable = "apps/capability-operator" },
+    { name = "capability-operator", extras = ["litellm", "qdrant"], marker = "extra == 'all'", editable = "services/capability-operator" },
     { name = "kopf", specifier = ">=1.44.6" },
     { name = "skip-capability-litellm", marker = "extra == 'litellm'", editable = "plugins/capabilities/litellm" },
     { name = "skip-capability-qdrant", marker = "extra == 'qdrant'", editable = "plugins/capabilities/qdrant" },
@@ -1546,7 +1546,7 @@ wheels = [
 [[package]]
 name = "skip-api"
 version = "0.3.0"
-source = { editable = "apps/skip-api" }
+source = { editable = "services/skip-api" }
 dependencies = [
     { name = "boto3" },
     { name = "cryptography" },

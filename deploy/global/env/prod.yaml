@@ -1,0 +1,8 @@
+global:
+  platform:
+    domain: 172.17.204.135.nip.io   # wie platform_host in ansible/site.yml
+    port: ""                        # Traefik des k3s-Knotens lauscht auf 80/443
+
+  image:
+    tag: "latest"
+    pullPolicy: Always  # tag latest: sonst bleibt das alte Image im Node-Cache

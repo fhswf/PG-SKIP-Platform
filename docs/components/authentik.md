@@ -224,7 +224,7 @@ sequenceDiagram
 
 ## 💻 Implementierung
 
-### Frontend (`apps/skip-web`)
+### Frontend (`services/skip-web`)
 
 - `src/hooks.server.ts`: Auth-Gate. Liest `skip_token`/`skip_user`, leitet Unangemeldete auf `/login` (oder mit `AUTH_DIRECT_REDIRECT=true` direkt zu Authentik).
 - `src/lib/server/auth.ts`: `createAuthorizationUrl`, `exchangeCode` (nutzt `OIDC_TOKEN_URL`, sonst den Issuer), `extractUserProfile`, `getApiAuthHeaders` (setzt `Authorization: Bearer`, ohne Token lokal `X-User`).
@@ -233,7 +233,7 @@ sequenceDiagram
 - `src/routes/teams/`: Self-Service Teams Dashboard (`+page.svelte`), Anlage-Modal, Mitgliederverwaltung und Einladungs-Dialog (`+page.server.ts`).
 - `src/lib/components/app-sidebar.svelte`: Navigationsleiste mit direktem Link zu `/teams`.
 
-### Backend (`apps/skip-api/`)
+### Backend (`services/skip-api/`)
 
 - `auth/oidc.py`: `get_current_user` (Bearer-JWT via JWKS, lokal `X-User`-Fallback), `OidcSettings` aus `OIDC_*`.
 - `auth/authentik.py`: REST-Client mit erweiterten Methoden:

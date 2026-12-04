@@ -1,0 +1,74 @@
+fullnameOverride: skip-authentik
+
+# ConfigMaps und Secrets aus deploy/charts/platform-config
+blueprints:
+  configMaps:
+    - skip-authentik-blueprint-litellm
+    - skip-authentik-blueprint-skip-platform
+
+global:
+  env:
+    - name: LITELLM_OIDC_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: skip-litellm-oidc
+          key: client-id
+    - name: LITELLM_OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: skip-litellm-oidc
+          key: client-secret
+    - name: SKIP_OIDC_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: skip-platform-oidc
+          key: client-id
+    - name: SKIP_OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: skip-platform-oidc
+          key: client-secret
+    - name: SKIP_API_AUTHENTIK_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: skip-platform-oidc
+          key: api-token
+          optional: true
+    - name: AUTHENTIK_POSTGRESQL__PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: skip-postgres-authentik
+          key: password
+
+authentik:
+  secret_key: "change-me-generate-new-secret-key"
+  postgresql:
+    host: skip-postgres-headless
+    name: authentik
+    user: authentik
+  email:
+    from: "authentik@localhost"
+
+server:
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - auth.localhost  # auth.<global.platform.domain>, pro Umgebung in env/<env>.yaml
+
+worker:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi

@@ -29,7 +29,7 @@ graph LR
 | `make bootstrap` | Installiert KRO per Helm, wendet `deploy/crds/` (Application-RGD, CapabilityClaim-CRD) und `deploy/local/bootstrap/` (Tenant `team-data`) an | Teilschritt von `init-local`; erneut nach Änderungen an CRDs/RGDs |
 | `make status` | Zeigt KRO-Pods, RGDs und CapabilityClaims auf einen Blick | Zur schnellen Funktionsprüfung |
 | `make render` | Rendert das lokale Kustomize-Overlay (`kubectl kustomize deploy/local`) | Fehlersuche bei Skaffold-/Kustomize-Fehlern |
-| `make lint` | `ruff check apps` | Vor dem Commit |
+| `make lint` | `ruff check services` | Vor dem Commit |
 | `make test` | `pytest` über Apps, `packages/skip-capability-sdk` und `plugins/capabilities` (lädt die echten Templates) | Vor dem Commit, nach Template-Änderungen |
 | `make check` | `lint` + `test` (entspricht der Python-CI) | Vor dem Push |
 | `make stop-local` | Pausiert den k3d-Cluster (spart Akku & RAM) | Am Feierabend |
@@ -104,7 +104,7 @@ curl http://api.localhost:8080/healthz
 
 ## 3. 🐍 `uv` – Python Paket- & Workspace-Manager
 
-[`uv`](https://github.com/astral-sh/uv) ist ein extrem schneller Python-Paketmanager. Er verwaltet den Workspace im Repository-Root mit den Members `apps/skip-api`, `apps/capability-operator`, `packages/skip-capability-sdk` und `plugins/capabilities/*` sowie die Dependency-Gruppen `dev` (pytest, ruff, httpx) und `docs` (mkdocs).
+[`uv`](https://github.com/astral-sh/uv) ist ein extrem schneller Python-Paketmanager. Er verwaltet den Workspace im Repository-Root mit den Members `services/skip-api`, `services/capability-operator`, `packages/skip-capability-sdk` und `plugins/capabilities/*` sowie die Dependency-Gruppen `dev` (pytest, ruff, httpx) und `docs` (mkdocs).
 
 ### 📦 Workspace- & Abhängigkeitsverwaltung
 

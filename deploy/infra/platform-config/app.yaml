@@ -1,0 +1,7 @@
+# Gelesen von deploy/appsets/infra.yaml (Argo CD) und scripts/helm-component.sh (lokal).
+# Nur flache key: value-Zeilen.
+name: platform-config
+namespace: skip-infra
+chartPath: deploy/charts/platform-config
+# deploy/global/values.yaml und env/<env>.yaml mitgeben (nur eigene Charts)
+globalValues: true

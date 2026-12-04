@@ -1,0 +1,4 @@
+# API-Key setzt scripts/helm-component.sh aus .env.
+ingress:
+  enabled: true
+  host: qdrant.localhost

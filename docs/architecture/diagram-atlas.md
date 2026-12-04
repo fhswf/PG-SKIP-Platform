@@ -27,7 +27,7 @@ Anfragen, Datenzugriff und Abhängigkeiten.
 
 Die Gruppierung ist logisch: konkrete Namespaces und die Platzierung externer
 Dienste hängen von der Umgebung ab. Die lokalen Shared-Service-Manifeste unter
-`deploy/apps/` verwenden eigene Namespaces, beispielsweise `authentik`, `litellm`
+`deploy/infra/` verwenden eigene Namespaces, beispielsweise `authentik`, `litellm`
 und `silo`. PostgreSQL hält die Daten von Authentik und LiteLLM; App-Zustand liegt
 in Kubernetes, Dateien und Freigabemetadaten liegen im Objektspeicher.
 
@@ -85,9 +85,9 @@ dafür eine isolierte Umgebung ein. Es werden alle fünf Diagramme als SVG und P
 neben dem Script erzeugt. Die Bibliothek unterstützt diese Ausgabeformate direkt
 ([Diagrams-Dokumentation](https://diagrams.mingrammer.com/docs/guides/diagram)).
 
-Quellen für das dargestellte Modell: `apps/skip-api/deploy/`,
-`apps/skip-api/templates/`, `apps/skip-api/storage/service.py`,
-`apps/capability-operator/main.py`, `plugins/capabilities/litellm/`,
-`templates/` und `deploy/apps/`. Die älteren Diagramme auf den übrigen Seiten
+Quellen für das dargestellte Modell: `services/skip-api/deploy/`,
+`services/skip-api/templates/`, `services/skip-api/storage/service.py`,
+`services/capability-operator/main.py`, `plugins/capabilities/litellm/`,
+`templates/` und `deploy/`. Die älteren Diagramme auf den übrigen Seiten
 bleiben als bisherige Dokumentation erhalten; dieser Atlas zeigt das aktuelle
 Application-/CapabilityClaim-Modell.

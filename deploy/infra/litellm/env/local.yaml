@@ -1,0 +1,10 @@
+# masterkey und LITELLM_SALT_KEY setzt scripts/helm-component.sh aus .env.
+envVars:
+  PROXY_BASE_URL: "http://litellm.localhost:8080"
+
+ingress:
+  hosts:
+    - host: litellm.localhost
+      paths:
+        - path: /
+          pathType: Prefix

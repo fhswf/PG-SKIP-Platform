@@ -1,0 +1,24 @@
+# Gemeinsame Werte aller eigenen Charts (.Values.global). Umgebungen
+# ueberschreiben sie in env/<env>.yaml. Fremd-Charts (authentik, litellm, kro)
+# bekommen diese Datei nicht: `global.image` wuerde dort die Images umbiegen.
+global:
+  # Öffentliche Dienste sind über <name>.<domain> erreichbar
+  platform:
+    scheme: http
+    domain: localhost
+    port: 8080          # leer bei Standardport (80/443)
+
+  # Namespace der Infrastruktur-Dienste (deploy/infra)
+  infraNamespace: skip-infra
+
+  image:
+    registry: ghcr.io/fhswf/pg-skip-platform
+    tag: ""             # leer = appVersion des Dienstes
+    pullPolicy: IfNotPresent
+
+  imagePullSecrets: []
+  #  - name: ghcr-pull
+
+  # Authentik: Slug der Application = Pfad der Issuer-URL
+  oidc:
+    slug: skip-platform

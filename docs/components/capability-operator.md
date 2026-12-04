@@ -1,6 +1,6 @@
 # Capability-Operator
 
-Der Capability-Operator (`apps/capability-operator/`) ist ein
+Der Capability-Operator (`services/capability-operator/`) ist ein
 [Kopf](https://kopf.readthedocs.io)-Operator, der `CapabilityClaim`-Ressourcen
 (`platform.skip.io/v1alpha1`) bearbeitet. Eine Anwendung fordert damit einen
 Plattform-Service an, zum Beispiel Zugang zum LLM-Gateway; der Operator legt
@@ -17,4 +17,4 @@ Die folgende Beschreibung ist die README des Operators.
 
 ---
 
---8<-- "apps/capability-operator/README.md"
+--8<-- "services/capability-operator/README.md"

@@ -1,0 +1,23 @@
+# Gemeinsame PostgreSQL fuer authentik, litellm und skip-api
+persistence:
+  size: 8Gi
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 2Gi
+databases:
+  authentik:
+    database: authentik
+    username: authentik
+    password: ""  # leer = generiert, gespeichert in Secret skip-postgres-authentik
+  litellm:
+    database: litellm
+    username: litellm
+    password: ""  # leer = generiert, gespeichert in Secret skip-postgres-litellm
+  skipapi:
+    database: skipapi
+    username: skipapi
+    password: ""  # leer = generiert, gespeichert in Secret skip-postgres-skipapi

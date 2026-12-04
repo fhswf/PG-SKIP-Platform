@@ -1,0 +1,30 @@
+# Gemeinsame Werte (deploy/global/values.yaml, deploy/global/env/<env>.yaml)
+global:
+  platform:
+    scheme: http
+    domain: localhost
+    port: ""
+
+# OIDC-Clients in Authentik. Die Secrets und Blueprint-ConfigMaps liest das
+# Authentik-Chart (deploy/infra/authentik), die LiteLLM-ConfigMap das
+# LiteLLM-Chart (deploy/infra/litellm).
+sso:
+  litellm:
+    enabled: true
+    clientId: litellm
+    clientSecret: ""
+  # OIDC-Provider fuer skip-web (deploy/services/skip-web)
+  skipPlatform:
+    enabled: true
+    host: skip        # skip.<global.platform.domain>, wie ingress.host von skip-web
+    clientId: skip-platform
+    clientSecret: ""
+    apiToken: ""      # optional, Authentik-API-Token fuer skip-api (AUTHENTIK_API_TOKEN)
+
+# Generische Application-RGD; braucht KRO (deploy/infra/kro)
+applicationRgd:
+  enabled: true
+
+# CRD der CapabilityClaims (capability-operator)
+capabilityClaimCrd:
+  enabled: true

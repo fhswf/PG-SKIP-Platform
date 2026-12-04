@@ -1,0 +1,21 @@
+envVars:
+  PROXY_BASE_URL: "http://litellm.172.17.204.135.nip.io"
+  # SSO: Scope und Rollen aus Authentik-Gruppen; wird bei jedem Login neu gesetzt.
+  # Steht hier statt in der ConfigMap skip-litellm-sso, damit eine Aenderung den
+  # Pod neu startet. Nur proxy_admin darf Modelle/Provider in der UI anlegen.
+  GENERIC_SCOPE: "openid profile email groups"
+  GENERIC_ROLE_MAPPINGS_GROUP_CLAIM: "groups"
+  GENERIC_ROLE_MAPPINGS_ROLES: "{'proxy_admin': ['skip-admins']}"
+  GENERIC_ROLE_MAPPINGS_DEFAULT_ROLE: "internal_user_viewer"
+
+# Der Chart startet den Pod nur bei Aenderungen an seiner eigenen ConfigMap neu,
+# nicht bei skip-litellm-sso (envFrom). Nach Aenderungen dort hochzaehlen.
+podAnnotations:
+  skip/sso-config-rev: "1"
+
+ingress:
+  hosts:
+    - host: litellm.172.17.204.135.nip.io
+      paths:
+        - path: /
+          pathType: Prefix

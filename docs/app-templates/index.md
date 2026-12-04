@@ -5,7 +5,7 @@ In der SKIP-Plattform ist ein **Template** eine wiederverwendbare, paketierte Bl
 1. **`template.yaml`** (Pflicht): Das SKIP **AppTemplate** (`platform.skip.io/v1alpha1`) – Katalog-Metadaten, `parameters` für das Formular, angeforderte `capabilities` und die `components`, die laufen sollen. Nur diese Datei liest das Backend.
 2. **`README.md`, `logo.svg`, `image/`** (optional): Katalog-Beschreibung, Logo und ein eigenes Docker-Image.
 
-Das Backend übersetzt das Template beim Deploy in eine Instanz der generischen `Application`-RGD (`deploy/infrastructure/templates/application-rgd.yaml`) und in `CapabilityClaim`s; eine eigene RGD pro Template ist nicht nötig.
+Das Backend übersetzt das Template beim Deploy in eine Instanz der generischen `Application`-RGD (`deploy/charts/platform-config/templates/application-rgd.yaml`) und in `CapabilityClaim`s; eine eigene RGD pro Template ist nicht nötig.
 
 Das Modell ist im [Template-Modell](../architecture/template-model.md) beschrieben.
 
@@ -88,6 +88,6 @@ Im Cluster (ohne Tilt) liest das Backend die Quellen aus der ConfigMap `template
 
 Ob ein Template korrekt geparst wird, prüft auch `make test` – die Backend-Tests laden die echten Templates aus `templates/`.
 
-Beim Deploy übersetzt das Backend (`apps/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die zusammen mit KRO im Infrastruktur-Chart (`deploy/infrastructure/templates/application-rgd.yaml`) installiert wird, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Komponenten mit `expose: type: http` bekommen einen Ingress und sind unter `http://<app>.<namespace>.apps.localhost:8080` erreichbar (siehe [Ingress & Routing](../deployment/ingress.md)). Details im [Template-Modell](../architecture/template-model.md).
+Beim Deploy übersetzt das Backend (`services/skip-api/deploy/render.py`) jede Komponente des Templates in eine Instanz der generischen `Application`-RGD (`<app>-<komponente>`), die zusammen mit KRO im Infrastruktur-Chart (`deploy/charts/platform-config/templates/application-rgd.yaml`) installiert wird, und legt für jede aktive Capability einen `CapabilityClaim` an (Owner: alle Instanzen der App). Komponenten mit `expose: type: http` bekommen einen Ingress und sind unter `http://<app>.<namespace>.apps.localhost:8080` erreichbar (siehe [Ingress & Routing](../deployment/ingress.md)). Details im [Template-Modell](../architecture/template-model.md).
 
 Wie ein eigenes Template entsteht, zeigt die [Anleitung zur Template-Erstellung](authoring.md).

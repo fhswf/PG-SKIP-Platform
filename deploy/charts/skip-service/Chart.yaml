@@ -1,0 +1,6 @@
+apiVersion: v2
+name: skip-service
+description: Generisches Chart fuer die eigenen SKIP-Dienste (skip-api, skip-web, capability-operator)
+type: application
+version: 0.1.0
+kubeVersion: ">=1.21.0"

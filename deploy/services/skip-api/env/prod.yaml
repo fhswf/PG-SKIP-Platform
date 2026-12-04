@@ -1,0 +1,5 @@
+secret:
+  data:
+    S3_ACCESS_KEY: "changeme"
+    S3_SECRET_KEY: "changeme"
+    AUTHENTIK_API_TOKEN: "changeme"

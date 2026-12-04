@@ -1,0 +1,8 @@
+global:
+  platform:
+    domain: localhost
+
+  image:
+    registry: skip-registry.localhost:5001  # lokale k3d-Registry (k3d-cluster.yaml)
+    tag: dev
+    pullPolicy: Always  # :dev wird bei jedem Lauf neu gebaut

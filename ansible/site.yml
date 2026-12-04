@@ -3,8 +3,8 @@
 # Ziel: Single-Node k3s Cluster auf Ubuntu 24.04 (gaming, 172.17.204.135)
 #
 # Ausführen via:
-#   make bootstrap
-# (ruft intern bootstrap.sh -> ansible-playbook auf; kein Docker nötig)
+#   ./scripts/bootstrap.sh
+# (ruft ansible-playbook auf; kein Docker nötig)
 
 - name: Provision single-node k3s
   hosts: server
@@ -24,6 +24,10 @@
       server --write-kubeconfig-mode 0644
       --tls-san {{ k3s_server_ip | quote }}
     # Wildcard-DNS (nip.io) als Standard; mit einer echten Domain überschreiben (-e platform_host=...).
+    # Gilt hier nur fuer Argo CD. Die Hosts der Plattform liest Argo CD aus Git und
+    # muessen dazu passen: global.platform.domain in deploy/global/env/prod.yaml
+    # sowie die Hosts in deploy/infra/authentik/env/prod.yaml und
+    # deploy/infra/litellm/env/prod.yaml.
     platform_host: "{{ ansible_host }}.nip.io"
     argocd_host: "argocd.{{ platform_host }}"
     deploy_key: "{{ lookup('ansible.builtin.env', 'GH_DEPLOY_KEY') }}"

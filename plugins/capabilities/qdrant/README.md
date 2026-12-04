@@ -31,7 +31,7 @@ Collections anlegen, deshalb legt das Plugin sie vorab an.
 
 Beim Start (`initialize`) prüft das Plugin per `GET /collections`, ob Qdrant
 erreichbar ist und den Master-Key akzeptiert. Qdrant muss mit
-`QDRANT__SERVICE__JWT_RBAC=true` laufen (siehe `deploy/infrastructure/qdrant`).
+`QDRANT__SERVICE__JWT_RBAC=true` laufen (siehe `deploy/charts/qdrant`).
 
 Registriert über den Entry Point `vector-db` in der Gruppe
 `skip.capabilities` (siehe `pyproject.toml`).

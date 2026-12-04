@@ -141,7 +141,7 @@ spec:
 
 ## Übersetzung in die Application-RGD
 
-`apps/skip-api/deploy/render.py` erzeugt aus Template und Parametern:
+`services/skip-api/deploy/render.py` erzeugt aus Template und Parametern:
 
 1. **Validierte Werte**: Defaults anwenden, Typen umwandeln (Formulare senden Strings), Enum-Werte, Muster und Grenzen prüfen, unbekannte Parameter ablehnen.
 2. **Je Komponente ein Application-Spec**: `app`/`component` (Gruppierung), `image`, `command`, `args`, `ports`, `servicePorts` (aus `expose`), `env` (Komponenten-`env` plus Bindings), `resources`, `storage.enabled`/`size` und `volumes`/`volumeMounts` (PVC `<instanz>`), `ingress.enabled`/`host`/`className`/`portName` für HTTP-Komponenten.
@@ -153,7 +153,7 @@ Die Application-RGD nimmt Listen (`env`, `ports`, `volumes`, …) im Kubernetes-
 
 ## Berechtigungen (vorbereitet)
 
-`apps/skip-api/auth/entitlements.py` definiert die Schnittstelle `EntitlementProvider` und ein Mock (`StaticEntitlementProvider`) mit Grenzen pro Benutzer: maximale Anzahl Apps, CPU/Memory-Limit pro App und erlaubte Capability-Klassen. Die Werte kommen aus `MAX_APPS_PER_USER`, `MAX_CPU_PER_APP`, `MAX_MEMORY_PER_APP` und `ALLOWED_CAPABILITY_CLASSES`; Mitglieder von `skip-admins` sind unbegrenzt. Der Deploy-Service prüft sie vor dem Anlegen der Instanz, `GET /api/me` liefert sie als `entitlements`. Eine echte Zuordnung (z. B. über Authentik-Gruppen oder Tenants) kann diese Schnittstelle später implementieren.
+`services/skip-api/auth/entitlements.py` definiert die Schnittstelle `EntitlementProvider` und ein Mock (`StaticEntitlementProvider`) mit Grenzen pro Benutzer: maximale Anzahl Apps, CPU/Memory-Limit pro App und erlaubte Capability-Klassen. Die Werte kommen aus `MAX_APPS_PER_USER`, `MAX_CPU_PER_APP`, `MAX_MEMORY_PER_APP` und `ALLOWED_CAPABILITY_CLASSES`; Mitglieder von `skip-admins` sind unbegrenzt. Der Deploy-Service prüft sie vor dem Anlegen der Instanz, `GET /api/me` liefert sie als `entitlements`. Eine echte Zuordnung (z. B. über Authentik-Gruppen oder Tenants) kann diese Schnittstelle später implementieren.
 
 ## Demos
 

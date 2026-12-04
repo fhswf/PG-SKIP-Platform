@@ -1,0 +1,30 @@
+{{- if .Values.config }}
+# Nicht-geheime Konfiguration; Secrets im Secret {{ include "skip-service.secretName" . }}.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "skip-service.fullname" . }}-config
+  labels:
+    {{- include "skip-service.labels" . | nindent 4 }}
+data:
+  {{- range $k, $v := .Values.config }}
+  {{- $value := tpl (toString $v) $ }}
+  {{- if ne $value "" }}
+  {{ $k }}: {{ $value | quote }}
+  {{- end }}
+  {{- end }}
+{{- end }}
+{{- range $name, $file := .Values.configFiles }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "skip-service.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "skip-service.labels" $ | nindent 4 }}
+data:
+  {{- range $filename, $content := $file.data }}
+  {{ $filename }}: |
+    {{- tpl $content $ | trim | nindent 4 }}
+  {{- end }}
+{{- end }}

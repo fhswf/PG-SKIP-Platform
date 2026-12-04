@@ -1,0 +1,9 @@
+# Gelesen von deploy/appsets/infra.yaml (Argo CD) und scripts/helm-component.sh (lokal).
+# Nur flache key: value-Zeilen.
+name: authentik
+namespace: skip-infra
+chartRepo: https://charts.goauthentik.io
+chartName: authentik
+chartVersion: "2026.8.4"
+# deploy/global/values.yaml und env/<env>.yaml mitgeben (nur eigene Charts)
+globalValues: false

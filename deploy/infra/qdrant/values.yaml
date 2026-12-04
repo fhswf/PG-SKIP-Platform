@@ -1,0 +1,7 @@
+auth:
+  apiKey: ""  # wie QDRANT_API_KEY in deploy/services/capability-operator; leer = generiert, gespeichert in Secret skip-qdrant
+persistence:
+  size: 10Gi
+ingress:
+  enabled: false    # Dashboard unter /dashboard
+  host: qdrant.localhost

@@ -1,0 +1,9 @@
+# Silo (S3-Objektspeicher fuer skip-api)
+auth:
+  rootUser: admin   # wie S3_ACCESS_KEY in deploy/services/skip-api
+  rootPassword: ""  # wie S3_SECRET_KEY; leer = generiert, gespeichert in Secret skip-silo
+persistence:
+  size: 10Gi
+ingress:
+  enabled: false    # Web-Console
+  host: silo.localhost

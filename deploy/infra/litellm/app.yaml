@@ -1,0 +1,9 @@
+# Gelesen von deploy/appsets/infra.yaml (Argo CD) und scripts/helm-component.sh (lokal).
+# Nur flache key: value-Zeilen.
+name: litellm
+namespace: skip-infra
+chartRepo: ghcr.io/berriai   # OCI
+chartName: litellm-helm
+chartVersion: "1.106.0"
+# deploy/global/values.yaml und env/<env>.yaml mitgeben (nur eigene Charts)
+globalValues: false

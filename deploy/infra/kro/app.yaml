@@ -1,0 +1,12 @@
+# Gelesen von deploy/appsets/infra.yaml (Argo CD) und scripts/helm-component.sh (lokal).
+# Nur flache key: value-Zeilen.
+name: kro
+namespace: kro
+chartRepo: ghcr.io/kro-run/kro   # OCI
+chartName: kro
+# 0.4.1 ist die letzte Version unter ghcr.io; neuere liegen unter
+# registry.k8s.io/kro/charts, lehnen aber die Application-RGD ab (strengere
+# CEL-Typpruefung). Upgrade erst nach Umbau der RGD.
+chartVersion: "0.4.1"
+# deploy/global/values.yaml und env/<env>.yaml mitgeben (nur eigene Charts)
+globalValues: false

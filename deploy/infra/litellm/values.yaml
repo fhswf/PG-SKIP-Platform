@@ -1,0 +1,57 @@
+fullnameOverride: skip-litellm
+
+# Bundled postgres wird nicht genutzt, stattdessen das zentrale skip-postgres
+db:
+  deployStandalone: false
+  useExisting: true
+  endpoint: skip-postgres-headless
+  database: litellm
+  secret:
+    name: skip-postgres-litellm
+    usernameKey: username
+    passwordKey: password
+
+image:
+  tag: "1.106.0"
+  pullPolicy: IfNotPresent
+
+masterkey: "sk-change-me"  # wie LITELLM_MASTER_KEY in deploy/services/capability-operator
+
+# SSO via authentik (ConfigMap und Secret aus deploy/charts/platform-config)
+environmentConfigMaps:
+  - skip-litellm-sso
+extraEnvVars:
+  - name: GENERIC_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: skip-litellm-oidc
+        key: client-id
+  - name: GENERIC_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: skip-litellm-oidc
+        key: client-secret
+
+envVars:
+  LITELLM_SALT_KEY: "sk-change-me"  # nicht mehr ändern, sobald Modelle gespeichert sind
+  STORE_MODEL_IN_DB: "True"
+  PROXY_BASE_URL: "http://litellm.localhost:8080"  # pro Umgebung in env/<env>.yaml
+  AUTO_REDIRECT_UI_LOGIN_TO_SSO: "true"
+  ROOT_REDIRECT_URL: /ui
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 1Gi
+  limits:
+    cpu: "1"
+    memory: 2Gi
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: litellm.localhost  # litellm.<global.platform.domain>, pro Umgebung in env/<env>.yaml
+      paths:
+        - path: /
+          pathType: Prefix

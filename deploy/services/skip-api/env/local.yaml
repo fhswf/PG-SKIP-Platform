@@ -1,0 +1,3 @@
+# Secrets setzt scripts/helm-component.sh aus .env.
+config:
+  SKIP_ENV: local  # Dev-Auth-Fallback

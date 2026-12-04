@@ -1,0 +1,62 @@
+# Eigene Dienste: eine Application je Verzeichnis deploy/services/<name>, alle
+# mit dem generischen Chart deploy/charts/skip-service. Werte:
+#
+#   deploy/global/values.yaml, deploy/global/env/prod.yaml
+#   deploy/services/<name>/values.yaml
+#   deploy/services/<name>/env/prod.yaml   (optional)
+#
+# Lokal installiert scripts/helm-component.sh dieselben Dienste mit derselben
+# Werte-Kette (env/local.yaml), ohne Argo CD.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: services
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  generators:
+    - git:
+        repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+        revision: main
+        directories:
+          - path: deploy/services/*
+
+  template:
+    metadata:
+      name: '{{ .path.basename }}'
+    spec:
+      project: default
+
+      source:
+        repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+        targetRevision: main
+        path: deploy/charts/skip-service
+        helm:
+          # Der Release-Name ist der Name des Dienstes (Image, Labels).
+          releaseName: '{{ .path.basename }}'
+          ignoreMissingValueFiles: true
+          # Pfade relativ zum Chart
+          valueFiles:
+            - ../../global/values.yaml
+            - ../../global/env/prod.yaml
+            - '../../services/{{ .path.basename }}/values.yaml'
+            - '../../services/{{ .path.basename }}/env/prod.yaml'
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: control-plane
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        retry:
+          limit: 10
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 5m

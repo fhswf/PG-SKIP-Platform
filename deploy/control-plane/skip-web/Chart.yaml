@@ -1,7 +1,0 @@
-apiVersion: v2
-name: skip-web
-description: SKIP Plattform Weboberflaeche (SvelteKit, adapter-node)
-type: application
-version: 0.1.0
-appVersion: "0.0.1"
-kubeVersion: ">=1.21.0"

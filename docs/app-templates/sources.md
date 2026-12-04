@@ -3,7 +3,7 @@
 Der Katalog muss nicht aus dem lokalen `templates/`-Ordner kommen. Das Backend
 kann AppTemplates aus beliebig vielen **Quellen** laden: lokale Verzeichnisse
 und (Unter-)Ordner von GitHub-Repositories. Jede Quelle wird von einem
-`TemplateLoader` (`apps/skip-api/templates/sources.py`) in ein lokales
+`TemplateLoader` (`services/skip-api/templates/sources.py`) in ein lokales
 Verzeichnis überführt; Parsing und Validierung sind danach identisch.
 
 ```mermaid
@@ -83,7 +83,7 @@ TEMPLATE_SOURCES="github:fhswf/skip-templates@v1.3.0#templates,local:/srv/extra"
 | `TEMPLATES_CACHE_DIR` | Cache für entpackte Snapshots (Default: `$TMPDIR/skip-templates`) |
 | `GITHUB_TEMPLATES_TOKEN` | Token für private Repos und höhere Rate-Limits (im Secret `platform-env`) |
 
-Das Helm-Chart (`deploy/apps/skip-api`) schreibt `templateSources` aus den Values
+Das Helm-Chart (`deploy/charts/skip-service`, Werte `deploy/services/skip-api/values.yaml`) schreibt `templateSources` aus den Values
 in die ConfigMap `skip-api-template-sources` und setzt `TEMPLATE_SOURCES_FILE`.
 Default ist die Quelle `builtin` (`type: local`, `path: /app/templates`): Der
 Image-Build (`.github/workflows/build-images.yaml`) baut den `templates/`-Ordner

@@ -12,9 +12,6 @@ keys/
 kubeconfig
 kubeconfig-local
 
-deploy/*/charts/
-deploy/infrastructure/*/charts/
-
 # TODO: Remove later
 deploy_old/
 

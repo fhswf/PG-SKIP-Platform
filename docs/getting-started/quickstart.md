@@ -76,10 +76,10 @@ make dev
 
 Skaffold überwacht nun das Dateisystem:
 
-- **Python** (`apps/skip-api/**/*.py`) wird per File-Sync in den Container kopiert, uvicorn lädt dank `--reload` neu.
-- **Frontend** (`apps/skip-web/src/**`, `static/**`) wird gesynct, Vite macht Hot Module Replacement.
+- **Python** (`services/skip-api/**/*.py`) wird per File-Sync in den Container kopiert, uvicorn lädt dank `--reload` neu.
+- **Frontend** (`services/skip-web/src/**`, `static/**`) wird gesynct, Vite macht Hot Module Replacement.
 - **Templates** (`templates/`) sind als Host-Volume gemountet – Änderungen sind sofort im Backend sichtbar.
-- **Operator** (`apps/capability-operator/**`) wird nicht gesynct; Skaffold baut das Image neu und deployt es.
+- **Operator** (`services/capability-operator/**`) wird nicht gesynct; Skaffold baut das Image neu und deployt es.
 
 **Ctrl-C** beendet Skaffold und räumt die Deployments aus dem Cluster; der Cluster selbst bleibt bestehen.
 

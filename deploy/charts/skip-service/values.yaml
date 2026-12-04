@@ -1,0 +1,86 @@
+# Generisches Chart fuer die eigenen Dienste. Die Werte eines Dienstes stehen in
+# deploy/services/<name>/values.yaml, gemeinsame Werte in deploy/global/.
+# Der Release-Name ist der Name des Dienstes.
+
+# Gemeinsame Werte (deploy/global/values.yaml, deploy/global/env/<env>.yaml)
+global:
+  platform:
+    scheme: http
+    domain: localhost
+    port: ""          # leer bei Standardport (80/443)
+  infraNamespace: skip-infra
+  image:
+    registry: ghcr.io/fhswf/pg-skip-platform
+    tag: ""           # leer = appVersion des Dienstes
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  oidc:
+    slug: skip-platform
+
+# Name der Kubernetes-Objekte; leer = Release-Name
+fullnameOverride: ""
+# Name des Containers; leer = Release-Name
+containerName: ""
+
+# Version des Dienstes: Label und Image-Tag, wenn weder image.tag noch
+# global.image.tag gesetzt sind.
+appVersion: ""
+
+# Leer = <global.image.registry>/<Release-Name>:<global.image.tag | appVersion>
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: ""
+
+replicaCount: 1
+# Deployment-Strategie, z. B. {type: Recreate}
+strategy: {}
+
+# Port des Containers (Name "http"); leer = kein Port
+containerPort: ""
+
+service:
+  enabled: false
+  port: 80
+
+ingress:
+  enabled: false
+  className: traefik
+  host: ""   # <host>.<global.platform.domain>
+
+# Umgebungsvariablen. Werte laufen durch `tpl` und duerfen Templates enthalten,
+# z. B. '{{ include "skip-service.publicUrl" (list . "auth") }}'.
+# Leere Werte werden weggelassen.
+config: {}   # ConfigMap <name>-config, per envFrom eingebunden
+env: {}      # direkt am Container
+
+# Secret <name> (per envFrom eingebunden). existingSecret gesetzt = kein Secret
+# anlegen. Leere Werte in data werden weggelassen.
+secret:
+  existingSecret: ""
+  data: {}
+
+# Zusaetzliche ConfigMaps <name>-<key>, als Dateien gemountet:
+#   <key>:
+#     mountPath: /etc/...
+#     data:
+#       datei.yaml: |      # laeuft durch `tpl`
+#         ...
+configFiles: {}
+
+volumes: []
+volumeMounts: []
+
+# startup / readiness / liveness, jeweils eine Kubernetes-Probe
+probes: {}
+
+serviceAccount:
+  create: false
+rbac:
+  # Regeln einer ClusterRole fuer den ServiceAccount; leer = keine ClusterRole
+  clusterRules: []
+
+resources: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

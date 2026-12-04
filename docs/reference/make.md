@@ -8,7 +8,7 @@ Alle Kommandos werden aus dem Repository-Root mit GNU Make ausgeführt.
 | Target | Beschreibung |
 | :--- | :--- |
 | `make lint` | `ruff check` über alle Python-Apps |
-| `make test` | `pytest` für `apps/skip-api` und `apps/capability-operator` |
+| `make test` | `pytest` für `services/skip-api` und `services/capability-operator` |
 | `make check` | Lint und Tests (entspricht der Python-CI) |
 | `make render` | Rendert das lokale Kustomize-Overlay `deploy/local` (Fehlersuche) |
 

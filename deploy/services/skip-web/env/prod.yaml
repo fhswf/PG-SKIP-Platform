@@ -1,0 +1,3 @@
+secret:
+  data:
+    OIDC_CLIENT_SECRET: "changeme"

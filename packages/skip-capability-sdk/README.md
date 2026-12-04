@@ -6,4 +6,4 @@ unter `plugins/capabilities/`. Enthält `Capability` (Protocol), `Claim`,
 `skip.capabilities`. Keine Laufzeitabhängigkeiten, insbesondere kein `kopf`.
 
 Wie ein Plugin aufgebaut ist, beschreibt
-[`apps/capability-operator/README.md`](../../apps/capability-operator/README.md).
+[`services/capability-operator/README.md`](../../services/capability-operator/README.md).

@@ -99,10 +99,10 @@ Wenn der Cluster bereits existiert und du am Code arbeitest:
 make dev
 ```
 Skaffold synchronisiert Änderungen und baut Images bei Bedarf inkrementell neu:
-- **Python** (`apps/skip-api/**/*.py`): File-Sync, uvicorn lädt per `--reload` neu.
-- **Frontend** (`apps/skip-web/src/**`, `static/**`): File-Sync, Vite Hot Module Replacement.
+- **Python** (`services/skip-api/**/*.py`): File-Sync, uvicorn lädt per `--reload` neu.
+- **Frontend** (`services/skip-web/src/**`, `static/**`): File-Sync, Vite Hot Module Replacement.
 - **Templates** (`templates/`): Host-Mount, Änderungen sind sofort sichtbar.
-- **Operator** (`apps/capability-operator/**`): Image-Rebuild und Redeploy.
+- **Operator** (`services/capability-operator/**`): Image-Rebuild und Redeploy.
 - `Dockerfile`, `pyproject.toml`/`uv.lock`, `package.json`: Image-Rebuild und Redeploy.
 - Manifeste unter `deploy/`: werden neu applied.
 
@@ -157,7 +157,7 @@ make render    # = kubectl kustomize deploy/local, zeigt die genaue Ursache bei 
 
 | Problem | Ursache | Lösung |
 | :--- | :--- | :--- |
-| `Port 8080 already in use` | Ein anderer lokaler Dienst belegt Port 8080 (oder 8443) | Prüfe mit `lsof -i :8080` oder passe die Ports in `deploy/local/k3d-cluster.yaml` an (dann auch `API_URL` in `apps/skip-web/.env`) |
+| `Port 8080 already in use` | Ein anderer lokaler Dienst belegt Port 8080 (oder 8443) | Prüfe mit `lsof -i :8080` oder passe die Ports in `deploy/local/k3d-cluster.yaml` an (dann auch `API_URL` in `services/skip-web/.env`) |
 | Template wird nicht angezeigt | `template.yaml` fehlt oder ungültig | Katalog neu einlesen: `curl -X POST -H 'X-User: dev@skip.de' http://api.localhost:8080/api/templates/reload`; Parsing prüfen mit `make test` |
 | Backend findet keine Templates | Cluster wurde nicht aus dem Repository-Root erstellt, der Mount zeigt ins Leere | `make reset-local` aus dem Repository-Root |
 | Skaffold bricht mit Kustomize-Fehler ab | `deploy/local/.env` fehlt oder ein referenziertes Verzeichnis ist leer | `make load-env`, Ursache mit `make render` anzeigen |

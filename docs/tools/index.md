@@ -63,9 +63,9 @@ graph LR
 - **Zweck**: Automatisiert den Build-, Push- und Deployment-Zyklus für Kubernetes-Apps.
 - **Konfiguration**: `skaffold.yaml` im Repository-Root.
 - **Features in SKIP** (`make dev` = `skaffold dev`):
-  - Baut drei Images: `skip-api` und `capability-operator` (Kontext: Repo-Root) sowie `skip-web` (Kontext: `apps/skip-web`) – lokal ohne Push (`push: false`), Tag `:dev`, direkt in die k3d-Nodes.
+  - Baut drei Images: `skip-api` und `capability-operator` (Kontext: Repo-Root) sowie `skip-web` (Kontext: `services/skip-web`) – lokal ohne Push (`push: false`), Tag `:dev`, direkt in die k3d-Nodes.
   - Deployt das Kustomize-Overlay `deploy/local` und wendet Manifest-Änderungen unter `deploy/` automatisch neu an.
-  - File-Sync für `skip-api` (`apps/skip-api/**/*.py`, uvicorn lädt per `--reload`) und `skip-web` (`src/**`, `static/**`, Vite HMR) – ohne Image-Rebuild.
+  - File-Sync für `skip-api` (`services/skip-api/**/*.py`, uvicorn lädt per `--reload`) und `skip-web` (`src/**`, `static/**`, Vite HMR) – ohne Image-Rebuild.
   - Für den `capability-operator` gibt es keinen Sync (Kopf lädt Code nicht neu); Skaffold baut das Image bei Änderungen neu und deployt es.
   - Kein Port-Forwarding: Der Zugriff läuft über den Traefik-Ingress des k3d-Clusters (Port 8080).
 
@@ -75,7 +75,7 @@ graph LR
 
 ### 6. [`uv`](https://github.com/astral-sh/uv) – Python Paket- und Workspace-Manager
 - **Zweck**: Extrem schneller Python-Paketmanager (in Rust geschrieben).
-- **Einsatz**: Verwaltet den Workspace im Repository-Root (Members: `apps/skip-api`, `apps/capability-operator`, `packages/skip-capability-sdk`, `plugins/capabilities/*`), die `dev`-Gruppe (pytest, ruff, httpx) und die `docs`-Gruppe (mkdocs). Einrichtung mit `uv sync --all-groups`.
+- **Einsatz**: Verwaltet den Workspace im Repository-Root (Members: `services/skip-api`, `services/capability-operator`, `packages/skip-capability-sdk`, `plugins/capabilities/*`), die `dev`-Gruppe (pytest, ruff, httpx) und die `docs`-Gruppe (mkdocs). Einrichtung mit `uv sync --all-groups`.
 
 ### 7. SvelteKit & Tailwind CSS – Frontend-Tooling
 - **SvelteKit 2 / Svelte 5**: Modernes, reaktives Web-Framework mit nativer TypeScript-Unterstützung.

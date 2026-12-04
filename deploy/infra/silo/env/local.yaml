@@ -1,0 +1,4 @@
+# Zugangsdaten setzt scripts/helm-component.sh aus .env.
+ingress:
+  enabled: true
+  host: silo.localhost

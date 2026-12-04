@@ -1,0 +1,53 @@
+appVersion: "0.0.1"
+
+containerPort: 3000
+
+service:
+  enabled: true
+  port: 80
+
+ingress:
+  enabled: true
+  className: traefik
+  host: skip   # skip.<global.platform.domain>
+
+config:
+  # Service von skip-api im selben Namespace
+  API_URL: http://skip-api
+  AUTH_DIRECT_REDIRECT: "false"
+  # Unbegrenzte Request-Groesse fuer Storage-Uploads
+  BODY_SIZE_LIMIT: Infinity
+  # Authentik (deploy/infra/authentik)
+  OIDC_ISSUER_URL: '{{ include "skip-service.publicUrl" (list . "auth") }}/application/o/{{ .Values.global.oidc.slug }}/'
+  OIDC_TOKEN_URL: '{{ include "skip-service.infraUrl" (list . "skip-authentik-server") }}/application/o/token/'
+  ORIGIN: '{{ include "skip-service.publicUrl" (list . .Values.ingress.host) }}'
+
+secret:
+  data:
+    OIDC_CLIENT_ID: skip-platform   # wie sso.skipPlatform.clientId in deploy/infra/platform-config
+    OIDC_CLIENT_SECRET: ""          # wie sso.skipPlatform.clientSecret
+
+probes:
+  startup:
+    tcpSocket:
+      port: http
+    periodSeconds: 2
+    failureThreshold: 30
+  readiness:
+    tcpSocket:
+      port: http
+    periodSeconds: 5
+    failureThreshold: 3
+  liveness:
+    tcpSocket:
+      port: http
+    periodSeconds: 10
+    failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

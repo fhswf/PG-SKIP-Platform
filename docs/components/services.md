@@ -220,7 +220,7 @@ print(response.choices[0].message.content)
 
 ## 🧭 3. Qdrant (Vektordatenbank)
 
-Qdrant ist eine zentrale Vektordatenbank, gedacht für RAG und semantische Suche in App-Instanzen. Sie läuft als Subchart `deploy/infrastructure/qdrant` im Umbrella-Chart `skip-infra` (`qdrant.enabled`).
+Qdrant ist eine zentrale Vektordatenbank, gedacht für RAG und semantische Suche in App-Instanzen. Sie läuft als eigene Argo-CD-Application `qdrant` (Chart `deploy/charts/qdrant`, Werte `deploy/infra/qdrant/`) im Namespace `skip-infra`.
 
 - **Erreichbarkeit**: Die REST-API ist unter `http://skip-qdrant.skip-infra.svc.cluster.local:6333` erreichbar, gRPC unter Port `6334`. Lokal ist das Dashboard unter `http://qdrant.localhost:8080/dashboard` erreichbar.
 - **Zugangsdaten**: Das Secret `skip-qdrant` enthält `QDRANT__SERVICE__API_KEY` (Master-Key) und `QDRANT__SERVICE__READ_ONLY_API_KEY`. Lokal kommt der Master-Key aus `QDRANT_API_KEY` in `.env`. Ist er leer, wird er generiert und bleibt bei Upgrades erhalten.
@@ -236,6 +236,6 @@ Für den lokalen Cluster gibt es leichtgewichtige Instanzen als Entwicklungs-Fix
 - **Installation**: `make install-litellm` (Teil von `make init-local`) installiert das offizielle Helm-Chart `oci://ghcr.io/berriai/litellm-helm` in den eigenen Namespace `litellm` – bewusst getrennt von `platform-system`, weil Skaffold diesen Namespace bei Ctrl-C löscht. Das Chart bringt ein Standalone-Postgres mit, das LiteLLM für virtuelle Keys braucht.
 - **Konfiguration**: `deploy/local/dependencies/litellm/values.yaml` definiert die Modelle `mistral-small` und `mistral-large` (Provider Mistral). Master-Key und Provider-Key kommen aus `deploy/local/.env` (`LITELLM_MASTER_KEY`, `MISTRAL_API_KEY`) und landen im Secret `litellm-env`. Ist `MISTRAL_API_KEY` leer, wird die Installation mit Hinweis übersprungen.
 - **Erreichbarkeit**: `http://litellm.litellm.svc.cluster.local:4000` – das ist der Default von `LITELLM_BASE_URL` in `.env.example`, den der `capability-operator` nutzt.
-- **Prüfen**: `kubectl get pods -n litellm`, danach `kubectl apply -f apps/capability-operator/examples/llm-access-claim.yaml` und `kubectl get claims -A` – der Claim sollte `Ready=True` zeigen und ein Secret `my-llm-credentials` mit dem virtuellen Key anlegen.
+- **Prüfen**: `kubectl get pods -n litellm`, danach `kubectl apply -f services/capability-operator/examples/llm-access-claim.yaml` und `kubectl get claims -A` – der Claim sollte `Ready=True` zeigen und ein Secret `my-llm-credentials` mit dem virtuellen Key anlegen.
 
 Um stattdessen gegen ein anderes Gateway zu entwickeln, `LITELLM_BASE_URL` und `LITELLM_MASTER_KEY` in `deploy/local/.env` anpassen und `make dev` neu starten (Kustomize generiert `platform-env` neu).

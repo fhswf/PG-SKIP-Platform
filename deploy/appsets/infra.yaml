@@ -1,0 +1,90 @@
+# Infrastruktur: eine Application je deploy/infra/<name>/app.yaml.
+#
+# app.yaml nennt das Chart – ein Fremd-Chart (chartRepo/chartName/chartVersion)
+# oder ein eigenes aus deploy/charts (chartPath) – und den Namespace. Werte:
+#
+#   deploy/global/values.yaml, deploy/global/env/prod.yaml   (nur globalValues: true)
+#   deploy/infra/<name>/values.yaml
+#   deploy/infra/<name>/env/prod.yaml                        (optional)
+#
+# Lokal installiert scripts/helm-component.sh dieselben Komponenten mit
+# derselben Werte-Kette (env/local.yaml), ohne Argo CD.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: infra
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+
+  generators:
+    - git:
+        repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+        revision: main
+        files:
+          - path: deploy/infra/*/app.yaml
+
+  template:
+    metadata:
+      name: '{{ .name }}'
+    spec:
+      project: default
+
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .namespace }}'
+
+      # Postgres, Silo und Qdrant erzeugen ihre Passwoerter im Chart per
+      # randAlphaNum/lookup. Argo CD rendert ohne Cluster-Zugriff, lookup ist
+      # dort leer, jeder Sync wuerde neue Passwoerter erzeugen. Die Secrets
+      # werden daher einmal angelegt und danach nicht mehr ueberschrieben.
+      ignoreDifferences:
+        - group: ""
+          kind: Secret
+          jsonPointers:
+            - /data
+
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - RespectIgnoreDifferences=true
+        # Die Komponenten haengen voneinander ab (z. B. Application-RGD von den
+        # KRO-CRDs), werden aber gleichzeitig angelegt: fehlgeschlagene Syncs
+        # wiederholen.
+        retry:
+          limit: 10
+          backoff:
+            duration: 30s
+            factor: 2
+            maxDuration: 5m
+
+  # Quellen je nach Art des Charts; Werte immer aus diesem Repository ($values).
+  templatePatch: |
+    spec:
+      sources:
+        - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+          targetRevision: main
+          ref: values
+        {{- if hasKey . "chartPath" }}
+        - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+          targetRevision: main
+          path: {{ .chartPath }}
+        {{- else }}
+        - repoURL: {{ .chartRepo }}
+          chart: {{ .chartName }}
+          targetRevision: {{ .chartVersion | quote }}
+        {{- end }}
+          helm:
+            releaseName: {{ .name }}
+            ignoreMissingValueFiles: true
+            valueFiles:
+              {{- if .globalValues }}
+              - $values/deploy/global/values.yaml
+              - $values/deploy/global/env/prod.yaml
+              {{- end }}
+              - $values/deploy/infra/{{ .name }}/values.yaml
+              - $values/deploy/infra/{{ .name }}/env/prod.yaml
