@@ -85,7 +85,7 @@ class AppsUrlSettings:
     domain: str = "infrastructure.localhost"
     ingress_class: str = "traefik"
     scheme: str = "http"
-    port: str = "8080"  # leer = Standardport des Schemas
+    port: str = ""  # leer = Standardport des Schemas
 
     @classmethod
     def from_env(cls) -> "AppsUrlSettings":
@@ -93,7 +93,7 @@ class AppsUrlSettings:
             domain=os.environ.get("APPS_DOMAIN", "infrastructure.localhost").strip(),
             ingress_class=os.environ.get("APPS_INGRESS_CLASS", "traefik").strip(),
             scheme=os.environ.get("APPS_SCHEME", "http").strip() or "http",
-            port=os.environ.get("APPS_PUBLIC_PORT", "8080").strip(),
+            port=os.environ.get("APPS_PUBLIC_PORT", "").strip(),
         )
 
     @property
