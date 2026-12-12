@@ -1,5 +1,7 @@
 # Ingress & Netzwerk-Routing
 
+Info: Das ist eine alte Datei die ggf. überarbeitet werden muss.
+
 Im lokalen k3d-Cluster werden HTTP-Anfragen über den integrierten **Traefik**-Ingress-Controller geroutet. Dadurch sind Frontend, Backend, Authentik und deployte Anwendungen über einen zentralen Einstiegspunkt (`127.0.0.1:8080`) anhand von `*.localhost`-Hostnamen erreichbar.
 
 !!! info "Zuständigkeit"

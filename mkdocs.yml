@@ -67,19 +67,24 @@ nav:
       - Benutzerkonfiguration (Authentik): user-manual/user-management.md
       - Lokale Entwicklungsumgebung: user-manual/local-development.md
   - Architektur, Komponenten und Deployment:
-      - Installation & Deployment-Ablauf:
-          - Server-Installation & Bootstrap: infrastructure/installation.md
-          - Lokales Deployment & Betrieb: infrastructure/deployment-local.md
-          - Ingress & Netzwerk-Routing: infrastructure/ingress.md
-      - Tools & Konfiguration:
-          - Tool-Übersicht: infrastructure/tools/index.md
-          - ArgoCD (GitOps): infrastructure/tools/argocd.md
-          - Authentik (Identity & Blueprint): infrastructure/tools/authentik.md
-          - Harbor (Container Registry): infrastructure/tools/harbor.md
-          - Sealed Secrets: infrastructure/tools/sealed-secrets.md
-          - Kubernetes, Helm & KRO: infrastructure/tools/kubernetes-helm-kro.md
-          - Basisdienste (S3, LiteLLM, Qdrant, PostgreSQL): infrastructure/tools/shared-services.md
-          - Entwickler-Befehle & Make-Targets: infrastructure/tools/commands.md
+    - Übersicht: infrastructure/index.md
+    - Architektur und Zusammenspiel: infrastructure/architecture.md
+    - Tools & Konfiguration:
+      - Tool-Übersicht: infrastructure/tools/overview.md
+      - Ansible (Server- und Cluster-Einrichtung): infrastructure/tools/ansible.md
+      - K3s: infrastructure/tools/k3s.md
+      - Helm: infrastructure/tools/helm.md
+      - ArgoCD (GitOps): infrastructure/tools/argocd.md
+      - Traefik: infrastructure/tools/traefik.md
+      - Authentik (Identity & Blueprint): infrastructure/tools/authentik.md
+      - Container-Images bauen und bereitstellen: infrastructure/tools/image-build-and-registry.md
+      - KRO: infrastructure/tools/kro.md
+      - LiteLLM: infrastructure/tools/litellm.md
+      - Qdrant: infrastructure/tools/qdrant.md
+      - PostgreSQL: infrastructure/tools/postgresql.md
+      - Silo: infrastructure/tools/silo.md
+      - Langflow: infrastructure/tools/langflow.md
+      - Entwickler-Befehle & Make-Targets: infrastructure/tools/commands.md
   - Plattformarchitektur:
       - Systemarchitektur & Komponenten: platform/architecture.md
       - Template-Konzept & KRO-Modell: platform/template-concept.md
