@@ -24,8 +24,56 @@ Dieses Portal bildet die zentrale Gesamtdokumentation aller drei Projekt-Reposit
 - **Shared Services**: Integration von Authentik (Identity & SSO), MinIO/Silo (S3-Objektspeicher), LiteLLM (LLM-Gateway) und Qdrant (Vektordatenbank) aus dem Infrastruktur-Repository (siehe [Infrastrukturarchitektur](infrastructure/architecture.md)).
 
 ---
+## Schnellstart: Neuen Server einrichten
 
-## Schnellstart (Lokale Entwicklungsumgebung)
+Hier findest du die Befehle zur Einrichtung eines neuen Servers mit kurzen Erläuterungen. Eine ausführliche Beschreibung der Voraussetzungen, Konfiguration und einzelnen Schritte bietet die [Deployment-Anleitung](user-manual/deployment.md).
+
+### Repository vorbereiten
+
+```bash
+git clone https://github.com/fhswf/PG-SKIP-Platform.git
+cd PG-SKIP-Platform
+cp ansible/inventory.example.ini ansible/inventory.ini
+```
+
+Trage in `ansible/inventory.ini` die IP-Adresse oder den Hostnamen
+des Zielservers bei `ansible_host` und den SSH-Benutzernamen bei
+`ansible_user` ein. Die Gruppe `[server]` bleibt unverändert.
+
+### Installation starten
+
+```bash
+ansible-playbook -i ansible/inventory.ini ansible/site.yml
+```
+
+Falls sudo ein Passwort benötigt, ergänze `--ask-become-pass`.
+
+### Erstzugriff einrichten
+
+```bash
+export KUBECONFIG="$PWD/kubeconfig"
+kubectl get nodes
+
+# Initiales Argo-CD-Passwort für den Benutzer admin auslesen
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+echo
+```
+
+### Oberflächen öffnen
+
+Nach der Bereitstellung sind die Dienste unter den konfigurierten
+Adressen erreichbar. Bei Verwendung von `<Server-IP>.nip.io`:
+
+| Dienst | Adresse |
+| :--- | :--- |
+| SKIP-Plattform | `http://skip.<Server-IP>.nip.io` |
+| Argo CD | `http://argocd.<Server-IP>.nip.io` |
+| Authentik | `http://auth.<Server-IP>.nip.io` |
+| LiteLLM | `http://litellm.<Server-IP>.nip.io/ui` |
+
+---
+
+## Schnellstart: Lokale Entwicklungsumgebung
 
 ```bash
 # 1. Lokalen k3d-Cluster erstellen, KRO installieren, Images bauen und Dev-Loop starten
