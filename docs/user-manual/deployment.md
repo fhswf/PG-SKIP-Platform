@@ -6,24 +6,28 @@ Diese Anleitung beschreibt die Installation und den Betrieb der SKIP-Plattform a
 
 ## Voraussetzungen
 
-Für die Installation werden ein Zielserver und ein Rechner benötigt, von dem aus Ansible ausgeführt wird. Ansible verbindet sich per SSH mit dem Zielserver und richtet dort die benötigten Komponenten ein.
+Für die Installation werden ein Zielserver und ein Rechner benötigt,
+von dem aus Ansible ausgeführt wird. Ansible verbindet sich per SSH
+mit dem Zielserver und richtet dort die benötigten Komponenten ein.
 
-**Zielserver**
-* Ubuntu als Betriebssystem (der Aufbau wurde mit Ubuntu 24.04 LTS durchgeführt)
-* SSH-Zugriff mit einem Benutzer, der über sudo-Berechtigungen auf dem Zielserver verfügt
-* Internetzugang, um Systempakete, Installationsskripte, Helm-Charts und Container-Images herunterzuladen
-* Erreichbarkeit vom ausführenden Rechner über das Netzwerk
+### Zielserver
 
-**Ausführender Rechner**
-* Linux oder macOS; unter Windows eine Linux-Umgebung, bspw. Ubuntu über WSL
-* Git, um das Repository zu klonen
-* Ansible, um die Installation zu starten
-* SSH-Client und die Zugangsdaten bzw. einen SSH-Schlüssel für den Zielserver
-* Internetzugang, um auf GitHub zuzugreifen und benötigte Werkzeuge zu installieren
-* kubectl, um nach der Installation vom eigenen Rechner auf den Cluster zuzugreifen und ihn zu verwalten
+- Ubuntu als Betriebssystem (der Aufbau wurde mit Ubuntu 24.04 LTS durchgeführt).
+- SSH-Zugriff mit einem Benutzer, der über sudo-Berechtigungen auf dem Zielserver verfügt.
+- Internetzugang, um Systempakete, Installationsskripte, Helm-Charts und Container-Images herunterzuladen.
+- Erreichbarkeit vom ausführenden Rechner über das Netzwerk.
+
+### Ausführender Rechner
+
+- Linux oder macOS; unter Windows eine Linux-Umgebung, beispielsweise Ubuntu über WSL.
+- Git, um das Repository zu klonen.
+- Ansible, um die Installation zu starten.
+- SSH-Client und die Zugangsdaten beziehungsweise einen SSH-Schlüssel für den Zielserver.
+- Internetzugang, um auf GitHub zuzugreifen und benötigte Werkzeuge zu installieren.
+- kubectl, um nach der Installation vom eigenen Rechner auf den Cluster zuzugreifen und ihn zu verwalten.
 
 !!! note "Werkzeuge installieren"
-    Installiere **Ansible** und **kubectl** auf dem ausführenden Rechner
+    Installiere Ansible und kubectl auf dem ausführenden Rechner
     gemäß der Anleitung für dein Betriebssystem. Unter Windows führst du
     die folgenden Befehle innerhalb einer Linux-Umgebung aus,
     beispielsweise Ubuntu unter WSL.
@@ -187,8 +191,6 @@ In der Argo-CD-Oberfläche siehst du die verwalteten Komponenten und ihren Statu
 Die erste Bereitstellung kann einige Minuten dauern. Bei Fehlern kannst du in der betroffenen Application die Statusmeldungen und Details der Ressourcen prüfen.
 
 ---
-
-## 5. Erreichbare Dienste
 
 ## Schritt 5: Erreichbare Dienste
 
