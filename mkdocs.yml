@@ -65,6 +65,7 @@ nav:
       - Deployment der Plattform: user-manual/deployment.md
       - Oberfläche und Bedienung: user-manual/ui-and-usage.md
       - Benutzerkonfiguration (Authentik): user-manual/user-management.md
+      - Lokale Entwicklungsumgebung: user-manual/local-development.md
   - Architektur, Komponenten und Deployment:
       - Infrastrukturarchitektur & Zusammenspiel: infrastructure/architecture.md
       - Installation & Deployment-Ablauf:

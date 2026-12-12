@@ -1,105 +1,268 @@
 # Deployment der Plattform
 
-Diese Anleitung beschreibt die Einrichtung der lokalen Entwicklungsumgebung sowie das Deployment und den Betrieb der SKIP Plattform auf einem lokalen Kubernetes-Cluster.
+Diese Anleitung beschreibt die Installation und den Betrieb der SKIP-Plattform auf einem eigenen Ubuntu-Server. Mit Ansible wird der Server vorbereitet, ein K3s-Kubernetes-Cluster eingerichtet und Argo CD installiert. Anschließend stellt Argo CD die Plattformkomponenten anhand der Konfiguration im Git-Repository bereit. Ziel ist eine zentral betriebene Plattform, auf der Nutzer Anwendungen über die Self-Service-Oberfläche bereitstellen und verwenden können.
 
 ---
 
 ## Voraussetzungen
 
-Folgende Werkzeuge müssen auf dem Zielsystem installiert sein:
+Für die Installation werden ein Zielserver und ein Rechner benötigt, von dem aus Ansible ausgeführt wird. Ansible verbindet sich per SSH mit dem Zielserver und richtet dort die benötigten Komponenten ein.
 
-| Werkzeug | Zweck |
-| :--- | :--- |
-| **Docker** | Container-Laufzeitumgebung für k3d und Image-Builds (`docker info` ohne Fehler) |
-| **GNU Make** | Task Runner für Plattform-Befehle (`Makefile`, Version 3.81+) |
-| **k3d** | Lokaler Kubernetes-in-Docker-Cluster |
-| **kubectl** | Kubernetes-CLI |
-| **helm** | Paketmanager für KRO und LiteLLM |
-| **skaffold** | Build- und Live-Deployment-Werkzeug |
-| **uv** | Python Paket- und Workspace-Manager |
-| **Python 3.12+** | Laufzeitumgebung für Backend, Operator, Tests und Linting |
-| **Node.js / npm** | Laufzeitumgebung für das SvelteKit-Frontend (optional für lokale Host-Checks) |
+**Zielserver**
+* Ubuntu als Betriebssystem (der Aufbau wurde mit Ubuntu 24.04 LTS durchgeführt)
+* SSH-Zugriff mit einem Benutzer, der über sudo-Berechtigungen auf dem Zielserver verfügt
+* Internetzugang, um Systempakete, Installationsskripte, Helm-Charts und Container-Images herunterzuladen
+* Erreichbarkeit vom ausführenden Rechner über das Netzwerk
 
-!!! note "Plattform-Hinweise"
-    Unter macOS stehen die Werkzeuge über Homebrew bereit (`brew install k3d kubectl helm skaffold uv node`; Docker Desktop separat). Unter Linux erfolgt die Installation über die jeweiligen Paketquellen oder GitHub-Releases.
+**Ausführender Rechner**
+* Linux oder macOS; unter Windows eine Linux-Umgebung, bspw. Ubuntu über WSL
+* Git, um das Repository zu klonen
+* Ansible, um die Installation zu starten
+* SSH-Client und die Zugangsdaten bzw. einen SSH-Schlüssel für den Zielserver
+* Internetzugang, um auf GitHub zuzugreifen und benötigte Werkzeuge zu installieren
+* kubectl, um nach der Installation vom eigenen Rechner auf den Cluster zuzugreifen und ihn zu verwalten
+
+!!! note "Werkzeuge installieren"
+    Installiere **Ansible** und **kubectl** auf dem ausführenden Rechner
+    gemäß der Anleitung für dein Betriebssystem. Unter Windows führst du
+    die folgenden Befehle innerhalb einer Linux-Umgebung aus,
+    beispielsweise Ubuntu unter WSL.
+
+    - [Ansible installieren](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html)
+    - [kubectl installieren](https://kubernetes.io/docs/tasks/tools/)
+
+    Prüfe die Installation mit `ansible --version` und
+    `kubectl version --client`. Den Clusterzugriff richtest du nach
+    der Installation über die erzeugte `kubeconfig` ein.
 
 ---
 
-## 1. Repository klonen und Workspace einrichten
+## Schritt 1: Repository klonen
+
+Klone das Repository und wechsle in das Projektverzeichnis:
 
 ```bash
-git clone <repo-url> PG-SKIP-Platform
+git clone https://github.com/fhswf/PG-SKIP-Platform.git
 cd PG-SKIP-Platform
-
-# Python-Workspace (skip-api, capability-operator, SDK, Plugins, dev- und docs-Abhängigkeiten)
-uv sync --all-groups
-
-# Optional: Frontend-Abhängigkeiten für Type-Checks, Prettier und Tests auf dem Host
-cd apps/skip-web && npm install && cd ../..
 ```
 
-!!! warning "Arbeitsverzeichnis"
-    Alle `make`-Befehle müssen aus dem Repository-Root ausgeführt werden. Der k3d-Cluster bindet `${PWD}/templates` als Host-Mount in die Nodes ein.
+Führe die folgenden Befehle aus diesem Verzeichnis aus.
 
 ---
 
-## 2. Cluster erstellen und Plattform starten
+## Schritt 2: Konfiguration anpassen
 
-Ausführen im Repository-Root:
+Die Inventory-Datei legt fest, auf welchem Zielserver Ansible die Installation ausführt und welcher Benutzer für die SSH-Verbindung verwendet wird. Erstelle sie aus der mitgelieferten Vorlage:
 
 ```bash
-make init-local
+cp ansible/inventory.example.ini ansible/inventory.ini
 ```
 
-Dieses Target führt sechs Schritte sequenziell aus:
+Passe anschließend die Parameter in `ansible/inventory.ini` an:
 
-1. **`make create-cluster`**: Erstellt den k3d-Cluster `skip-local` (1 Server, 1 Agent) gemäß `deploy/local/k3d-cluster.yaml`, bindet `127.0.0.1:8080` (HTTP) sowie `127.0.0.1:8443` (HTTPS) an den LoadBalancer und mountet `templates/` nach `/templates`.
-2. **`make load-env`**: Kopiert `deploy/local/.env.example` nach `deploy/local/.env`, sofern noch nicht vorhanden. Kustomize erzeugt daraus das Secret `platform-env`.
-3. **`make bootstrap`**: Installiert KRO via Helm in den Namespace `kro`, wendet die CRDs und ResourceGraphDefinitions aus `deploy/crds/` an und erstellt den Beispiel-Tenant `team-data` aus `deploy/local/bootstrap/`.
-4. **`make install-authentik`**: Installiert [Authentik](../infrastructure/tools/authentik.md) als lokale OIDC-Dev-Fixture im Namespace `authentik`. Ein Blueprint legt OIDC-Provider, Gruppen sowie die Testbenutzer `akadmin` und `max.mustermann` an.
-5. **`make install-litellm`**: Installiert LiteLLM als lokale Dev-Fixture per Helm im Namespace `litellm` (Modelle `mistral-small` und `mistral-large`). Erfordert einen gesetzten `MISTRAL_API_KEY` in `deploy/local/.env`; andernfalls wird der Schritt übersprungen.
-6. **`make dev`**: Startet `skaffold dev`, baut die Images `skip-api`, `skip-web` und `capability-operator`, deployt das Overlay `deploy/local` in den Namespace `platform-system` und streamt die Pod-Logs.
+- **IP-Adresse oder Hostname** des Zielservers: `ansible_host`
+- **Benutzername** für die SSH-Verbindung: `ansible_user`
+- **Gruppenname:** `[server]` muss erhalten bleiben, da diese Gruppe im Playbook `ansible/site.yml` verwendet wird.
+
+Beispiel:
+
+```ini
+[server]
+mein-server ansible_host=192.168.1.100 ansible_user=ubuntu
+```
 
 ---
 
-## 3. Wiedereinstieg und Live-Entwicklung
+## Schritt 3: Installation ausführen
 
-Bei bereits bestehendem Cluster genügt zum Starten der Plattformkomponenten:
+Starte die Installation aus dem Projektverzeichnis auf deinem ausführenden Rechner. Ansible verbindet sich mit dem konfigurierten Zielserver und führt dort die Einrichtung durch:
 
 ```bash
-make dev
+ansible-playbook -i ansible/inventory.ini ansible/site.yml
 ```
 
-Skaffold synchronisiert Änderungen an `apps/skip-api/**/*.py` (uvicorn `--reload`) und `apps/skip-web/src/**` (Vite HMR) direkt in die laufenden Container. Änderungen an `templates/` sind durch den Host-Mount unmittelbar im Backend verfügbar. Änderungen am `capability-operator` lösen einen automatischen Image-Rebuild aus.
+Falls dein Benutzer auf dem Zielserver ein Passwort für `sudo` benötigt, ergänze `--ask-become-pass`:
 
-`Ctrl-C` beendet Skaffold und entfernt die Deployments aus `platform-system`; der Cluster sowie die Namespaces `authentik`, `litellm`, `kro` und Tenant-Namespaces bleiben erhalten.
+```bash
+ansible-playbook -i ansible/inventory.ini ansible/site.yml --ask-become-pass
+```
+
+### Was wird eingerichtet?
+
+Das Playbook führt folgende Schritte automatisch aus:
+
+1. **Zielserver vorbereiten**
+    - Systempakete aktualisieren und benötigte Pakete installieren.
+    - Swap deaktivieren.
+    - Kernel-Module und Netzwerkeinstellungen für Kubernetes konfigurieren.
+
+2. **K3s installieren**
+    - Einen Single-Node-Kubernetes-Cluster einrichten.
+    - Den enthaltenen Traefik-Ingress-Controller für den Zugriff auf Dienste bereitstellen.
+
+3. **Clusterzugriff vorbereiten**
+    - Die Kubernetes-Zugriffskonfiguration vom Zielserver auf den ausführenden Rechner kopieren.
+    - Die Serveradresse eintragen und die Datei unter `./kubeconfig` im Projektverzeichnis speichern.
+
+4. **Helm und Argo CD einrichten**
+    - Helm auf dem Zielserver installieren, falls es noch nicht vorhanden ist.
+    - Argo CD über Helm installieren beziehungsweise aktualisieren.
+    - Die Adresse der Argo-CD-Oberfläche ausgeben.
+
+5. **Automatische Bereitstellung starten**
+    - Die Root-Application für Argo CD anlegen.
+    - Argo CD über die ApplicationSets infra und services so konfigurieren, dass die Infrastruktur- und Plattformdienste automatisch anhand der Konfiguration im Git-Repository bereitgestellt werden.
+
+6. **Clusterstatus prüfen**
+    - Prüfen, ob der Knoten registriert ist und den Zustand `Ready` erreicht.
+    - Den abschließenden Knotenstatus und einen gegebenenfalls erforderlichen Neustart ausgeben.
+
+### Alternative: Bootstrap-Skript
+
+Ohne zusätzliche Passwortabfrage kannst du denselben Aufruf über das Bootstrap-Skript starten:
+
+```bash
+./scripts/bootstrap.sh
+```
+
+Das Skript zeigt den konfigurierten Zielserver an und führt anschließend den oben genannten Ansible-Befehl aus.
+
+### Ergebnis
+
+Nach erfolgreichem Abschluss ist der K3s-Cluster eingerichtet und der Knoten betriebsbereit. Argo CD ist installiert und übernimmt die Bereitstellung der Plattformkomponenten aus dem Git-Repository. Die Datei `./kubeconfig` liegt für die anschließende Verwaltung vom eigenen Rechner bereit.
+
+Die Synchronisation und der Start der Plattformdienste können zu diesem Zeitpunkt noch laufen. Ihr Status wird im nächsten Schritt geprüft.
+
+!!! note "Erneute Ausführung und Neustart"
+    Das Playbook kann erneut ausgeführt werden, um den konfigurierten Zustand
+    anzuwenden. Dabei können Systempakete aktualisiert und geänderte
+    Konfigurationen übernommen werden.
+
+    Falls nach den Paketupdates ein Neustart erforderlich ist, wird dies
+    angezeigt. Ein automatischer Neustart erfolgt nicht.
+
+---
+## Schritt 4: Erstzugriff auf den Cluster und Argo CD einrichten
+
+### Clusterzugriff einrichten
+
+Führe im Projektverzeichnis auf deinem ausführenden Rechner folgenden Befehl aus, um die erzeugte Zugriffskonfiguration zu verwenden:
+
+```bash
+export KUBECONFIG="$PWD/kubeconfig"
+```
+
+Prüfe anschließend den Clusterstatus:
+
+```bash
+kubectl get nodes
+```
+
+Der Zielserver sollte mit dem Status Ready angezeigt werden. Die Umgebungsvariable gilt für die aktuelle Terminalsitzung. In einem neuen Terminal muss sie erneut gesetzt werden, sofern der Clusterzugriff nicht bereits anderweitig konfiguriert ist.
+
+### Bei Argo CD anmelden
+
+Lies auf deinem ausführenden Rechner mit folgendem Befehl das initiale Passwort für den Argo-CD-Benutzer admin aus:
+
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+echo
+```
+
+Öffne anschließend die während der Installation ausgegebene Argo-CD-Adresse im Browser. Standardmäßig lautet sie:
+
+```text
+http://argocd.<Server-IP>.nip.io
+```
+
+Melde dich mit dem Benutzernamen `admin` und dem ausgelesenen Passwort an. Ändere das initiale Passwort nach der ersten Anmeldung.
+
+### Bereitstellung prüfen
+
+In der Argo-CD-Oberfläche siehst du die verwalteten Komponenten und ihren Status:
+
+- **Synced:** Der Stand im Cluster entspricht der Konfiguration im Git-Repository.
+- **Healthy:** Die von Argo CD bewerteten Ressourcen der jeweiligen Komponente sind betriebsbereit.
+
+Die erste Bereitstellung kann einige Minuten dauern. Bei Fehlern kannst du in der betroffenen Application die Statusmeldungen und Details der Ressourcen prüfen.
 
 ---
 
-## 4. Erreichbare Dienste
+## 5. Erreichbare Dienste
 
-| Dienst | URL | Beschreibung |
+## Schritt 5: Erreichbare Dienste
+
+Nach erfolgreicher Bereitstellung kannst du die folgenden Oberflächen
+im Browser auf deinem eigenen Rechner öffnen. Die Beispiele entsprechen
+der aktuellen Konfiguration des Hochschulservers mit der IP-Adresse
+`172.17.204.135`.
+
+| Dienst | URL | Zweck |
 | :--- | :--- | :--- |
-| **Web-Oberfläche** | [http://localhost:8080](http://localhost:8080) | SvelteKit-Frontend (`skip-web`) |
-| **Backend API** | [http://api.localhost:8080](http://api.localhost:8080) | FastAPI Control Plane (`skip-api`) |
-| **Swagger UI** | [http://api.localhost:8080/docs](http://api.localhost:8080/docs) | Interaktive OpenAPI-Dokumentation |
-| **Authentik** | [http://auth.localhost:8080](http://auth.localhost:8080) | Identity Provider / SSO (`akadmin`/`AdminPw`, `max.mustermann`/`Start123!`) |
+| **SKIP-Plattform** | [http://skip.172.17.204.135.nip.io](http://skip.172.17.204.135.nip.io) | Anwendungen auswählen, bereitstellen und verwalten |
+| **Argo CD** | [http://argocd.172.17.204.135.nip.io](http://argocd.172.17.204.135.nip.io) | Bereitstellung und Zustand der Plattformkomponenten überwachen |
+| **Authentik** | [http://auth.172.17.204.135.nip.io](http://auth.172.17.204.135.nip.io) | Anmeldung sowie Benutzer- und Zugriffsverwaltung |
+| **LiteLLM** | [http://litellm.172.17.204.135.nip.io/ui](http://litellm.172.17.204.135.nip.io/ui) | Sprachmodelle und Modellzugänge verwalten |
 
-!!! note "Namensauflösung für CLI-Werkzeuge"
-    Browser lösen `*.localhost` automatisch auf `127.0.0.1` auf. Für CLI-Werkzeuge wie `curl` kann entweder `127.0.0.1 api.localhost` in `/etc/hosts` hinterlegt oder der Host-Header explizit gesetzt werden: `curl -H 'Host: api.localhost' http://localhost:8080/healthz`.
+!!! note "Serveradresse und Netzwerkzugriff"
+    Bei einem anderen Zielserver müssen die Domains in der
+    Deployment-Konfiguration entsprechend angepasst werden.
+    Die Änderung der Ansible-Inventory-Datei allein reicht dafür nicht aus.
+
+    Die Domain `nip.io` löst die enthaltene IP-Adresse auf.
+    Dein Rechner muss diese Adresse erreichen können, beispielsweise
+    über das Hochschulnetz oder einen entsprechend eingerichteten VPN-Zugang.
+
+Die Links der bereitgestellten Anwendungen findest du in der
+Deployment-Übersicht der SKIP-Plattform. Anmeldung und verfügbare
+Funktionen richten sich nach den eingerichteten Benutzerkonten
+und Berechtigungen.
 
 ---
 
-## 5. Cluster-Status prüfen und Lebenszyklus steuern
+## Schritt 6: Clusterstatus prüfen und Betrieb steuern
 
-```bash
-make status
-```
+Den Zustand des Clusters kannst du von deinem ausführenden Rechner
+mit `kubectl` prüfen. Voraussetzung ist, dass die erzeugte
+`kubeconfig` verwendet wird.
+
+### Status und Fehler prüfen
+
+| Aktion | Befehl | Beschreibung |
+| :--- | :--- | :--- |
+| **Knotenstatus prüfen** | `kubectl get nodes -o wide` | Zeigt den Zustand und die Adressen der Clusterknoten |
+| **Pods anzeigen** | `kubectl get pods -A` | Zeigt die Pods und ihren Status in allen Namespaces |
+| **Argo-CD-Applications prüfen** | `kubectl get applications -n argocd` | Zeigt den Synchronisations- und Gesundheitsstatus der verwalteten Komponenten |
+| **Ingress-Adressen anzeigen** | `kubectl get ingress -A` | Listet die konfigurierten Zugangsadressen auf |
+| **Pod-Details prüfen** | `kubectl describe pod <Podname> -n <Namespace>` | Zeigt Details und Ereignisse zur Fehlerdiagnose |
+| **Logs anzeigen** | `kubectl logs <Podname> -n <Namespace> --tail=100` | Zeigt die letzten 100 Logzeilen eines Pods mit einem Container |
+
+Ersetze `<Podname>` und `<Namespace>` durch die Werte aus der Pod-Übersicht.
+
+### K3s auf dem Zielserver steuern
+
+Die folgenden Befehle führst du nach einer SSH-Anmeldung
+direkt auf dem Zielserver aus:
 
 | Aktion | Befehl | Wirkung |
 | :--- | :--- | :--- |
-| **Cluster pausieren** | `make stop-local` | Hält die Container des k3d-Clusters an (Zustand bleibt erhalten) |
-| **Cluster fortsetzen** | `make start-local` | Startet den pausierten Cluster (danach `make dev` ausführen) |
-| **Cluster neu starten** | `make restart-local` | Startet den k3d-Cluster neu |
-| **Cluster löschen** | `make delete-local` | Entfernt den lokalen k3d-Cluster vollständig |
-| **Cluster zurücksetzen** | `make reset-local` *(oder `make nuke`)* | Löscht den Cluster und richtet ihn vollständig neu ein |
+| **K3s-Dienst prüfen** | `sudo systemctl status k3s` | Zeigt den Zustand des K3s-Dienstes |
+| **K3s starten** | `sudo systemctl start k3s` | Startet den zuvor gestoppten Dienst |
+| **K3s neu starten** | `sudo systemctl restart k3s` | Startet den K3s-Dienst neu |
+| **K3s stoppen** | `sudo systemctl stop k3s` | Stoppt den K3s-Dienst; laufende Container können weiterlaufen |
+| **K3s-Protokoll anzeigen** | `sudo journalctl -u k3s -n 100 --no-pager` | Zeigt die letzten 100 Protokolleinträge |
+
+!!! note "Wartungsarbeiten"
+    Ein Stoppen oder Neustarten von K3s kann die Verwaltung und
+    Verfügbarkeit der Plattform beeinträchtigen. Führe diese Aktionen
+    gezielt im Rahmen von Wartungsarbeiten aus. Das Stoppen des
+    K3s-Dienstes entspricht keinem vollständigen Pausieren aller Anwendungen.
+
+### Konfiguration aktualisieren
+
+Änderungen an den von Argo CD verwalteten Plattformkomponenten
+werden im Git-Repository vorgenommen. Nach dem Übertragen der Änderungen
+übernimmt Argo CD die Synchronisation mit dem Cluster.
+
+Manuelle Änderungen an diesen Ressourcen im Cluster können durch
+den automatischen Abgleich wieder überschrieben werden.
