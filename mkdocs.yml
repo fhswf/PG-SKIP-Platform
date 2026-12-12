@@ -67,7 +67,6 @@ nav:
       - Benutzerkonfiguration (Authentik): user-manual/user-management.md
       - Lokale Entwicklungsumgebung: user-manual/local-development.md
   - Architektur, Komponenten und Deployment:
-      - Infrastrukturarchitektur & Zusammenspiel: infrastructure/architecture.md
       - Installation & Deployment-Ablauf:
           - Server-Installation & Bootstrap: infrastructure/installation.md
           - Lokales Deployment & Betrieb: infrastructure/deployment-local.md
