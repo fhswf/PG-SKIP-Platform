@@ -1,13 +1,4 @@
 # Langflow
 
-## Link zur offiziellen Doku
-
-## Algemeine Information
-
-## Aufgabe innerhalb der SKIP-Plattform
-
-## Einbindung und Zusammenspiel
-
-## Konfiguration im Repository
-
-## Betrieb und Fehlerdiagnose
+!!! todo "Offen"
+    Langflow ist nicht Teil des aktuellen Aufbaus in `deploy/`. Zu klären: Ist Langflow noch geplant? Falls nicht, entfällt diese Seite samt Eintrag in `mkdocs.yml`.
