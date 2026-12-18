@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-secrets
+  namespace: argocd
+spec:
+  project: default
+
+  sources:
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://charts.external-secrets.io
+      chart: external-secrets
+      targetRevision: "2.15.0"
+      helm:
+        releaseName: external-secrets
+        valueFiles:
+          - $values/deploy/layers/infra/external-secrets/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: external-secrets
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
