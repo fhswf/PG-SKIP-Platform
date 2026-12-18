@@ -1,0 +1,66 @@
+global:
+  env:
+    - name: AUTHENTIK_SECRET_KEY
+      valueFrom:
+        secretKeyRef:
+          name: authentik-credentials
+          key: secret-key
+    - name: AUTHENTIK_POSTGRESQL__PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: authentik-database
+          key: password
+  volumes:
+    - name: postgres-ca
+      secret:
+        secretName: authentik-database
+        items:
+          - key: ca.crt
+            path: ca.crt
+  volumeMounts:
+    - name: postgres-ca
+      mountPath: /etc/authentik/postgres-ca
+      readOnly: true
+
+authentik:
+  postgresql:
+    host: platform-postgres-rw.db.svc.cluster.local
+    name: authentik
+    user: authentik
+    sslmode: verify-full
+    sslrootcert: /etc/authentik/postgres-ca/ca.crt
+  error_reporting:
+    enabled: false
+
+# PostgreSQL is managed by CloudNativePG, not the bundled subchart.
+postgresql:
+  enabled: false
+
+server:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+  # Managed by deploy/charts/ingress so the hostname uses the shared base domain.
+  ingress:
+    enabled: false
+
+worker:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+# Values for the platform-ingress chart; ignored by the upstream Authentik chart.
+platformIngress:
+  name: authentik
+  subdomain: auth
+  serviceName: authentik-server
+  servicePort: 80
+  tlsSecretName: authentik-tls
