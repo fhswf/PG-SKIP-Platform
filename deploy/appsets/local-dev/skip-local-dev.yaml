@@ -1,0 +1,42 @@
+# Local cluster only (make setup-local-dev). Installs the infra and platform layers
+# from the dev branch; Tilt runs the control-plane layer. The production root
+# Application does not read this subfolder.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: skip-local-dev
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  generators:
+    - git:
+        repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+        revision: dev
+        files:
+          - path: deploy/layers/infra/*/application.yaml
+          - path: deploy/layers/platform/*/application.yaml
+  template:
+    metadata:
+      name: '{{ .metadata.name }}'
+      namespace: argocd
+    spec:
+      project: '{{ .spec.project }}'
+      destination:
+        server: '{{ .spec.destination.server }}'
+        namespace: '{{ .spec.destination.namespace }}'
+  # Reuses the production definitions with these changes:
+  # - this repository is read from dev instead of main
+  # - environments/local.yaml replaces environments/prod.yaml
+  # - failed syncs are retried, because all Applications start at once
+  # - Authentik also gets its local/ values and manifests
+  templatePatch: |
+    {{- $_ := set .spec.syncPolicy "retry" (dict "limit" 20 "backoff" (dict "duration" "15s" "factor" 2 "maxDuration" "1m")) }}
+    {{- if eq .metadata.name "authentik" }}
+    {{- $_ := set .spec "sources" (append .spec.sources (dict "repoURL" "https://github.com/fhswf/PG-SKIP-Platform.git" "targetRevision" "main" "path" "deploy/layers/platform/authentik/local/manifests")) }}
+    {{- end }}
+    spec: {{ omit .spec "project" | toJson
+      | replace "\"targetRevision\":\"main\"" "\"targetRevision\":\"dev\""
+      | replace "/environments/prod.yaml" "/environments/local.yaml"
+      | replace "\"$values/deploy/layers/platform/authentik/values.yaml\"" "\"$values/deploy/layers/platform/authentik/values.yaml\",\"$values/deploy/layers/platform/authentik/local/values.yaml\"" }}
