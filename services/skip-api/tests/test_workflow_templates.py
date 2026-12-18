@@ -25,7 +25,7 @@ def render(template, **values):
         app_name="workflow",
         raw_values=values,
         namespace="employees",
-        urls=AppsUrlSettings(domain="apps.example.test"),
+        urls=AppsUrlSettings(domain="apps.example.test", port="8080"),
     )
 
 
