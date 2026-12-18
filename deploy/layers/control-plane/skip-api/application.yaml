@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: skip-api
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      path: deploy/charts/skip-service
+      helm:
+        releaseName: skip-api
+        valueFiles:
+          - $values/deploy/layers/control-plane/skip-api/values.yaml
+          - $values/deploy/environments/prod.yaml
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      ref: values
+      path: deploy/layers/control-plane/skip-api/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: control-plane
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

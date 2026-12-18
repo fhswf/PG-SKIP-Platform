@@ -1,0 +1,30 @@
+# Local development only: added by scripts/bootstrap.sh or the
+# skip-local-dev ApplicationSet, never in production.
+# Blueprints are evaluated by the worker.
+blueprints:
+  configMaps:
+    - authentik-blueprint-skip-platform
+
+worker:
+  env:
+    - name: SKIP_OIDC_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: skip-platform-oidc
+          key: client-id
+    - name: SKIP_OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: skip-platform-oidc
+          key: client-secret
+    - name: SKIP_API_AUTHENTIK_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: skip-platform-oidc
+          key: api-token
+    # Only used when akadmin is first created; existing passwords are kept.
+    - name: AUTHENTIK_BOOTSTRAP_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: authentik-local-admin
+          key: password

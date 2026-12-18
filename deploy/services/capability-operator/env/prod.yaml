@@ -1,4 +1,0 @@
-secret:
-  data:
-    LITELLM_MASTER_KEY: "sk-change-me"
-    QDRANT_API_KEY: "changeme"

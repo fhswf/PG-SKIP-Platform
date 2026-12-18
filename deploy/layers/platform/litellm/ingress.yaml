@@ -1,0 +1,144 @@
+# Route snapshot from the upstream LiteLLM chart 1.114.0.
+# Keep in sync when upgrading the chart; versioned management paths must
+# reach the backend, so do not replace the gateway list with /v1 or /v2.
+# Traefik priorities keep UI pages/assets ahead of the backend catch-all.
+# The .txt rule serves Next.js navigation payloads (including /index.txt).
+platformIngress:
+  name: litellm
+  subdomain: litellm
+  tlsSecretName: litellm-tls
+  routes:
+  - name: ui
+    serviceName: litellm-ui
+    servicePort: 3000
+    annotations:
+      traefik.ingress.kubernetes.io/router.priority: '200'
+      traefik.ingress.kubernetes.io/router.pathmatcher: PathRegexp
+    paths:
+    - /litellm-asset-prefix
+    - /_next
+    - /ui
+    exactPaths:
+    - /
+    - /favicon.ico
+    regexPaths:
+    - /.*[.]txt$
+  - name: gateway
+    serviceName: litellm-gateway
+    servicePort: 4000
+    annotations:
+      traefik.ingress.kubernetes.io/router.priority: '100'
+    paths:
+    - /chat
+    - /v1/chat
+    - /completions
+    - /v1/completions
+    - /embeddings
+    - /v1/embeddings
+    - /moderations
+    - /v1/moderations
+    - /audio
+    - /v1/audio
+    - /images
+    - /v1/images
+    - /files
+    - /v1/files
+    - /batches
+    - /v1/batches
+    - /fine_tuning
+    - /v1/fine_tuning
+    - /fine-tuning
+    - /v1/fine-tuning
+    - /responses
+    - /v1/responses
+    - /threads
+    - /v1/threads
+    - /assistants
+    - /v1/assistants
+    - /vector_stores
+    - /v1/vector_stores
+    - /models
+    - /v1/models
+    - /messages
+    - /v1/messages
+    - /a2a
+    - /v1/a2a
+    - /rerank
+    - /v1/rerank
+    - /decisions
+    - /v1/decisions
+    - /systemone
+    - /v1/systemone
+    - /extraction
+    - /v1/extraction
+    - /ocr
+    - /v1/ocr
+    - /rag
+    - /v1/rag
+    - /video
+    - /v1/video
+    - /videos
+    - /v1/videos
+    - /search
+    - /v1/search
+    - /containers
+    - /v1/containers
+    - /realtime
+    - /v1/realtime
+    - /live/sessions
+    - /v1/live/sessions
+    - /v1/skills
+    - /v1/indexes
+    - /v1/evals
+    - /v2/rerank
+    - /v1beta
+    - /v1/memory
+    - /openai
+    - /engines
+    - /queue/chat
+    - /api/event_logging
+    - /toolset
+    - /interactions
+    - /azure
+    - /anthropic
+    - /azure_ai
+    - /azure_speech
+    - /aws
+    - /bedrock
+    - /transcribe
+    - /comprehendmedical
+    - /cohere
+    - /gemini
+    - /google
+    - /gigachat
+    - /vertex_ai
+    - /vertex-ai
+    - /assemblyai
+    - /eu.assemblyai
+    - /fal_ai
+    - /deepgram
+    - /vllm
+    - /langfuse
+    - /mistral
+    - /openrouter
+    - /nvidia_nim
+    - /groq
+    - /voyage
+    - /cursor
+    - /milvus
+    - /tinyfish
+    - /openai_passthrough
+    - /watsonx
+    - /health
+    - /metrics
+    exactPaths:
+    - /test
+    - /debug/memory/summary
+    - /eu_jev/v1/systemone
+  - name: backend
+    serviceName: litellm-backend
+    servicePort: 4001
+    annotations:
+      traefik.ingress.kubernetes.io/router.priority: '10'
+    paths:
+    - /

@@ -1,6 +1,0 @@
-sso:
-  litellm:
-    clientSecret: "changeme"
-  skipPlatform:
-    clientSecret: "changeme"
-    apiToken: "changeme"

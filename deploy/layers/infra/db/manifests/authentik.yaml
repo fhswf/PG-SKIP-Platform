@@ -1,0 +1,43 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: authentik
+  namespace: db
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  cluster:
+    name: platform-postgres
+  name: authentik
+  # CNPG drops fields set to false (superuser, createdb, createrole: all off by
+  # default); listing them would keep Argo CD OutOfSync.
+  login: true
+  databaseRoleReclaimPolicy: retain
+  password:
+    mode: generate
+    secret: authentik-database
+    criteria:
+      length: 48
+      digits: 12
+      symbols: 0
+      allowRepeat: true
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: authentik
+  namespace: db
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  cluster:
+    name: platform-postgres
+  name: authentik
+  owner: authentik
+  databaseReclaimPolicy: retain
+  permissions:
+    all:
+      - name: public
+        type: revoke

@@ -1,0 +1,57 @@
+{{- $domain := required "Set global.platform.domain in deploy/environments/<environment>.yaml" .Values.global.platform.domain -}}
+{{- $subdomain := required "Set platformIngress.subdomain" .Values.platformIngress.subdomain -}}
+{{- $host := printf "%s.%s" $subdomain $domain -}}
+{{- if or (gt (len $host) 253) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" $host)) -}}
+{{- fail "The ingress hostname must be a DNS name without a scheme, port or path" -}}
+{{- end -}}
+{{- range splitList "." $host -}}
+{{- if gt (len .) 63 -}}
+{{- fail "Each ingress hostname label must be at most 63 characters" -}}
+{{- end -}}
+{{- end -}}
+{{- $name := required "Set platformIngress.name" .Values.platformIngress.name -}}
+{{- $routes := .Values.platformIngress.routes -}}
+{{- if not $routes -}}
+{{- $routes = list (dict "serviceName" .Values.platformIngress.serviceName "servicePort" .Values.platformIngress.servicePort "paths" (list "/")) -}}
+{{- end -}}
+{{- range $route := $routes }}
+{{- $service := required "Set serviceName for each ingress route" $route.serviceName }}
+{{- $port := required "Set servicePort for each ingress route" $route.servicePort }}
+{{- $annotations := mergeOverwrite (deepCopy $.Values.platformIngress.annotations) ($route.annotations | default dict) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}{{ with $route.name }}-{{ . }}{{ end }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/managed-by: {{ $.Release.Service }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+  {{- with $annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ $.Values.global.platform.ingressClassName | quote }}
+  {{- if $.Values.global.platform.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ $host | quote }}
+      secretName: {{ required "Set platformIngress.tlsSecretName when TLS is enabled" $.Values.platformIngress.tlsSecretName }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          {{- range $type, $paths := dict "Prefix" $route.paths "Exact" $route.exactPaths "ImplementationSpecific" $route.regexPaths }}
+          {{- range $paths }}
+          - path: {{ . | quote }}
+            pathType: {{ $type }}
+            backend:
+              service:
+                name: {{ $service }}
+                port:
+                  number: {{ $port }}
+          {{- end }}
+          {{- end }}
+{{- end }}

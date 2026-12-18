@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kro
+  namespace: argocd
+spec:
+  project: default
+
+  sources:
+    - repoURL: ghcr.io/kro-run/kro
+      chart: kro
+      # 0.4.1 is the last release on ghcr.io. Newer charts live at
+      # registry.k8s.io/kro/charts but reject the Application RGD (stricter CEL
+      # type checks); rework manifests/application-rgd.yaml before upgrading.
+      targetRevision: "0.4.1"
+      helm:
+        releaseName: kro
+        valueFiles:
+          - $values/deploy/layers/infra/kro/values.yaml
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      ref: values
+      path: deploy/layers/infra/kro/manifests
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kro
+
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

@@ -1,0 +1,124 @@
+appVersion: "0.3.0"
+
+containerPort: 8000
+
+service:
+  enabled: true
+  port: 80
+
+# Die API wird von skip-web clusterintern aufgerufen; Ingress nur bei Bedarf.
+ingress:
+  enabled: false
+  className: traefik
+  host: api   # api.<global.platform.domain>
+
+config:
+  SKIP_ENV: production
+  ALLOWED_NAMESPACES: team-data
+  # Hosts der deployten Apps: <app>.<namespace>.apps.<domain>
+  APPS_DOMAIN: 'apps.{{ .Values.global.platform.domain }}'
+  APPS_SCHEME: '{{ ternary "https" "http" .Values.global.platform.tls.enabled }}'
+  APPS_PUBLIC_PORT: '{{ .Values.global.platform.port }}'
+  APPS_INGRESS_CLASS: '{{ .Values.global.platform.ingressClassName }}'
+  # Vom capability-operator unterstuetzte Capability-Typen (passend zu CAPABILITY_PLUGINS)
+  CAPABILITY_TYPES: llm-access
+  # Authentik (deploy/layers/platform/authentik)
+  OIDC_ISSUER_URL: '{{ include "skip-service.publicUrl" (list . "auth") }}/application/o/{{ .Values.global.oidc.slug }}/'
+  OIDC_JWKS_URL: 'http://authentik-server.authentik.svc.cluster.local/application/o/{{ .Values.global.oidc.slug }}/jwks/'
+  AUTHENTIK_API_URL: http://authentik-server.authentik.svc.cluster.local
+  # Objektspeicher (deploy/layers/platform/silo)
+  S3_ENDPOINT_URL: http://silo.silo.svc.cluster.local:9000
+  S3_BUCKET_NAME: skip-storage
+  S3_REGION: us-east-1
+  TEMPLATE_SOURCES_FILE: /etc/skip/template-sources.yaml
+  TEMPLATES_CACHE_DIR: /var/cache/skip/templates
+
+secret:
+  existingSecret: skip-api-s3
+
+extraEnv:
+  - name: AUTHENTIK_API_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: skip-api-authentik
+        key: AUTHENTIK_API_TOKEN
+
+# Quellen des Template-Katalogs (siehe docs/app-templates/sources.md).
+# `ref` fuer produktive Umgebungen auf einen Tag oder Commit-SHA pinnen.
+# Default: der im Image eingebaute Katalog (Stand des Image-Tags).
+templateSources:
+  - name: builtin
+    type: local
+    path: /app/templates
+  # Zusaetzliche Quelle aus GitHub:
+  # - name: skip
+  #   type: github
+  #   repository: fhswf/PG-SKIP-Platform
+  #   ref: v0.1.0
+  #   path: templates
+
+configFiles:
+  template-sources:
+    mountPath: /etc/skip
+    data:
+      template-sources.yaml: '{{ dict "sources" .Values.templateSources | toYaml }}'
+
+volumes:
+  - name: template-cache
+    emptyDir:
+      sizeLimit: 512Mi
+volumeMounts:
+  - name: template-cache
+    mountPath: /var/cache/skip/templates
+
+probes:
+  startup:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 2
+    failureThreshold: 30
+  readiness:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 5
+    failureThreshold: 3
+  liveness:
+    httpGet:
+      path: /healthz
+      port: http
+    periodSeconds: 10
+    failureThreshold: 3
+
+serviceAccount:
+  create: true
+rbac:
+  clusterRules:
+    - apiGroups: ["platform.skip.de"]
+      resources: ["apptemplates"]
+      verbs: ["get", "list", "watch"]
+    - apiGroups: ["apiextensions.k8s.io"]
+      resources: ["customresourcedefinitions"]
+      verbs: ["get", "list"]
+    - apiGroups: ["kro.run"]
+      resources: ["*"]
+      verbs: ["get", "list", "watch", "create", "patch", "delete"]
+    # CapabilityClaims fuer die Capabilities eines AppTemplates (Owner: Application-Instanz)
+    - apiGroups: ["platform.skip.io"]
+      resources: ["capabilityclaims"]
+      verbs: ["get", "list", "create", "delete"]
+    - apiGroups: [""]
+      resources: ["secrets"]
+      verbs: ["create", "get", "delete"]
+    # Persoenliche Namespaces (user-<username>) pruefen und on-demand anlegen
+    - apiGroups: [""]
+      resources: ["namespaces"]
+      verbs: ["get", "create"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

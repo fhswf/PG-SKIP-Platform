@@ -1,0 +1,11 @@
+global:
+  platform:
+    domain: ""
+    port: ""
+    ingressClassName: traefik
+    tls:
+      enabled: true
+  # Own SKIP images only; upstream application charts do not read this file.
+  image:
+    tag: latest
+    pullPolicy: Always

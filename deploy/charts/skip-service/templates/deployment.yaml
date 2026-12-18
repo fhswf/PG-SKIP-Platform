@@ -39,7 +39,7 @@ spec:
               containerPort: {{ . }}
               protocol: TCP
           {{- end }}
-          {{- if .Values.env }}
+          {{- if or .Values.env .Values.extraEnv }}
           env:
             {{- range $k, $v := .Values.env }}
             {{- $value := tpl (toString $v) $ }}
@@ -47,6 +47,9 @@ spec:
             - name: {{ $k }}
               value: {{ $value | quote }}
             {{- end }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- end }}
           {{- if or .Values.config (include "skip-service.hasSecret" .) }}

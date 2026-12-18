@@ -1,0 +1,46 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: litellm
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/berriai/litellm/chart
+      chart: litellm
+      targetRevision: "1.114.0"
+      helm:
+        releaseName: litellm
+        valueFiles:
+          - $values/deploy/layers/platform/litellm/values.yaml
+        valuesObject:
+          migrationJob:
+            hooks:
+              helm:
+                enabled: false
+            # A PreSync job would run before the first-install Secrets exist.
+            jobAnnotations:
+              argocd.argoproj.io/hook: Sync
+              argocd.argoproj.io/sync-wave: "-1"
+              argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      ref: values
+      path: deploy/layers/platform/litellm/manifests
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      path: deploy/charts/ingress
+      helm:
+        releaseName: litellm-ingress
+        valueFiles:
+          - $values/deploy/layers/platform/litellm/ingress.yaml
+          - $values/deploy/environments/prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: litellm
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

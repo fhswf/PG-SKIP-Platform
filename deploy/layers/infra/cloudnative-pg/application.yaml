@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+spec:
+  project: default
+
+  sources:
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://cloudnative-pg.github.io/charts
+      chart: cloudnative-pg
+      targetRevision: "0.30.0"
+      helm:
+        releaseName: cnpg
+        valueFiles:
+          - $values/deploy/layers/infra/cloudnative-pg/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

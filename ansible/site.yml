@@ -3,8 +3,8 @@
 # Ziel: Single-Node k3s Cluster auf Ubuntu 24.04 (gaming, 172.17.204.135)
 #
 # Ausführen via:
-#   ./scripts/bootstrap.sh
-# (ruft ansible-playbook auf; kein Docker nötig)
+#   ansible-playbook -i ansible/inventory.ini ansible/site.yml
+# (kein Docker nötig)
 
 - name: Provision single-node k3s
   hosts: server

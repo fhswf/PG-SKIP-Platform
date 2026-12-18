@@ -1,0 +1,11 @@
+global:
+  platform:
+    domain: localhost
+    port: 8080
+    ingressClassName: traefik
+    tls:
+      enabled: false
+  image:
+    registry: skip-registry.localhost:5001
+    tag: dev
+    pullPolicy: Always

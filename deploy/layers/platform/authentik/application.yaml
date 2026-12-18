@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: authentik
+  namespace: argocd
+spec:
+  project: default
+
+  sources:
+    - repoURL: https://charts.goauthentik.io
+      chart: authentik
+      targetRevision: "2026.8.4"
+      helm:
+        releaseName: authentik
+        valueFiles:
+          - $values/deploy/layers/platform/authentik/values.yaml
+
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      ref: values
+      path: deploy/layers/platform/authentik/manifests
+
+    - repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+      targetRevision: main
+      path: deploy/charts/ingress
+      helm:
+        releaseName: authentik-ingress
+        valueFiles:
+          - $values/deploy/layers/platform/authentik/values.yaml
+          - $values/deploy/environments/prod.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: authentik
+
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,50 @@
+appVersion: "0.2.0"
+
+fullnameOverride: skip-capability-operator
+containerName: operator
+
+# Kopf laeuft mit --standalone (ohne Peering): nie zwei Instanzen parallel.
+replicaCount: 1
+strategy:
+  type: Recreate
+
+env:
+  # Key management uses the componentized LiteLLM backend; workloads use gateway.
+  LITELLM_BASE_URL: http://litellm-backend.litellm.svc.cluster.local:4001
+  LITELLM_PUBLIC_BASE_URL: http://litellm-gateway.litellm.svc.cluster.local:4000
+  # Qdrant is not deployed yet. Enable vector-db after configuring its endpoint/key.
+  CAPABILITY_PLUGINS: llm-access
+
+secret:
+  existingSecret: capability-operator-credentials
+
+serviceAccount:
+  create: true
+rbac:
+  clusterRules:
+    # Claims beobachten; Kopf schreibt Annotationen und Finalizer auf die Ressource.
+    - apiGroups: ["platform.skip.io"]
+      resources: ["capabilityclaims"]
+      verbs: ["get", "list", "watch", "patch", "update"]
+    - apiGroups: ["platform.skip.io"]
+      resources: ["capabilityclaims/status", "capabilityclaims/finalizers"]
+      verbs: ["patch", "update"]
+    # Binding-Secrets in den Namespaces der Claims.
+    - apiGroups: [""]
+      resources: ["secrets"]
+      verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+    # Kopf scannt beim Start die CRDs, um die beobachteten Ressourcen aufzuloesen.
+    - apiGroups: ["apiextensions.k8s.io"]
+      resources: ["customresourcedefinitions"]
+      verbs: ["list", "watch"]
+    # Kopf meldet Handler-Ergebnisse als Events.
+    - apiGroups: ["", "events.k8s.io"]
+      resources: ["events"]
+      verbs: ["create", "patch"]
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

@@ -258,8 +258,18 @@ def test_render_second_http_component_gets_prefixed_host() -> None:
         {"name": "admin", "image": "a", "ports": [{"name": "http", "containerPort": 81}],
          "expose": [{"name": "ui", "port": "http"}]},
     ])
-    rendered = render_application(template, "shop", {}, namespace="ns", urls=AppsUrlSettings())
+    rendered = render_application(template, "shop", {}, namespace="ns", urls=AppsUrlSettings(port="8080"))
     assert [c.url for c in rendered.components] == [
         "http://shop.ns.apps.localhost:8080",
         "http://shop-admin.ns.apps.localhost:8080",
     ]
+
+
+def test_apps_url_without_public_port_uses_standard_port(monkeypatch):
+    # Das Chart laesst leere Werte weg: fehlt APPS_PUBLIC_PORT, gilt der Standardport.
+    monkeypatch.delenv("APPS_PUBLIC_PORT", raising=False)
+    monkeypatch.setenv("APPS_DOMAIN", "apps.example.org")
+
+    urls = AppsUrlSettings.from_env()
+
+    assert urls.url(urls.host("shop", "ns")) == "http://shop.ns.apps.example.org"
