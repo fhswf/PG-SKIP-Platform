@@ -1,14 +1,14 @@
 # Generisches Chart fuer die eigenen Dienste. Die Werte eines Dienstes stehen in
-# deploy/services/<name>/values.yaml, gemeinsame Werte in deploy/global/.
+# deploy/layers/control-plane/<name>/values.yaml, Umgebungswerte in deploy/environments/.
 # Der Release-Name ist der Name des Dienstes.
 
-# Gemeinsame Werte (deploy/global/values.yaml, deploy/global/env/<env>.yaml)
+# Gemeinsame Werte (deploy/environments/<env>.yaml)
 global:
   platform:
-    scheme: http
-    domain: localhost
+    domain: ""
     port: ""          # leer bei Standardport (80/443)
-  infraNamespace: skip-infra
+    tls:
+      enabled: false
   image:
     registry: ghcr.io/fhswf/pg-skip-platform
     tag: ""           # leer = appVersion des Dienstes
@@ -53,6 +53,7 @@ ingress:
 # Leere Werte werden weggelassen.
 config: {}   # ConfigMap <name>-config, per envFrom eingebunden
 env: {}      # direkt am Container
+extraEnv: [] # Kubernetes EnvVar-Liste, auch fuer secretKeyRef/valueFrom
 
 # Secret <name> (per envFrom eingebunden). existingSecret gesetzt = kein Secret
 # anlegen. Leere Werte in data werden weggelassen.

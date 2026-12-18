@@ -33,12 +33,9 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{/* Öffentliche URL <scheme>://<host>.<domain>[:<port>]; Argument: (list $ "host") */}}
 {{- define "skip-service.publicUrl" -}}
 {{- $p := (index . 0).Values.global.platform -}}
-{{- $url := printf "%s://%s.%s" $p.scheme (index . 1) $p.domain -}}
+{{- $domain := required "Set global.platform.domain in deploy/environments/<environment>.yaml" $p.domain -}}
+{{- $scheme := ternary "https" "http" $p.tls.enabled -}}
+{{- $url := printf "%s://%s.%s" $scheme (index . 1) $domain -}}
 {{- if $p.port }}{{ $url = printf "%s:%v" $url $p.port }}{{ end -}}
 {{- $url -}}
-{{- end -}}
-
-{{/* Cluster-interne URL eines Dienstes im Infrastruktur-Namespace; Argument: (list $ "service") */}}
-{{- define "skip-service.infraUrl" -}}
-{{- printf "http://%s.%s.svc.cluster.local" (index . 1) (index . 0).Values.global.infraNamespace -}}
 {{- end -}}
