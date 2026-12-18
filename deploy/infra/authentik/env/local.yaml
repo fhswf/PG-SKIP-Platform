@@ -1,5 +1,0 @@
-# secret_key setzt scripts/helm-component.sh aus .env.
-server:
-  ingress:
-    hosts:
-      - auth.localhost

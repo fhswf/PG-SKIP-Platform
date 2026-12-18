@@ -1,7 +1,0 @@
-authentik:
-  secret_key: "changeme"
-
-server:
-  ingress:
-    hosts:
-      - auth.172.17.204.135.nip.io
