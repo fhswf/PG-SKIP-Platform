@@ -1,0 +1,19 @@
+global:
+  platform:
+    domain: ""
+    ingressClassName: traefik
+    tls:
+      enabled: false
+
+platformIngress:
+  name: ""
+  subdomain: ""
+  serviceName: ""
+  servicePort: 80
+  annotations: {}
+  tlsSecretName: ""
+  # Optional named route groups, each rendered as an Ingress on the same host.
+  # Each group has serviceName/servicePort, paths (Prefix), exactPaths,
+  # regexPaths (ImplementationSpecific), and optional controller annotations.
+  # An empty list retains the single-service / route used by Authentik.
+  routes: []
