@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: skip-platform
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  generators:
+    - git:
+        repoURL: https://github.com/fhswf/PG-SKIP-Platform.git
+        revision: main
+        files:
+          - path: deploy/layers/platform/*/application.yaml
+  template:
+    metadata:
+      name: '{{ .metadata.name }}'
+      namespace: argocd
+    spec:
+      # ApplicationSet does not support changing project through templatePatch.
+      project: '{{ .spec.project }}'
+      destination:
+        server: '{{ .spec.destination.server }}'
+        namespace: '{{ .spec.destination.namespace }}'
+  # Copy the existing definitions, including single/multiple sources, pinned
+  # chart versions, Helm values, and each application's sync policy.
+  # JSON serialization preserves types and safely quotes embedded values.
+  templatePatch: |
+    spec: {{ omit .spec "project" | toJson }}
+  syncPolicy:
+    preserveResourcesOnDeletion: true
