@@ -1,0 +1,104 @@
+fullnameOverride: litellm
+
+image:
+  tag: v1.114.0
+  pullPolicy: IfNotPresent
+
+masterKey:
+  secretName: litellm-credentials
+  secretKey: master-key
+  generate: false
+
+database:
+  writer:
+    host: platform-postgres-rw.db.svc.cluster.local
+    dbname: litellm
+    passwordSecret:
+      name: litellm-database
+      usernameKey: username
+      passwordKey: password
+    sslMode: verify-full
+    sslRootCert: /etc/litellm/postgres-ca/ca.crt
+
+# Optional coordination Redis is not deployed. Keep one replica/worker per
+# component until a real Redis endpoint is configured for distributed operation.
+redis:
+  host: ""
+
+serviceAccounts:
+  gateway:
+    automount: false
+  backend:
+    automount: false
+
+gateway:
+  replicaCount: 1
+  numWorkers: 1
+  hpa:
+    enabled: false
+  extraEnv: &applicationEnv
+    - name: STORE_MODEL_IN_DB
+      value: "True"
+    - name: LITELLM_SALT_KEY
+      valueFrom:
+        secretKeyRef:
+          name: litellm-credentials
+          key: salt-key
+  volumes: &databaseVolumes
+    - name: postgres-ca
+      secret:
+        secretName: litellm-database
+        items:
+          - key: ca.crt
+            path: ca.crt
+  volumeMounts: &databaseMounts
+    - name: postgres-ca
+      mountPath: /etc/litellm/postgres-ca
+      readOnly: true
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+
+backend:
+  replicaCount: 1
+  hpa:
+    enabled: false
+  extraEnv: *applicationEnv
+  volumes: *databaseVolumes
+  volumeMounts: *databaseMounts
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+
+ui:
+  replicaCount: 1
+  hpa:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+migrationJob:
+  hooks:
+    helm:
+      enabled: true
+    argocd:
+      enabled: false
+  volumes: *databaseVolumes
+  volumeMounts: *databaseMounts
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
