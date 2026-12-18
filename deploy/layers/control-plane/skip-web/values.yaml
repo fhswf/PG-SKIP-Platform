@@ -1,0 +1,58 @@
+appVersion: "0.0.1"
+
+containerPort: 3000
+
+service:
+  enabled: true
+  port: 80
+
+ingress:
+  enabled: false  # Ingress comes from deploy/charts/ingress.
+  className: traefik
+  host: skip   # skip.<global.platform.domain>
+
+config:
+  # Service von skip-api im selben Namespace
+  API_URL: http://skip-api
+  AUTH_DIRECT_REDIRECT: "false"
+  # Unbegrenzte Request-Groesse fuer Storage-Uploads
+  BODY_SIZE_LIMIT: Infinity
+  # Authentik (deploy/layers/platform/authentik)
+  OIDC_ISSUER_URL: '{{ include "skip-service.publicUrl" (list . "auth") }}/application/o/{{ .Values.global.oidc.slug }}/'
+  OIDC_TOKEN_URL: http://authentik-server.authentik.svc.cluster.local/application/o/token/
+  ORIGIN: '{{ include "skip-service.publicUrl" (list . .Values.platformIngress.subdomain) }}'
+
+secret:
+  existingSecret: skip-web-credentials
+
+platformIngress:
+  name: skip-web
+  subdomain: skip
+  serviceName: skip-web
+  servicePort: 80
+  tlsSecretName: skip-web-tls
+
+probes:
+  startup:
+    tcpSocket:
+      port: http
+    periodSeconds: 2
+    failureThreshold: 30
+  readiness:
+    tcpSocket:
+      port: http
+    periodSeconds: 5
+    failureThreshold: 3
+  liveness:
+    tcpSocket:
+      port: http
+    periodSeconds: 10
+    failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
