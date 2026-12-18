@@ -1,0 +1,33 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: platform-postgres
+  namespace: db
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11-system-trixie
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      # Applications get their own Database and DatabaseRole resources.
+      database: platform
+      owner: platform
+      dataChecksums: true
+  postgresql:
+    parameters:
+      max_connections: "200"
+    pg_hba:
+      # Application roles may only connect to their own database over TLS.
+      - hostssl authentik authentik all scram-sha-256
+      - hostssl litellm litellm all scram-sha-256
+      - host all authentik,litellm all reject
+  storage:
+    size: 20Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
