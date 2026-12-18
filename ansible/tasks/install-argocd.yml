@@ -146,21 +146,21 @@
     # App-of-Apps Manifest auf Zielserver kopieren
     - name: Copy App-of-Apps Manifest to server
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../deploy/bootstrap/root.yaml"
-        dest: /var/lib/skip/root.yaml
+        src: "{{ playbook_dir }}/../deploy/bootstrap/root-app.yaml"
+        dest: /var/lib/skip/root-app.yaml
         owner: root
         group: root
         mode: '0600'
 
     # Root-App anwenden: legt die ApplicationSets aus deploy/appsets an
     - name: Apply root application
-      ansible.builtin.command: kubectl apply -f /var/lib/skip/root.yaml
+      ansible.builtin.command: kubectl apply -f /var/lib/skip/root-app.yaml
       register: root_app
       changed_when: "'unchanged' not in root_app.stdout"
 
     # Schlaegt fehl, wenn Argo CD deploy/appsets nicht lesen oder anwenden kann.
     - name: Wait until the ApplicationSets exist
-      ansible.builtin.command: kubectl -n argocd get applicationset infra services
+      ansible.builtin.command: kubectl -n argocd get applicationset skip-infra skip-platform skip-control-plane
       register: appsets
       changed_when: false
       until: appsets.rc == 0
