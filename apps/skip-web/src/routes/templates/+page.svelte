@@ -29,11 +29,11 @@
 		</div>
 	{:else}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each data.templates as template (template.name)}
+			{#each data.templates as template (template.id)}
 				<TemplateCard
 					{template}
-					selected={selected === template.name}
-					onSelect={() => (selected = template.name)}
+					selected={selected === template.id}
+					onSelect={() => (selected = template.id)}
 				/>
 			{/each}
 		</div>
@@ -42,7 +42,7 @@
 	{#if selected}
 		<div class="mt-8 flex justify-end">
 			<Button href="/deploy/{selected}">
-				Configure {data.templates.find((t) => t.name === selected)?.displayName} →
+				{data.templates.find((t) => t.id === selected)?.name} konfigurieren →
 			</Button>
 		</div>
 	{/if}

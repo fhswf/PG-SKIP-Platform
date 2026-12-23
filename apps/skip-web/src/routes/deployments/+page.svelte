@@ -11,14 +11,52 @@
 	import UserPlusIcon from '@lucide/svelte/icons/user-plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
+	import type { AppInstance, ApplicationStatus } from '$lib/types/catalog';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	const statusVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-		Running: 'default',
-		Deploying: 'secondary',
-		Failed: 'destructive'
+	const statusVariant: Record<ApplicationStatus, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+		pending: 'outline',
+		provisioning: 'secondary',
+		deployed: 'default',
+		running: 'default',
+		failed: 'destructive'
 	};
+
+	const statusLabel: Record<ApplicationStatus, string> = {
+		pending: 'Wartet',
+		provisioning: 'Wird bereitgestellt',
+		deployed: 'Bereitgestellt',
+		running: 'Läuft',
+		failed: 'Fehlgeschlagen'
+	};
+
+	const REFRESH_MS = 3000;
+
+	// Bereitgestellt, aber die Adresse (http-exposure) ist noch nicht eingerichtet
+	function exposurePending(dep: AppInstance): boolean {
+		return (
+			dep.status === 'deployed' &&
+			!dep.url &&
+			dep.claims.some((c) => c.capability === 'http-exposure' && c.phase === 'Pending')
+		);
+	}
+
+	function exposureFailed(dep: AppInstance): string | null {
+		const claim = dep.claims.find((c) => c.capability === 'http-exposure' && c.phase === 'Failed');
+		return claim ? (claim.message ?? 'Adresse konnte nicht eingerichtet werden') : null;
+	}
+
+	// Solange Anwendungen bereitgestellt werden, Status regelmaessig neu laden
+	$effect(() => {
+		const busy = data.deployments.some(
+			(d) => d.status === 'pending' || d.status === 'provisioning' || exposurePending(d)
+		);
+		if (!busy) return;
+
+		const timer = setInterval(() => invalidateAll(), REFRESH_MS);
+		return () => clearInterval(timer);
+	});
 
 	let selectedSharingApp = $state<{ template: string; namespace: string; name: string } | null>(null);
 	let newMemberUsername = $state('');
@@ -35,6 +73,12 @@
 		<Button href="/templates">+ Neues Deployment</Button>
 	</div>
 
+
+	{#if data.success}
+		<div class="bg-primary/10 mb-6 rounded-md px-4 py-3 text-sm">
+			<strong>{data.success}</strong> wird bereitgestellt.
+		</div>
+	{/if}
 
 	{#if form?.error}
 		<div class="bg-destructive/10 text-destructive mb-6 rounded-md px-4 py-3 text-sm">
@@ -56,48 +100,30 @@
 					<Table.Row>
 						<Table.Head>Template</Table.Head>
 						<Table.Head>Name</Table.Head>
-						<Table.Head>Namespace</Table.Head>
-						<Table.Head>Rolle</Table.Head>
+						<Table.Head>Version</Table.Head>
 						<Table.Head>Status</Table.Head>
 						<Table.Head>Meldung</Table.Head>
 						<Table.Head class="text-end">Aktionen</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#each data.deployments as dep (`${dep.template}/${dep.namespace}/${dep.name}`)}
+					{#each data.deployments as dep (dep.id)}
 						<Table.Row>
-							<Table.Cell class="font-medium">{dep.template}</Table.Cell>
-							<Table.Cell class="font-mono text-sm">
-								{dep.name}
-								{#if dep.components?.length > 1}
-									<div class="text-muted-foreground mt-1 flex flex-wrap gap-1 font-sans text-xs">
-										{#each dep.components as c (c.instance)}
-											<Badge variant={statusVariant[c.phase] ?? 'outline'} class="font-normal">{c.name}</Badge>
-										{/each}
-									</div>
-								{/if}
-							</Table.Cell>
-							<Table.Cell class="font-mono text-sm">{dep.namespace}</Table.Cell>
+							<Table.Cell class="font-medium">{dep.plan.template_id}</Table.Cell>
+							<Table.Cell class="font-mono text-sm">{dep.name}</Table.Cell>
+							<Table.Cell class="text-sm">v{dep.plan.template_version}</Table.Cell>
 							<Table.Cell>
-								{#if dep.isOwner}
-									<Badge variant="default">Owner</Badge>
-								{:else}
-									<Badge variant="outline">Mitglied</Badge>
-								{/if}
-							</Table.Cell>
-							<Table.Cell>
-								<Badge variant={statusVariant[dep.phase] ?? 'outline'}>
-									{dep.phase}
+								<Badge variant={statusVariant[dep.status] ?? 'outline'}>
+									{statusLabel[dep.status] ?? dep.status}
 								</Badge>
 							</Table.Cell>
-							<Table.Cell class="text-muted-foreground text-sm">
-								{dep.message ?? '-'}
+							<Table.Cell class="text-muted-foreground max-w-md text-sm break-words">
+								{dep.error ?? exposureFailed(dep) ?? (exposurePending(dep) ? 'Adresse wird eingerichtet …' : '-')}
 							</Table.Cell>
 							<Table.Cell class="text-end">
 								<div class="flex items-center justify-end gap-2">
 									{#if dep.url}
 										<Button
-											variant={dep.phase === 'Running' ? 'default' : 'outline'}
 											size="sm"
 											href={dep.url}
 											target="_blank"
@@ -108,47 +134,44 @@
 											Öffnen
 										</Button>
 									{/if}
-									{#if dep.isOwner}
-										<Button
-											variant="outline"
-											size="sm"
-											class="gap-1.5 text-xs"
-											onclick={() => {
-												selectedSharingApp = {
-													template: dep.template,
-													namespace: dep.namespace,
-													name: dep.name
-												};
-												newMemberUsername = '';
-											}}
-										>
-											<UsersIcon class="size-3.5" />
-											Teilen
-										</Button>
+									<Button
+										variant="outline"
+										size="sm"
+										class="gap-1.5 text-xs"
+										onclick={() => {
+											selectedSharingApp = {
+												template: dep.plan.template_id,
+												namespace: '',
+												name: dep.name
+											};
+											newMemberUsername = '';
+										}}
+									>
+										<UsersIcon class="size-3.5" />
+										Teilen
+									</Button>
 
-										<form
-											method="POST"
-											action="?/delete"
-											use:enhance={() => {
-												return async ({ update }) => {
-													await update();
-													await invalidateAll();
-												};
-											}}
+									<form
+										method="POST"
+										action="?/delete"
+										use:enhance={() => {
+											return async ({ update }) => {
+												await update();
+												await invalidateAll();
+											};
+										}}
+									>
+										<input type="hidden" name="id" value={dep.id} />
+										<Button
+											type="submit"
+											variant="ghost"
+											size="sm"
+											class="text-destructive hover:text-destructive text-xs"
+											title="Löschen"
 										>
-											<input type="hidden" name="template" value={dep.template} />
-											<input type="hidden" name="namespace" value={dep.namespace} />
-											<input type="hidden" name="name" value={dep.name} />
-											<Button
-												type="submit"
-												variant="ghost"
-												size="sm"
-												class="text-destructive hover:text-destructive text-xs"
-											>
-												<Trash2Icon class="size-3.5" />
-											</Button>
-										</form>
-									{/if}
+											<Trash2Icon class="size-3.5" />
+										</Button>
+									</form>
 								</div>
 							</Table.Cell>
 						</Table.Row>
