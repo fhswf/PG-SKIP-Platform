@@ -20,8 +20,13 @@ config:
   APPS_SCHEME: '{{ ternary "https" "http" .Values.global.platform.tls.enabled }}'
   APPS_PUBLIC_PORT: '{{ .Values.global.platform.port }}'
   APPS_INGRESS_CLASS: '{{ .Values.global.platform.ingressClassName }}'
-  # Vom capability-operator unterstuetzte Capability-Typen (passend zu CAPABILITY_PLUGINS)
-  CAPABILITY_TYPES: llm-access
+  # Vom skip-controller aktivierte Capability-Typen (passend zu dessen CAPABILITY_TYPES)
+  CAPABILITY_TYPES: llm-inference,http-exposure
+  # Modelle im Katalog aus LiteLLM (Verwaltungs-API des Backends)
+  MODEL_SOURCE: litellm
+  LITELLM_BASE_URL: http://litellm-backend.litellm.svc.cluster.local:4001
+  # Namespace der ueber den Katalog deployten Apps (manifests/applications-namespace.yaml)
+  APPLICATIONS_NAMESPACE: skip-apps
   # Authentik (deploy/layers/platform/authentik)
   OIDC_ISSUER_URL: '{{ include "skip-service.publicUrl" (list . "auth") }}/application/o/{{ .Values.global.oidc.slug }}/'
   OIDC_JWKS_URL: 'http://authentik-server.authentik.svc.cluster.local/application/o/{{ .Values.global.oidc.slug }}/jwks/'
@@ -42,6 +47,11 @@ extraEnv:
       secretKeyRef:
         name: skip-api-authentik
         key: AUTHENTIK_API_TOKEN
+  - name: LITELLM_MASTER_KEY
+    valueFrom:
+      secretKeyRef:
+        name: skip-api-litellm
+        key: LITELLM_MASTER_KEY
 
 # Quellen des Template-Katalogs (siehe docs/app-templates/sources.md).
 # `ref` fuer produktive Umgebungen auf einen Tag oder Commit-SHA pinnen.
@@ -115,6 +125,30 @@ rbac:
     - apiGroups: [""]
       resources: ["namespaces"]
       verbs: ["get", "create"]
+
+  # Helm-Releases der Katalog-Apps: Release-Secrets und alle Ressourcen der Charts
+  # unter apps/skip-api/charts. Neue Ressourcenarten in einem Chart hier ergaenzen.
+  namespacedRules:
+    - namespace: skip-apps
+      rules:
+        - apiGroups: [""]
+          resources: ["secrets", "configmaps", "services", "persistentvolumeclaims", "serviceaccounts"]
+          verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        - apiGroups: [""]
+          resources: ["pods", "events"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["apps"]
+          resources: ["deployments", "statefulsets", "replicasets"]
+          verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        - apiGroups: ["batch"]
+          resources: ["jobs"]
+          verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        - apiGroups: ["networking.k8s.io"]
+          resources: ["ingresses"]
+          verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+        - apiGroups: ["platform.skip.io"]
+          resources: ["capabilityclaims"]
+          verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
 
 resources:
   requests:

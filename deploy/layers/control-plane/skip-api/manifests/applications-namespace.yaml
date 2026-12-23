@@ -1,0 +1,7 @@
+# Namespace fuer die ueber den Katalog deployten Apps (APPLICATIONS_NAMESPACE).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: skip-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
