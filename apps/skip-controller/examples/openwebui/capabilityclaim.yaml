@@ -1,0 +1,14 @@
+# Die Anwendung fordert LLM-Zugang an. Der skip-controller legt einen
+# virtuellen LiteLLM-Key an, der nur die genannten Modelle nutzen darf, und
+# schreibt ihn in das Secret `openwebui-llm-credentials` (Schluessel `api-key`)
+# im selben Namespace. Endpoint und Secret-Name stehen in `.status.outputs`.
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: openwebui-llm
+spec:
+  capability: llm-inference
+  parameters:
+    models:
+      - mistral-small
+      - mistral-large

@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skip-controller"
+version = "0.3.0"
+description = "Kopf-Controller, der CapabilityClaims (platform.skip.io) provisioniert"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "kopf>=1.44.6",
+    "skip-platform",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,4 +1,4 @@
-appVersion: "0.2.0"
+appVersion: "0.3.0"
 
 fullnameOverride: skip-capability-operator
 containerName: operator
@@ -12,8 +12,15 @@ env:
   # Key management uses the componentized LiteLLM backend; workloads use gateway.
   LITELLM_BASE_URL: http://litellm-backend.litellm.svc.cluster.local:4001
   LITELLM_PUBLIC_BASE_URL: http://litellm-gateway.litellm.svc.cluster.local:4000
-  # Qdrant is not deployed yet. Enable vector-db after configuring its endpoint/key.
-  CAPABILITY_PLUGINS: llm-access
+  # Aktivierte Capabilities; postgresql nutzt POSTGRESQL_CLUSTER und
+  # POSTGRESQL_NAMESPACE (Standard platform-postgres in db).
+  CAPABILITY_TYPES: llm-inference,http-exposure
+  # http-exposure: Apps unter <name>.apps.<domain>
+  HTTP_EXPOSURE_BASE_DOMAIN: '{{ .Values.global.platform.domain }}'
+  HTTP_EXPOSURE_INGRESS_CLASS: '{{ .Values.global.platform.ingressClassName }}'
+  HTTP_EXPOSURE_SCHEME: '{{ ternary "https" "http" .Values.global.platform.tls.enabled }}'
+  # Leer = Standardport des Schemas
+  HTTP_EXPOSURE_PORT: '{{ .Values.global.platform.port }}'
 
 secret:
   existingSecret: capability-operator-credentials
@@ -33,6 +40,14 @@ rbac:
     - apiGroups: [""]
       resources: ["secrets"]
       verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+    # http-exposure: Ingress je Claim in dessen Namespace.
+    - apiGroups: ["networking.k8s.io"]
+      resources: ["ingresses"]
+      verbs: ["get", "create", "update", "delete"]
+    # postgresql: DatabaseRole und Database im Namespace des PostgreSQL-Clusters.
+    - apiGroups: ["postgresql.cnpg.io"]
+      resources: ["databaseroles", "databases"]
+      verbs: ["get", "create", "patch", "delete"]
     # Kopf scannt beim Start die CRDs, um die beobachteten Ressourcen aufzuloesen.
     - apiGroups: ["apiextensions.k8s.io"]
       resources: ["customresourcedefinitions"]

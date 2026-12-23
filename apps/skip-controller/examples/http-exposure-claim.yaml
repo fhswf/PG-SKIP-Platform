@@ -1,0 +1,18 @@
+# Beispiel: Ein Service wird unter <applicationName>.apps.<domain> erreichbar.
+#
+# Der Controller legt den Ingress `exposure-<claim-uid>` im selben Namespace
+# an. Sobald Traefik ihn ausliefert, steht die URL in `.status.outputs.url`.
+# Braucht HTTP_EXPOSURE_BASE_DOMAIN am Controller.
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: notebook-http
+  namespace: cap-test
+spec:
+  capability: http-exposure
+  parameters:
+    applicationName: notebook
+    applicationId: 0123456789abcdef
+    serviceName: notebook
+    port: 8888
+    access: public

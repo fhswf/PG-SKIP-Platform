@@ -1,0 +1,17 @@
+# Beispiel: Eine Anwendung fordert eine eigene PostgreSQL-Datenbank an.
+#
+# Der Controller legt im Cluster `platform-postgres` (Namespace `db`) eine
+# DatabaseRole und eine Database `c_<claim-uid>` an. Zugangsdaten (`host`,
+# `port`, `database`, `username`, `password`, `uri`, `ca.crt`) stehen danach
+# im Secret `my-db-postgresql` im selben Namespace, Host und Datenbankname
+# zusaetzlich in `.status.outputs`.
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: my-db
+  namespace: cap-test
+spec:
+  capability: postgresql
+  parameters:
+    extensions:
+      - vector

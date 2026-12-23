@@ -1,0 +1,16 @@
+# Beispiel: Eine Anwendung fordert Zugang zu LiteLLM an.
+#
+# Der Controller legt daraufhin einen virtuellen LiteLLM-Key an und schreibt
+# ihn in das Secret `my-llm-credentials` (Schlüssel `api-key`) im selben
+# Namespace. Endpoint und Secret-Name stehen anschließend in
+# `.status.outputs`.
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: my-llm
+  namespace: cap-test
+spec:
+  capability: llm-inference
+  parameters:
+    models:
+      - mistral-small
