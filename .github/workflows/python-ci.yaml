@@ -3,10 +3,9 @@ name: Python CI
 on:
   pull_request:
     paths:
-      - "services/skip-api/**"
-      - "services/capability-operator/**"
+      - "apps/skip-api/**"
+      - "apps/skip-controller/**"
       - "packages/**"
-      - "plugins/**"
       - "templates/**"   # skip-api-Tests laden die echten Templates
       - "pyproject.toml"
       - "uv.lock"
@@ -34,7 +33,7 @@ jobs:
         run: uv sync --all-packages --group dev --frozen
 
       - name: Lint
-        run: uv run ruff check infrastructure packages plugins
+        run: uv run ruff check apps/skip-api apps/skip-controller packages
 
       - name: Test
-        run: uv run pytest infrastructure/skip-api infrastructure/capability-operator packages/skip-capability-sdk plugins/capabilities
+        run: uv run pytest apps/skip-api apps/skip-controller packages/skip-platform

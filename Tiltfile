@@ -13,21 +13,17 @@ IMAGE_REGISTRY = 'skip-dev'
 # --- Images (Dockerfile.dev, Live-Update statt Rebuild) ---------------------
 
 # uv-Workspace: beide Python-Images brauchen alle Workspace-Mitglieder.
-PYTHON_CONTEXT = ['pyproject.toml', 'uv.lock', 'services/skip-api', 'services/capability-operator',
-                  'packages', 'plugins']
-PYTHON_DEPS_FILES = ['pyproject.toml', 'uv.lock', 'services/skip-api/pyproject.toml',
-                     'services/capability-operator/pyproject.toml',
-                     'packages/skip-capability-sdk/pyproject.toml',
-                     'plugins/capabilities/litellm/pyproject.toml',
-                     'plugins/capabilities/qdrant/pyproject.toml']
+PYTHON_CONTEXT = ['pyproject.toml', 'uv.lock', 'apps/skip-api', 'apps/skip-controller', 'packages']
+PYTHON_DEPS_FILES = ['pyproject.toml', 'uv.lock', 'apps/skip-api/pyproject.toml',
+                     'apps/skip-controller/pyproject.toml',
+                     'packages/skip-platform/pyproject.toml']
 PYTHON_LIVE_UPDATE = [
     # Neue Abhaengigkeiten: Image neu bauen (uv sync)
     fall_back_on(PYTHON_DEPS_FILES),
     # Workspace ist editable installiert; uvicorn bzw. watchfiles laden neu.
-    sync('services/skip-api', '/app/services/skip-api'),
-    sync('services/capability-operator', '/app/services/capability-operator'),
+    sync('apps/skip-api', '/app/apps/skip-api'),
+    sync('apps/skip-controller', '/app/apps/skip-controller'),
     sync('packages', '/app/packages'),
-    sync('plugins', '/app/plugins'),
 ]
 
 # skip-api liest den Template-Katalog aus /app/templates (templateSources in
@@ -35,30 +31,31 @@ PYTHON_LIVE_UPDATE = [
 docker_build(
     '%s/skip-api' % IMAGE_REGISTRY,
     '.',
-    dockerfile='services/skip-api/Dockerfile.dev',
+    dockerfile='apps/skip-api/Dockerfile.dev',
     only=PYTHON_CONTEXT + ['templates'],
     live_update=PYTHON_LIVE_UPDATE + [sync('templates', '/app/templates')],
 )
 
+# Image-Name folgt dem Release-Namen (deploy/layers/control-plane/capability-operator).
 docker_build(
     '%s/capability-operator' % IMAGE_REGISTRY,
     '.',
-    dockerfile='services/capability-operator/Dockerfile.dev',
+    dockerfile='apps/skip-controller/Dockerfile.dev',
     only=PYTHON_CONTEXT,
     live_update=PYTHON_LIVE_UPDATE,
 )
 
 docker_build(
     '%s/skip-web' % IMAGE_REGISTRY,
-    'services/skip-web',
-    dockerfile='services/skip-web/Dockerfile.dev',
+    'apps/skip-web',
+    dockerfile='apps/skip-web/Dockerfile.dev',
     live_update=[
         # Abhaengigkeiten und Vite-/SvelteKit-Konfiguration: Image neu bauen
-        fall_back_on(['services/skip-web/package.json', 'services/skip-web/package-lock.json',
-                      'services/skip-web/vite.config.ts', 'services/skip-web/svelte.config.js']),
+        fall_back_on(['apps/skip-web/package.json', 'apps/skip-web/package-lock.json',
+                      'apps/skip-web/vite.config.ts', 'apps/skip-web/svelte.config.js']),
         # Vite-Dev-Server mit HMR
-        sync('services/skip-web/src', '/app/src'),
-        sync('services/skip-web/static', '/app/static'),
+        sync('apps/skip-web/src', '/app/src'),
+        sync('apps/skip-web/static', '/app/static'),
     ],
 )
 

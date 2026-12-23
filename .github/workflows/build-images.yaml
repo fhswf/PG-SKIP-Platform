@@ -27,13 +27,14 @@ jobs:
         include:
           - image: skip-api
             context: .
-            dockerfile: services/skip-api/Dockerfile
+            dockerfile: apps/skip-api/Dockerfile
           - image: skip-web
-            context: services/skip-web
-            dockerfile: services/skip-web/Dockerfile
+            context: apps/skip-web
+            dockerfile: apps/skip-web/Dockerfile
+          # Image-Name folgt dem Release-Namen im Deploy-Layer.
           - image: capability-operator
             context: .
-            dockerfile: services/capability-operator/Dockerfile
+            dockerfile: apps/skip-controller/Dockerfile
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
