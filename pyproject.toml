@@ -1,18 +1,14 @@
 [tool.uv.sources]
 skip-api = { workspace = true }
-capability-operator = { workspace = true }
-skip-capability-sdk = { workspace = true }
-skip-capability-litellm = { workspace = true }
-skip-capability-qdrant = { workspace = true }
+skip-controller = { workspace = true }
+skip-platform = { workspace = true }
 
 [tool.uv.workspace]
 members = [
-    "services/skip-api",
-    "services/capability-operator",
-    "packages/skip-capability-sdk",
-    "plugins/capabilities/*",
+    "apps/skip-api",
+    "apps/skip-controller",
+    "packages/skip-platform",
 ]
-exclude = []
 
 
 [dependency-groups]
@@ -26,9 +22,3 @@ dev = [
   "pytest",
   "ruff",
 ]
-
-[tool.pytest.ini_options]
-pythonpath = [
-  "services/skip-api",
-]
-
