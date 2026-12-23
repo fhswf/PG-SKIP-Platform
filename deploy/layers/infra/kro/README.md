@@ -21,7 +21,7 @@ Kubernetes-Ressourcen einer App, die über SKIP gestartet wird. Nicht zu verwech
 ## Erzeugte Ressourcen
 
 `skip-api` legt je Komponente eines Templates eine `Application` an
-(`services/skip-api/deploy/render.py`). Daraus entstehen:
+(`services/skip-api/src/skip_api/deploy/render.py`). Daraus entstehen:
 
 | Ressource | Bedingung |
 | --- | --- |

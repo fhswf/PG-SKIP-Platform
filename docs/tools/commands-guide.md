@@ -138,7 +138,7 @@ uv run --group dev pytest infrastructure/skip-api infrastructure/capability-oper
 uv run --group dev ruff format infrastructure
 
 # Backend lokal außerhalb des Clusters starten (Templates vom Host, Kubeconfig gegen den k3d-Cluster)
-TEMPLATES_DIR=templates uv run --package skip-api uvicorn main:app --app-dir infrastructure/skip-api --reload
+TEMPLATES_DIR=templates uv run --package skip-api skip-api --reload
 
 # Dokumentation manuell bauen
 uv run --group docs mkdocs build

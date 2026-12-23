@@ -35,27 +35,29 @@ Das Backend der SKIP-Plattform (`services/skip-api`) ist eine asynchrone **FastA
 ### Verzeichnisstruktur
 ```
 services/skip-api/
-├── main.py              # FastAPI-App, bindet Router ein (apps, auth, storage, teams)
-├── auth/                # Authentifizierung & Autorisierung
-│   ├── oidc.py          #   PyJWT/JWKS-Validierung, Dependency get_current_user (lokal: X-User)
-│   ├── authentik.py     #   REST-Client für Authentik v3 API (App-Gruppen, Teams, Users)
-│   ├── service.py       #   Namespace-Regeln (user-<name>, Gruppen, skip-admins)
-│   ├── entitlements.py  #   Berechtigungen (max. Apps, CPU/RAM, Capability-Klassen) - Mock
-│   └── api.py           #   /api/me, /api/namespaces, /api/users
-├── storage/             # S3-Objektspeicher & Presigned URLs
-│   ├── s3.py            #   Boto3 Client & SigV4 Presigned URL Generierung
-│   ├── dtos.py          #   Pydantic Modelle für Dateien, Ordner und Shares
-│   ├── errors.py        #   Storage-spezifische Ausnahmen (FileNotFound, PermissionDenied)
-│   ├── service.py       #   Home-Isolation, Pfadvalidierung & Freigabeprüfung
-│   └── api.py           #   /api/storage: Files, Upload/Download URLs, Shares
-├── teams/               # Self-Service Teams
-│   ├── dtos.py          #   Pydantic Modelle (TeamResponse, Member, TeamCreateRequest)
-│   ├── errors.py        #   TeamNotFound, TeamAlreadyExists, PermissionDenied
-│   ├── service.py       #   Geschäftslogik & Berechtigungsprüfung (Owner vs. Member)
-│   └── api.py           #   /api/teams: Teams anlegen, listen, Mitglieder verwalten
-├── templates/           # Template-Katalog (Dateisystem) + /api/templates
-├── deploy/              # /api/apps: render.py uebersetzt AppTemplate -> Application + Claims,
-│                        #   service.py legt Instanzen an, prueft Zugriff/Berechtigungen, Sharing
+├── src/skip_api/
+│   ├── cli.py               # Einstiegspunkt für `uv run skip-api`
+│   ├── main.py              # FastAPI-App, bindet Router ein (apps, auth, storage, teams)
+│   ├── auth/                # Authentifizierung & Autorisierung
+│   │   ├── oidc.py          #   PyJWT/JWKS-Validierung, Dependency get_current_user (lokal: X-User)
+│   │   ├── authentik.py     #   REST-Client für Authentik v3 API (App-Gruppen, Teams, Users)
+│   │   ├── service.py       #   Namespace-Regeln (user-<name>, Gruppen, skip-admins)
+│   │   ├── entitlements.py  #   Berechtigungen (max. Apps, CPU/RAM, Capability-Klassen) - Mock
+│   │   └── api.py           #   /api/me, /api/namespaces, /api/users
+│   ├── storage/             # S3-Objektspeicher & Presigned URLs
+│   │   ├── s3.py            #   Boto3 Client & SigV4 Presigned URL Generierung
+│   │   ├── dtos.py          #   Pydantic Modelle für Dateien, Ordner und Shares
+│   │   ├── errors.py        #   Storage-spezifische Ausnahmen (FileNotFound, PermissionDenied)
+│   │   ├── service.py       #   Home-Isolation, Pfadvalidierung & Freigabeprüfung
+│   │   └── api.py           #   /api/storage: Files, Upload/Download URLs, Shares
+│   ├── teams/               # Self-Service Teams
+│   │   ├── dtos.py          #   Pydantic Modelle (TeamResponse, Member, TeamCreateRequest)
+│   │   ├── errors.py        #   TeamNotFound, TeamAlreadyExists, PermissionDenied
+│   │   ├── service.py       #   Geschäftslogik & Berechtigungsprüfung (Owner vs. Member)
+│   │   └── api.py           #   /api/teams: Teams anlegen, listen, Mitglieder verwalten
+│   ├── templates/           # Template-Katalog (Dateisystem) + /api/templates
+│   └── deploy/              # /api/apps: render.py uebersetzt AppTemplate -> Application + Claims,
+│                            #   service.py legt Instanzen an, prueft Zugriff/Berechtigungen, Sharing
 ├── tests/               # Pytest Unit- & Integrationstests
 ├── Dockerfile           # Python 3.13-slim Containerfile
 └── pyproject.toml       # Paketdefinition & Abhängigkeiten (fastapi, kubernetes, boto3, httpx, PyJWT)
@@ -136,8 +138,8 @@ Wenn im `AppTemplate` unter `provisioning.tokenSecrets` Einträge definiert sind
 Um das Backend lokal (ohne Container) zu starten:
 
 ```bash
-cd infrastructure/skip-api
-uv run uvicorn main:app --reload --port 8000
+cd services/skip-api
+uv run skip-api --reload   # Optionen: --host, --port
 ```
 
 !!! note

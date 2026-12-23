@@ -3,7 +3,7 @@
 Der Katalog muss nicht aus dem lokalen `templates/`-Ordner kommen. Das Backend
 kann AppTemplates aus beliebig vielen **Quellen** laden: lokale Verzeichnisse
 und (Unter-)Ordner von GitHub-Repositories. Jede Quelle wird von einem
-`TemplateLoader` (`services/skip-api/templates/sources.py`) in ein lokales
+`TemplateLoader` (`services/skip-api/src/skip_api/templates/sources.py`) in ein lokales
 Verzeichnis überführt; Parsing und Validierung sind danach identisch.
 
 ```mermaid

@@ -85,8 +85,8 @@ dafür eine isolierte Umgebung ein. Es werden alle fünf Diagramme als SVG und P
 neben dem Script erzeugt. Die Bibliothek unterstützt diese Ausgabeformate direkt
 ([Diagrams-Dokumentation](https://diagrams.mingrammer.com/docs/guides/diagram)).
 
-Quellen für das dargestellte Modell: `services/skip-api/deploy/`,
-`services/skip-api/templates/`, `services/skip-api/storage/service.py`,
+Quellen für das dargestellte Modell: `services/skip-api/src/skip_api/deploy/`,
+`services/skip-api/src/skip_api/templates/`, `services/skip-api/src/skip_api/storage/service.py`,
 `services/capability-operator/main.py`, `plugins/capabilities/litellm/`,
 `templates/` und `deploy/`. Die älteren Diagramme auf den übrigen Seiten
 bleiben als bisherige Dokumentation erhalten; dieser Atlas zeigt das aktuelle

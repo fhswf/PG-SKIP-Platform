@@ -1,6 +1,6 @@
 # Generische Application-RGD: eine Instanz pro Komponente eines AppTemplates.
 #
-# Das Backend (services/skip-api/deploy/render.py) rendert jede Komponente eines
+# Das Backend (services/skip-api/src/skip_api/deploy/render.py) rendert jede Komponente eines
 # Templates in eine Application-Instanz `<app>-<komponente>`; Listen wie env,
 # ports oder volumes kommen bereits in Kubernetes-Form und werden 1:1
 # durchgereicht (KRO kann in CEL keine neuen Objekte bauen, Listen mit
