@@ -12,7 +12,7 @@ Gemeinsames [Helm-Chart](https://helm.sh/docs/topics/charts/) für `skip-api`, `
 | `ingress.yaml` | Ingress | `ingress.enabled`, derzeit von keinem Dienst genutzt |
 | `configmap.yaml` | ConfigMaps | `config` oder `configFiles` gesetzt |
 | `secret.yaml` | Secret | `secret.data` gesetzt und `secret.existingSecret` leer |
-| `rbac.yaml` | ServiceAccount, ClusterRole, ClusterRoleBinding | `serviceAccount.create`, Rollen nur mit `rbac.clusterRules` |
+| `rbac.yaml` | ServiceAccount, ClusterRole(Binding), Role(Binding) je Namespace | `serviceAccount.create`, Rollen nur mit `rbac.clusterRules` bzw. `rbac.namespacedRules` |
 
 ## Werte
 

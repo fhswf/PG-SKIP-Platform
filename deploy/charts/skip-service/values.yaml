@@ -80,6 +80,8 @@ serviceAccount:
 rbac:
   # Regeln einer ClusterRole fuer den ServiceAccount; leer = keine ClusterRole
   clusterRules: []
+  # Role je Namespace: [{namespace: <name>, rules: [...]}]; der Namespace muss existieren
+  namespacedRules: []
 
 resources: {}
 nodeSelector: {}
