@@ -1,0 +1,20 @@
+embedding:
+  provider: mistral
+  model: mistral-embed
+llm:
+  provider: mistral
+  model: mistral-small-latest
+vector_store:
+  provider: qdrant
+  collection: docs
+  qdrant:
+    url: http://localhost:6333
+ingest:
+  source_type: filesystem
+  fs_path: data
+  chunk_size: 512
+  chunk_overlap: 50
+retrieval:
+  top_k: 5
+  model_id: Wissensassistent
+  system_prompt: ""

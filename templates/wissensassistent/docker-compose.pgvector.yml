@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      - POSTGRES_USER=rag
+      - POSTGRES_PASSWORD=rag
+      - POSTGRES_DB=rag
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ingest:
+    environment:
+      - VECTOR_STORE__PROVIDER=pgvector
+      - VECTOR_STORE__PGVECTOR__HOST=postgres
+      - VECTOR_STORE__PGVECTOR__DATABASE=rag
+      - VECTOR_STORE__PGVECTOR__USER=rag
+      - VECTOR_STORE__PGVECTOR__PASSWORD=rag
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  retrieval:
+    environment:
+      - VECTOR_STORE__PROVIDER=pgvector
+      - VECTOR_STORE__PGVECTOR__HOST=postgres
+      - VECTOR_STORE__PGVECTOR__DATABASE=rag
+      - VECTOR_STORE__PGVECTOR__USER=rag
+      - VECTOR_STORE__PGVECTOR__PASSWORD=rag
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
