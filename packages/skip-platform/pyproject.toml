@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skip-platform"
+version = "0.1.0"
+description = "Gemeinsame Plattform-Bausteine fuer skip-api und skip-controller: Capabilities und Kubernetes-Zugriff"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "kubernetes>=31.0.0",
+    "pydantic>=2.13.4",
+    "requests>=2.32",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
