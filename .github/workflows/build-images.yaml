@@ -35,6 +35,13 @@ jobs:
           - image: capability-operator
             context: .
             dockerfile: apps/skip-controller/Dockerfile
+          # Images des Charts apps/skip-api/charts/wissensassistent
+          - image: wissensassistent-ingest
+            context: templates/wissensassistent
+            dockerfile: templates/wissensassistent/ingest/Dockerfile
+          - image: wissensassistent-retrieval
+            context: templates/wissensassistent
+            dockerfile: templates/wissensassistent/retrieval/Dockerfile
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
