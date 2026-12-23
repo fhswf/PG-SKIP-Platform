@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skip-api"
+version = "0.3.0"
+description = "SKIP Control Plane API: Katalog, Anwendungen, Capabilities"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.136.1",
+    "jsonschema>=4.26.0",
+    "pydantic>=2.13.4",
+    "pyyaml>=6.0.3",
+    "skip-platform",
+    "uvicorn>=0.47.0",
+]
+
+[project.scripts]
+skip-api = "skip_api.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
