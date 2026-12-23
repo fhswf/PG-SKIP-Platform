@@ -1,0 +1,4 @@
+Open WebUI ({{ .Values.configuration.title }}):
+  Erreichbar unter dem Host {{ .Values.application.name }}.apps.<domain>, sobald alle Claims bereit sind:
+  kubectl get capabilityclaims -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }}
+  Das erste registrierte Konto wird Admin.

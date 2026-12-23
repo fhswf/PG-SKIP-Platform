@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "title": "Sprachmodell",
+          "description": "Modell für den Chat, bereitgestellt von der Plattform",
+          "type": "string",
+          "minLength": 1,
+          "x-platform-source": {
+            "provider": "llm-gateway",
+            "resource": "models",
+            "filters": {
+              "capabilities": ["chat"]
+            }
+          }
+        },
+        "embeddingModel": {
+          "title": "Embedding-Modell",
+          "description": "Macht hochgeladene Dokumente im Chat durchsuchbar",
+          "type": "string",
+          "minLength": 1,
+          "x-platform-source": {
+            "provider": "llm-gateway",
+            "resource": "models",
+            "filters": {
+              "capabilities": ["embedding"]
+            }
+          }
+        },
+        "title": {
+          "title": "Titel",
+          "description": "Name der Oberfläche im Browser",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "default": "KI-Chat"
+        },
+        "newUsers": {
+          "title": "Neue Konten",
+          "description": "Das erste Konto wird Admin; gilt für alle weiteren",
+          "type": "string",
+          "oneOf": [
+            { "const": "pending", "title": "Freischaltung durch Admin" },
+            { "const": "user", "title": "Sofort nutzbar" },
+            { "const": "closed", "title": "Keine Registrierung" }
+          ],
+          "default": "pending"
+        },
+        "storageSize": {
+          "title": "Speicher",
+          "description": "Größe des Volumes für Chats und Dokumente",
+          "type": "string",
+          "pattern": "^[0-9]+(Mi|Gi)$",
+          "default": "5Gi"
+        }
+      },
+      "required": ["model", "embeddingModel", "title", "newUsers", "storageSize"]
+    }
+  },
+  "required": ["configuration"]
+}

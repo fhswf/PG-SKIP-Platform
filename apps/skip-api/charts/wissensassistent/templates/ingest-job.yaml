@@ -1,0 +1,98 @@
+{{- if .Values.ingest.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "wissensassistent.fullname" . }}-ingest
+  labels:
+    {{- include "wissensassistent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ingest
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: {{ .Values.ingest.backoffLimit }}
+  {{- with .Values.ingest.ttlSecondsAfterFinished }}
+  ttlSecondsAfterFinished: {{ . }}
+  {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- include "wissensassistent.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: ingest
+    spec:
+      # Never keeps the pods of failed attempts, and with them their logs.
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.waitForQdrant.enabled }}
+      initContainers:
+        {{- include "wissensassistent.waitForQdrant" . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: ingest
+          image: "{{ .Values.ingest.image.repository }}:{{ .Values.ingest.image.tag }}"
+          imagePullPolicy: {{ .Values.ingest.image.pullPolicy }}
+          env:
+            - name: VECTOR_STORE__QDRANT__URL
+              value: {{ include "wissensassistent.qdrantUrl" . | quote }}
+            - name: INGEST__FS_PATH
+              value: {{ .Values.ingest.dataPath | quote }}
+            {{- include "wissensassistent.gatewayEnv" . | nindent 12 }}
+            {{- if eq .Values.configuration.source "s3" }}
+            - name: INGEST__S3__PREFIX
+              value: {{ required "capabilities.documents.parameters.prefix is required for source s3" (dig "documents" "parameters" "prefix" "" .Values.capabilities) | quote }}
+            {{- $s3 := .Values.ingest.s3 }}
+            {{- range $name, $key := dict "ENDPOINT_URL" $s3.keys.endpoint "BUCKET" $s3.keys.bucket "ACCESS_KEY" $s3.keys.accessKey "SECRET_KEY" $s3.keys.secretKey }}
+            - name: INGEST__S3__{{ $name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "ingest.s3.existingSecret is required for source s3" $s3.existingSecret }}
+                  key: {{ $key }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.ingest.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ include "wissensassistent.secretName" . }}
+                optional: true
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            {{- if .Values.ingest.existingClaim }}
+            - name: data
+              mountPath: {{ .Values.ingest.dataPath }}
+              readOnly: true
+            {{- end }}
+          {{- with .Values.ingest.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "wissensassistent.fullname" . }}-config
+        {{- if .Values.ingest.existingClaim }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.ingest.existingClaim }}
+            readOnly: true
+        {{- end }}
+      {{- with .Values.ingest.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.ingest.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.ingest.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

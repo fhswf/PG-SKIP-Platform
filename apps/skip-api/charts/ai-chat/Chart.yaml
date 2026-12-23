@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ai-chat
+description: Chat with platform language models in Open WebUI, including chat with your own documents
+type: application
+version: 0.2.0
+appVersion: "v0.6.15"

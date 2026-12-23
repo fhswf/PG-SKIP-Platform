@@ -1,0 +1,25 @@
+{{- /*
+http-exposure: der Controller legt dazu einen Ingress auf den Service an,
+Host <application.name>.apps.<domain>. Service und Port kennt nur das Chart.
+*/}}
+{{- range $name, $capability := .Values.capabilities }}
+{{- if eq $capability.type "http-exposure" }}
+---
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: {{ include "jupyter.fullname" $ }}-{{ $name }}
+  labels:
+    {{- include "jupyter.labels" $ | nindent 4 }}
+spec:
+  capability: http-exposure
+  parameters:
+    {{- with $capability.parameters }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    applicationName: {{ required "application.name is set by skip-api" $.Values.application.name | quote }}
+    applicationId: {{ required "application.id is set by skip-api" $.Values.application.id | quote }}
+    serviceName: {{ include "jupyter.fullname" $ }}
+    port: {{ $.Values.service.port }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,58 @@
+# Vom Nutzer waehlbar, Schema in values.schema.json
+configuration:
+  variant: minimal
+  size: small
+  storageSize: 5Gi
+  accessToken: skip
+
+# Plattform-Capabilities; skip-api ersetzt sie beim Deploy durch die
+# aufgeloesten Werte ({type, parameters}).
+capabilities:
+  # Notebook unter <application.name>.apps.<domain> (templates/capabilityclaim.yaml)
+  web:
+    type: http-exposure
+    parameters:
+      access: public
+
+# Setzt skip-api beim Deploy (id, name der App)
+application: {}
+
+fullnameOverride: ""
+imagePullSecrets: []
+
+# Images je configuration.variant
+variants:
+  minimal:
+    repository: quay.io/jupyter/minimal-notebook
+  scipy:
+    repository: quay.io/jupyter/scipy-notebook
+  datascience:
+    repository: quay.io/jupyter/datascience-notebook
+
+image:
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Ressourcen je configuration.size (Requests = Limits)
+sizes:
+  small:
+    cpu: "1"
+    memory: 2Gi
+  medium:
+    cpu: "2"
+    memory: 4Gi
+  large:
+    cpu: "4"
+    memory: 8Gi
+
+service:
+  type: ClusterIP
+  port: 8888
+
+persistence:
+  storageClass: ""
+  mountPath: /home/jovyan/work
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

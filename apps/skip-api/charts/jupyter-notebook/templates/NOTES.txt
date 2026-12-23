@@ -1,0 +1,8 @@
+Jupyter Notebook:
+{{- if .Values.capabilities.web }}
+  Erreichbar unter dem Host {{ .Values.application.name }}.apps.<domain>, sobald der Claim bereit ist:
+  kubectl get capabilityclaim -n {{ .Release.Namespace }} {{ include "jupyter.fullname" . }}-web
+{{- else }}
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "jupyter.fullname" . }} 8888:{{ .Values.service.port }}
+  http://localhost:8888
+{{- end }}

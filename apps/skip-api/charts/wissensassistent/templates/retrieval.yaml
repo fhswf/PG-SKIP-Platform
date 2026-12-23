@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wissensassistent.fullname" . }}-retrieval
+  labels:
+    {{- include "wissensassistent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: retrieval
+spec:
+  type: {{ .Values.retrieval.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.retrieval.service.port }}
+      targetPort: http
+  selector:
+    {{- include "wissensassistent.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: retrieval
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wissensassistent.fullname" . }}-retrieval
+  labels:
+    {{- include "wissensassistent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: retrieval
+spec:
+  replicas: {{ .Values.retrieval.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "wissensassistent.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: retrieval
+  template:
+    metadata:
+      annotations:
+        {{- include "wissensassistent.configChecksum" . | nindent 8 }}
+      labels:
+        {{- include "wissensassistent.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: retrieval
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.waitForQdrant.enabled }}
+      initContainers:
+        {{- include "wissensassistent.waitForQdrant" . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: retrieval
+          image: "{{ .Values.retrieval.image.repository }}:{{ .Values.retrieval.image.tag }}"
+          imagePullPolicy: {{ .Values.retrieval.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: VECTOR_STORE__QDRANT__URL
+              value: {{ include "wissensassistent.qdrantUrl" . | quote }}
+            {{- include "wissensassistent.gatewayEnv" . | nindent 12 }}
+            {{- with .Values.retrieval.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          envFrom:
+            - secretRef:
+                name: {{ include "wissensassistent.secretName" . }}
+                optional: true
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+          volumeMounts:
+            - name: config
+              mountPath: /app/config.yaml
+              subPath: config.yaml
+              readOnly: true
+          {{- with .Values.retrieval.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "wissensassistent.fullname" . }}-config
+      {{- with .Values.retrieval.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.retrieval.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.retrieval.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,26 @@
+{{- /*
+Ein Claim je Capability. llm-inference: Parameter aus dem Katalog (model).
+http-exposure: dazu App-Name und -ID sowie Service und Port, die nur das
+Chart kennt; Host <application.name>.apps.<domain>.
+*/}}
+{{- range $name, $capability := .Values.capabilities }}
+---
+apiVersion: platform.skip.io/v1alpha1
+kind: CapabilityClaim
+metadata:
+  name: {{ include "ai-chat.claimName" (dict "root" $ "name" $name) }}
+  labels:
+    {{- include "ai-chat.labels" $ | nindent 4 }}
+spec:
+  capability: {{ $capability.type }}
+  parameters:
+    {{- with $capability.parameters }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- if eq $capability.type "http-exposure" }}
+    applicationName: {{ required "application.name is set by skip-api" $.Values.application.name | quote }}
+    applicationId: {{ required "application.id is set by skip-api" $.Values.application.id | quote }}
+    serviceName: {{ include "ai-chat.fullname" $ }}
+    port: {{ $.Values.service.port }}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "variant": {
+          "title": "Variante",
+          "description": "Vorinstallierte Python-Umgebung des Notebooks",
+          "type": "string",
+          "oneOf": [
+            { "const": "minimal", "title": "Minimal" },
+            { "const": "scipy", "title": "SciPy" },
+            { "const": "datascience", "title": "Data Science" }
+          ],
+          "default": "minimal"
+        },
+        "size": {
+          "title": "Größe",
+          "description": "Rechenressourcen des Notebooks",
+          "type": "string",
+          "oneOf": [
+            { "const": "small", "title": "Small (1 CPU, 2 GiB)" },
+            { "const": "medium", "title": "Medium (2 CPU, 4 GiB)" },
+            { "const": "large", "title": "Large (4 CPU, 8 GiB)" }
+          ],
+          "default": "small"
+        },
+        "storageSize": {
+          "title": "Speicher",
+          "description": "Größe des persistenten Workspace-Volumes",
+          "type": "string",
+          "pattern": "^[0-9]+(Mi|Gi)$",
+          "default": "5Gi"
+        },
+        "accessToken": {
+          "title": "Zugangs-Token",
+          "description": "Token für die Anmeldung am Notebook (leer = ohne Anmeldung)",
+          "type": "string",
+          "default": "skip"
+        }
+      },
+      "required": ["variant", "size", "storageSize", "accessToken"]
+    }
+  },
+  "required": ["configuration"]
+}

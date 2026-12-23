@@ -1,0 +1,19 @@
+Retrieval API (OpenAI-compatible):
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "wissensassistent.fullname" . }}-retrieval 8000:{{ .Values.retrieval.service.port }}
+  curl http://localhost:8000/v1/models
+{{- if .Values.openWebui.enabled }}
+
+Open WebUI:
+{{- if .Values.openWebui.ingress.enabled }}
+  http{{ if .Values.openWebui.ingress.tls }}s{{ end }}://{{ .Values.openWebui.ingress.host }}
+{{- else }}
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "wissensassistent.fullname" . }}-open-webui 3000:{{ .Values.openWebui.service.port }}
+  http://localhost:3000
+{{- end }}
+{{- end }}
+{{- if .Values.ingest.enabled }}
+
+Ingestion runs as a job after every install and upgrade and rebuilds the
+collection "{{ .Values.config.vector_store.collection }}":
+  kubectl logs -n {{ .Release.Namespace }} job/{{ include "wissensassistent.fullname" . }}-ingest
+{{- end }}

@@ -1,0 +1,164 @@
+{{- if .Values.openWebui.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "wissensassistent.fullname" . }}-open-webui
+  labels:
+    {{- include "wissensassistent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: open-webui
+spec:
+  type: {{ .Values.openWebui.service.type }}
+  ports:
+    - name: http
+      port: {{ .Values.openWebui.service.port }}
+      targetPort: http
+  selector:
+    {{- include "wissensassistent.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: open-webui
+---
+{{- if .Values.openWebui.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "wissensassistent.fullname" . }}-open-webui
+  labels:
+    {{- include "wissensassistent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: open-webui
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.openWebui.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.openWebui.persistence.size }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wissensassistent.fullname" . }}-open-webui
+  labels:
+    {{- include "wissensassistent.labels" . | nindent 4 }}
+    app.kubernetes.io/component: open-webui
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "wissensassistent.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: open-webui
+  template:
+    metadata:
+      labels:
+        {{- include "wissensassistent.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: open-webui
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: open-webui
+          image: "{{ .Values.openWebui.image.repository }}:{{ .Values.openWebui.image.tag }}"
+          imagePullPolicy: {{ .Values.openWebui.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: WEBUI_AUTH
+              value: {{ or .Values.openWebui.auth (ne .Values.openWebui.oidc.existingSecret "") | quote }}
+            - name: OPENAI_API_BASE_URL
+              value: "http://{{ include "wissensassistent.fullname" . }}-retrieval:{{ .Values.retrieval.service.port }}/v1"
+            - name: OPENAI_API_KEY
+              value: unused
+            - name: ENABLE_OLLAMA_API
+              value: "false"
+            - name: ENABLE_PERSISTENT_CONFIG
+              value: "false"
+            - name: ENABLE_TITLE_GENERATION
+              value: "false"
+            - name: ENABLE_TAGS_GENERATION
+              value: "false"
+            - name: ENABLE_FOLLOW_UP_GENERATION
+              value: "false"
+            - name: ENABLE_AUTOCOMPLETE_GENERATION
+              value: "false"
+            {{- with .Values.openWebui.oidc }}
+            {{- if .existingSecret }}
+            # Login only through the platform. The local admin has a random
+            # password and no login form, so every person is a normal user.
+            - name: ENABLE_LOGIN_FORM
+              value: "false"
+            - name: ENABLE_SIGNUP
+              value: "false"
+            - name: ENABLE_OAUTH_SIGNUP
+              value: "true"
+            - name: ENABLE_OAUTH_PERSISTENT_CONFIG
+              value: "false"
+            - name: DEFAULT_USER_ROLE
+              value: user
+            - name: BYPASS_MODEL_ACCESS_CONTROL
+              value: "true"
+            - name: OAUTH_PROVIDER_NAME
+              value: {{ .providerName | quote }}
+            - name: WEBUI_URL
+              value: {{ .publicUrl | quote }}
+            - name: OPENID_REDIRECT_URI
+              value: "{{ .publicUrl }}/oauth/oidc/callback"
+            - name: WEBUI_ADMIN_EMAIL
+              value: admin@wissensassistent.invalid
+            {{- $secret := .existingSecret }}
+            {{- range $name, $key := dict "OPENID_PROVIDER_URL" "discovery-url" "OAUTH_CLIENT_ID" "client-id" "OAUTH_CLIENT_SECRET" "client-secret" "WEBUI_SECRET_KEY" "session-secret" "WEBUI_ADMIN_PASSWORD" "admin-password" }}
+            - name: {{ $name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secret }}
+                  key: {{ $key }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.openWebui.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /app/backend/data
+          {{- with .Values.openWebui.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.openWebui.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "wissensassistent.fullname" . }}-open-webui
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.openWebui.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.openWebui.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.openWebui.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,121 @@
+{{- $config := .Values.configuration }}
+{{- $llm := include "ai-chat.credentials" (dict "root" . "name" "llm") }}
+{{- $embedding := include "ai-chat.credentials" (dict "root" . "name" "embedding") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ai-chat.fullname" . }}
+  labels:
+    {{- include "ai-chat.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  # Das Datenvolume ist ReadWriteOnce.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "ai-chat.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "ai-chat.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: open-webui
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          # Bis die llm-inference-Claims bereit sind, fehlen ihre Secrets und
+          # der Pod wartet in CreateContainerConfigError; danach startet er.
+          # Viele Werte uebernimmt Open WebUI nur beim ersten Start in seine
+          # Datenbank (PersistentConfig); spaeter gilt die Admin-Oberflaeche.
+          env:
+            - name: WEBUI_NAME
+              value: {{ $config.title | quote }}
+            - name: WEBUI_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "ai-chat.fullname" . }}-webui
+                  key: secret-key
+            - name: ENABLE_SIGNUP
+              value: {{ ne $config.newUsers "closed" | quote }}
+            - name: DEFAULT_USER_ROLE
+              value: {{ eq $config.newUsers "user" | ternary "user" "pending" | quote }}
+            - name: ENABLE_OLLAMA_API
+              value: "false"
+            # Chat ueber das LLM-Gateway; der Key darf nur das gewaehlte Modell
+            - name: OPENAI_API_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $llm }}
+                  key: endpoint
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $llm }}
+                  key: api-key
+            - name: DEFAULT_MODELS
+              value: {{ $config.model | quote }}
+            # Embeddings ueber das Gateway statt lokalem Modell (spart >1 GiB RAM)
+            - name: RAG_EMBEDDING_ENGINE
+              value: openai
+            - name: RAG_EMBEDDING_MODEL
+              value: {{ $config.embeddingModel | quote }}
+            - name: RAG_OPENAI_API_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $embedding }}
+                  key: endpoint
+            - name: RAG_OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $embedding }}
+                  key: api-key
+            # Keine Hugging-Face-Downloads beim Start
+            - name: OFFLINE_MODE
+              value: "true"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/backend/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "ai-chat.fullname" . }}-data
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

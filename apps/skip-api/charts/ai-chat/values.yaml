@@ -1,0 +1,57 @@
+# Vom Nutzer waehlbar, Schema in values.schema.json
+configuration:
+  title: KI-Chat
+  newUsers: pending
+  storageSize: 5Gi
+
+# Plattform-Capabilities; skip-api ersetzt sie beim Deploy durch die
+# aufgeloesten Werte ({type, parameters}). Claims: templates/capabilityclaim.yaml
+capabilities:
+  # Chat-Modell; Key und Endpoint im Secret <release>-llm-credentials
+  llm:
+    type: llm-inference
+    parameters: {}
+    parametersFrom:
+      model: model
+  # Embeddings fuer Dokumente im Chat (RAG) ueber das Gateway statt lokal
+  embedding:
+    type: llm-inference
+    parameters: {}
+    parametersFrom:
+      model: embeddingModel
+  # Open WebUI unter <application.name>.apps.<domain>
+  web:
+    type: http-exposure
+    parameters:
+      access: public
+
+# Setzt skip-api beim Deploy (id, name der App)
+application: {}
+
+fullnameOverride: ""
+imagePullSecrets: []
+
+image:
+  repository: ghcr.io/open-webui/open-webui
+  # Leer = appVersion aus Chart.yaml
+  tag: ""
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+persistence:
+  storageClass: ""
+
+# Ohne lokales Embedding-Modell reicht wenig Speicher
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

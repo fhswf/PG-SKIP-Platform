@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "configuration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Datenquelle",
+          "description": "Woher die Dokumente kommen",
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "s3",
+              "title": "Ordner aus meinen Dateien"
+            },
+            {
+              "const": "filesystem",
+              "title": "Beispieldokument (zum Ausprobieren)"
+            }
+          ],
+          "default": "s3"
+        },
+        "folder": {
+          "title": "Ordner",
+          "description": "Alle Dateien in diesem Ordner und seinen Unterordnern werden eingelesen",
+          "type": "string",
+          "minLength": 1
+        },
+        "llm": {
+          "title": "Sprachmodell",
+          "description": "Formuliert die Antworten",
+          "type": "string",
+          "minLength": 1,
+          "x-platform-source": {
+            "provider": "llm-gateway",
+            "resource": "models",
+            "filters": {
+              "capabilities": ["chat"]
+            }
+          }
+        },
+        "embeddingModel": {
+          "title": "Embedding-Modell",
+          "description": "Macht die Dokumente durchsuchbar",
+          "type": "string",
+          "minLength": 1,
+          "x-platform-source": {
+            "provider": "llm-gateway",
+            "resource": "models",
+            "filters": {
+              "capabilities": ["embedding"]
+            }
+          }
+        },
+        "systemPrompt": {
+          "title": "System-Prompt",
+          "description": "Rolle, Tonfall und Regeln des Assistenten",
+          "type": "string",
+          "default": "Du bist ein hilfsbereiter Wissensassistent. Beantworte Fragen auf Deutsch und nur anhand der bereitgestellten Dokumente. Steht die Antwort nicht in den Dokumenten, sage das offen."
+        },
+        "topK": {
+          "title": "Textstellen pro Antwort",
+          "description": "Wie viele passende Textstellen das Sprachmodell erhält",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5
+        },
+        "chunkSize": {
+          "title": "Abschnittsgröße",
+          "description": "Länge der Textabschnitte in Tokens",
+          "type": "integer",
+          "minimum": 128,
+          "maximum": 4096,
+          "default": 512
+        }
+      },
+      "required": ["source", "llm", "embeddingModel"],
+      "if": {
+        "properties": {
+          "source": { "const": "s3" }
+        },
+        "required": ["source"]
+      },
+      "then": {
+        "required": ["folder"]
+      }
+    }
+  },
+  "required": ["configuration"]
+}

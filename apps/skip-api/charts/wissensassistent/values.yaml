@@ -1,0 +1,183 @@
+# Vom Nutzer waehlbar, Schema in values.schema.json
+configuration:
+  source: s3
+  systemPrompt: >-
+    Du bist ein hilfsbereiter Wissensassistent. Beantworte Fragen auf Deutsch
+    und nur anhand der bereitgestellten Dokumente. Steht die Antwort nicht in
+    den Dokumenten, sage das offen.
+  topK: 5
+  chunkSize: 512
+
+# Vom Katalog aufgeloest und beim Deployment als capabilities.<name>.parameters
+# uebergeben
+capabilities:
+  llm:
+    type: llm-inference
+    parametersFrom:
+      model: llm
+  embedding:
+    type: llm-inference
+    parametersFrom:
+      model: embeddingModel
+  # Lesezugriff auf genau den gewaehlten Ordner
+  documents:
+    type: s3-access
+    when:
+      parameter: source
+      values: [s3]
+    parametersFrom:
+      prefix: folder
+
+nameOverride: ""
+fullnameOverride: ""
+imagePullSecrets: []
+
+# Feste Einstellungen; Modelle, Quelle, Abschnittsgroesse, top_k und
+# System-Prompt kommen aus configuration und capabilities
+config:
+  embedding:
+    provider: litellm
+  llm:
+    provider: litellm
+  vector_store:
+    provider: qdrant
+    collection: docs
+  ingest:
+    chunk_overlap: 50
+  retrieval:
+    model_id: Wissensassistent
+
+secrets:
+  existingSecret: ""
+  mistralApiKey: ""
+  embeddingApiKey: ""
+  llmApiKey: ""
+
+# Model gateway (LiteLLM) for embeddings and LLM. The Secret holds endpoint and key.
+# With provider litellm, model names are prefixed with litellm_proxy/.
+gateway:
+  existingSecret: ""
+  keys:
+    endpoint: endpoint
+    apiKey: api-key
+
+waitForQdrant:
+  enabled: true
+  image:
+    repository: busybox
+    tag: "1.36"
+    pullPolicy: IfNotPresent
+
+qdrant:
+  enabled: true
+  externalUrl: ""
+  image:
+    repository: qdrant/qdrant
+    tag: v1.20.1
+    pullPolicy: IfNotPresent
+  service:
+    port: 6333
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+ingest:
+  enabled: true
+  image:
+    repository: ghcr.io/fhswf/pg-skip-platform/wissensassistent-ingest
+    tag: latest
+    pullPolicy: IfNotPresent
+  dataPath: /app/data
+  existingClaim: ""
+  # Used with configuration.source s3; the prefix comes from
+  # capabilities.documents.
+  s3:
+    existingSecret: ""
+    keys:
+      endpoint: endpoint
+      bucket: bucket
+      accessKey: access-key
+      secretKey: secret-key
+  backoffLimit: 4
+  ttlSecondsAfterFinished: null
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+retrieval:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/fhswf/pg-skip-platform/wissensassistent-retrieval
+    tag: latest
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+openWebui:
+  enabled: true
+  image:
+    repository: ghcr.io/open-webui/open-webui
+    tag: v0.14.3-slim
+    pullPolicy: IfNotPresent
+  auth: false
+  # OpenID Connect login; the Secret holds discovery-url, client-id, client-secret,
+  # session-secret and admin-password.
+  oidc:
+    existingSecret: ""
+    providerName: SKIP
+    publicUrl: ""
+  service:
+    type: ClusterIP
+    port: 80
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""
+  ingress:
+    enabled: false
+    className: ""
+    host: rag.local
+    annotations: {}
+    tls: []
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
