@@ -2,7 +2,7 @@
 
 ## Link zur offiziellen Doku
 
-<https://github.com/pgsty/minio>
+<https://github.com/pgsty/silo>
 
 ## Allgemeine Information
 
